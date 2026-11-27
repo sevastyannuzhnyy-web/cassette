@@ -913,8 +913,14 @@ actor PlayerService: PlayerServiceProtocol {
 
     func setAutoExtendSuspended(_ suspended: Bool) async {
         isAutoExtendSuspended = suspended
-        // Lifting it re-evaluates, so a queue started while suspended still gets extended.
-        if !suspended { await evaluateAutoExtend() }
+        if suspended {
+            // A fetch already in flight would append library tracks into the tail the wave now owns.
+            autoExtendFetchTask?.cancel()
+            autoExtendFetchTask = nil
+        } else {
+            // Lifting it re-evaluates, so a queue started while suspended still gets extended.
+            await evaluateAutoExtend()
+        }
     }
 
     /// The pure trigger decision, factored out so it can be tested without driving the whole actor
@@ -960,7 +966,9 @@ actor PlayerService: PlayerServiceProtocol {
         Logger.player.info("Auto-extend triggered: \(remaining) tracks remaining, fetching 50 similar")
 
         autoExtendFetchTask = Task { [libraryService, weak self] in
-            defer { Task { await self?.clearAutoExtendFetchTask() } }
+            // A cancelled fetch was already cleared by whoever cancelled it; clearing again could
+            // free the slot held by a newer fetch.
+            defer { if !Task.isCancelled { Task { await self?.clearAutoExtendFetchTask() } } }
             do {
                 // Seed on the track playing now: the extension is a sonic Instant Mix of it, with the
                 // library heuristic as fallback. No current track (edge case) uses the heuristic directly.
@@ -974,9 +982,7 @@ actor PlayerService: PlayerServiceProtocol {
                     Logger.player.debug("Auto-extend fetch returned empty — library exhausted or offline without downloads")
                     return
                 }
-                await self?.anchorOriginalQueueBoundaryIfNeeded()
-                await self?.appendToQueue(tracks)
-                Logger.player.info("Auto-extend appended \(tracks.count) tracks to queue")
+                await self?.appendAutoExtension(tracks)
             } catch {
                 Logger.player.debug("Auto-extend fetch failed: \(error, privacy: .public)")
             }
@@ -985,6 +991,17 @@ actor PlayerService: PlayerServiceProtocol {
 
     private func clearAutoExtendFetchTask() {
         autoExtendFetchTask = nil
+    }
+
+    /// Appends a finished fetch unless it was cancelled or the wave took the tail while it ran.
+    private func appendAutoExtension(_ tracks: [DisplayableSong]) async {
+        guard !Task.isCancelled, !isAutoExtendSuspended else {
+            Logger.player.debug("Auto-extend result dropped: cancelled or suspended while fetching")
+            return
+        }
+        await anchorOriginalQueueBoundaryIfNeeded()
+        await appendToQueue(tracks)
+        Logger.player.info("Auto-extend appended \(tracks.count) tracks to queue")
     }
 
     /// Records the current queue count as the boundary between user-intentional and

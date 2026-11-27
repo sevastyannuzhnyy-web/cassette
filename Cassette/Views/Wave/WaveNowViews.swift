@@ -171,19 +171,29 @@ struct WaveTransportControls: View {
         HStack {
             iconButton("nosign", label: "Не нравится", enabled: ready, action: actions.dislike)
             Spacer()
-            iconButton("backward.fill", label: "Назад", enabled: ready && data.isPlayingWave, size: 22, action: actions.previous)
+            iconButton("backward.fill", label: "Назад", enabled: ready && data.isPlayingWave, size: 22,
+                       hint: notPlayingHint, action: actions.previous)
             Spacer()
             playButton(enabled: (ready || failed) && data.current != nil)
             Spacer()
-            iconButton("forward.fill", label: "Дальше", enabled: ready, size: 22, action: actions.skip)
+            // Волна не играет (ушли в альбом): переключать нечего, вернуться в волну кнопкой play.
+            iconButton("forward.fill", label: "Дальше", enabled: ready && data.isPlayingWave, size: 22,
+                       hint: notPlayingHint, action: actions.skip)
             Spacer()
-            likeButton(enabled: (ready || failed) && data.current != nil)
+            // Без сервера лайк не дойдёт до волны: как и «Не нравится», ждёт ответа сервера.
+            likeButton(enabled: ready)
         }
         .padding(.horizontal, compact ? 0 : CassetteSpacing.s)
         .frame(height: WaveMetrics.transportHeight)
     }
 
-    private func iconButton(_ symbol: String, label: String, enabled: Bool, size: CGFloat = 23, action: @escaping () -> Void) -> some View {
+    /// Подсказка выключенным «Назад» и «Дальше», пока играет не волна.
+    private var notPlayingHint: String? {
+        data.isReady && data.current != nil && !data.isPlayingWave ? "Волна не играет" : nil
+    }
+
+    private func iconButton(_ symbol: String, label: String, enabled: Bool, size: CGFloat = 23,
+                            hint: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
@@ -195,7 +205,8 @@ struct WaveTransportControls: View {
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(Text(verbatim: label))
-        .help(Text(verbatim: label))
+        .accessibilityHint(Text(verbatim: hint ?? ""))
+        .help(Text(verbatim: hint ?? label))
     }
 
     private func playButton(enabled: Bool) -> some View {

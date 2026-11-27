@@ -65,8 +65,8 @@ extension Notification.Name {
     static let cassetteToggleQueue = Notification.Name("cassette.toggleQueue")
     /// Posted by the Playback menu shortcut; the macOS root view owns the toggle.
     static let cassetteToggleFavorite = Notification.Name("cassette.toggleFavorite")
-    /// Posted after a favorite changed outside a view, so the player surfaces re-read it
-    /// instead of each one guessing when its own copy went stale.
+    /// Posted by FavoritesService on the main thread after every successful star/unstar (object nil),
+    /// so the player surfaces and the Wave re-read it instead of guessing when their copy went stale.
     static let cassetteFavoriteDidChange = Notification.Name("cassette.favoriteDidChange")
     static let cassetteSeekBackward = Notification.Name("cassette.seekBackward")
     static let cassetteSeekForward = Notification.Name("cassette.seekForward")

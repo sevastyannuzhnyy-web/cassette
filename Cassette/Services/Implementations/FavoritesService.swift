@@ -55,6 +55,7 @@ actor FavoritesService: FavoritesServiceProtocol {
             try? backgroundContext.save()
             throw error
         }
+        await Self.postDidChange()
     }
 
     // MARK: - Unstar
@@ -85,6 +86,13 @@ actor FavoritesService: FavoritesServiceProtocol {
             try? backgroundContext.save()
             throw error
         }
+        await Self.postDidChange()
+    }
+
+    /// Every star change is announced here, on the main thread, so the player surfaces and the Wave
+    /// re-read it whichever control made it.
+    private static func postDidChange() async {
+        await MainActor.run { NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil) }
     }
 
     // MARK: - Sync

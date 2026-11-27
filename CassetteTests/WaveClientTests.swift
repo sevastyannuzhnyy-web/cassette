@@ -211,6 +211,21 @@ struct WaveClientTests {
         let offline = makeClient(WaveStubTransport { _ in throw URLError(.notConnectedToInternet) })
         await #expect(throws: WaveClientError.unreachable) { _ = try await offline.nudge(.down) }
     }
+
+    @Test("log description of a network error carries no URL and no token")
+    func logDescriptionHidesToken() {
+        let raw = "https://music.example/wave/api/v1/state?u=me&t=secret&s=salt"
+        let url = URL(string: raw)!
+        let error = URLError(.timedOut, userInfo: [NSURLErrorFailingURLErrorKey: url, NSURLErrorFailingURLStringErrorKey: raw])
+        #expect(String(describing: error).contains("secret"))   // то, что раньше уходило в лог
+        let bridged: Error = NSError(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue,
+                                     userInfo: [NSURLErrorFailingURLStringErrorKey: raw])
+        for described in [WaveLog.describe(error), WaveLog.describe(bridged)] {
+            #expect(!described.contains("secret"))
+            #expect(!described.contains("music.example"))
+            #expect(described == "URLError \(URLError.timedOut.rawValue)")
+        }
+    }
 }
 
 // MARK: - Live (WAVE_LIVE=1 only)
