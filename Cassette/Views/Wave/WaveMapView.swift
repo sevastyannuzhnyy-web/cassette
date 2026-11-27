@@ -1,0 +1,503 @@
+import SwiftUI
+
+/// Размеры карты: Mac и iPhone.
+struct WaveMapMetrics {
+    let tile: CGFloat
+    let tileSpacing: CGFloat
+    let nowTile: CGFloat
+    let zoneRadius: CGFloat
+    let ring: CGFloat
+    let insets: WaveMapInsets
+    let chipHeight: CGFloat
+    let chipInset: CGFloat
+    let corner: CGFloat
+    let tileCorner: CGFloat
+    let maxTiles: Int
+    /// Примерные ширины кнопок по краям: под ними обложки не кладутся.
+    let chipWidthVertical: CGFloat
+    let chipWidthHorizontal: CGFloat
+    let showsTooltip: Bool
+
+    static let mac = WaveMapMetrics(
+        tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 112, ring: 28,
+        insets: WaveMapInsets(top: 70, leading: 40, bottom: 70, trailing: 40),
+        chipHeight: 36, chipInset: CassetteSpacing.m, corner: 24, tileCorner: CassetteCornerRadius.s,
+        maxTiles: 110, chipWidthVertical: 136, chipWidthHorizontal: 132, showsTooltip: true
+    )
+    static let phone = WaveMapMetrics(
+        tile: 24, tileSpacing: 3, nowTile: 40, zoneRadius: 52, ring: 20,
+        insets: WaveMapInsets(top: 46, leading: 18, bottom: 46, trailing: 18),
+        chipHeight: 28, chipInset: CassetteSpacing.s, corner: 22, tileCorner: CassetteCornerRadius.xs,
+        maxTiles: 90, chipWidthVertical: 104, chipWidthHorizontal: 108, showsTooltip: false
+    )
+}
+
+/// Карта-пульт: обложки альбомов по осям «своё ↔ незнакомое» и «спокойнее ↔ энергичнее»,
+/// точка курса, текущий трек, след сессии, пунктир «дальше». Точку тянут, по карте кликают,
+/// кнопки по краям двигают курс на шаг.
+struct WaveMapView: View {
+    let data: WaveScreenData
+    let actions: WaveActions
+    let metrics: WaveMapMetrics
+    let accent: Color
+    /// Трек, названный в тексте под картой, на который навели: его обложка подсвечивается.
+    var highlightTrackId: String?
+    /// Тяга точки: экран показывает «Отпусти, и волна пойдёт сюда».
+    @Binding var isDragging: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.waveRenderHints) private var hints
+
+    @State private var dragFrom: WavePoint?
+    @State private var dragOffset: CGSize = .zero
+    @State private var dragMoved = false
+    @State private var lastDraft: WavePoint?
+    @State private var hover: WaveTile?
+    @State private var routeProgress: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { geo in
+            content(size: geo.size)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: metrics.corner))
+        .background(Color.black.opacity(0.26), in: RoundedRectangle(cornerRadius: metrics.corner))
+        .overlay(RoundedRectangle(cornerRadius: metrics.corner).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+        .onChange(of: data.upNext.prefix(3).map(\.id)) { _, _ in
+            guard !reduceMotion else { return }
+            routeProgress = 0
+            withAnimation(.spring(duration: 0.62, bounce: 0).delay(0.22)) { routeProgress = 1 }
+        }
+    }
+
+    // MARK: Раскладка
+
+    private struct MapScene {
+        let geometry: WaveMapGeometry
+        let tiles: [WaveTile]
+        let tileById: [String: WaveTile]
+        let course: CGPoint?
+        let committedCourse: CGPoint?
+        let now: CGPoint?
+        let route: [CGPoint]
+        let trail: [CGPoint]
+        let aheadAlbums: Set<String>
+        let reactions: [String: WaveStep.Reaction]
+        let playedAlbums: Set<String>
+        let highlightAlbum: String?
+    }
+
+    private func scene(size: CGSize) -> MapScene {
+        let geometry = WaveMapGeometry(size: size, insets: metrics.insets, bounds: data.map?.bounds)
+        let current = data.current
+        let ahead = Array(data.upNext.prefix(3))
+        let answerAlbums = (data.state?.answerTrackIds ?? []).compactMap { data.track($0)?.albumId }
+        let albums = data.map?.albums ?? []
+        let history = data.state?.history ?? []
+        // Шаг истории знает только точку: его альбом — ближайший на карте. Альбомы следа
+        // держатся на карте, чтобы значки лайков и пропусков стояли на своих обложках.
+        let recent = max(0, history.count - WaveMapLayout.trailLength - 1)
+        let stepAlbums = history.map { step in
+            WaveMapLayout.nearestAlbums(to: WavePoint(x: step.x, y: step.y), in: albums).first?.albumId
+        }
+        var priority: [String] = []
+        if let current { priority.append(current.albumId) }
+        priority += ahead.map(\.albumId) + answerAlbums + stepAlbums[recent...].reversed().compactMap { $0 }
+        let tiles = WaveMapLayout.visibleTiles(
+            albums: albums, geometry: geometry,
+            tileSize: metrics.tile, spacing: metrics.tileSpacing, maxCount: metrics.maxTiles,
+            priority: priority, focus: data.course, avoid: chipRects(size: size)
+        )
+        let byId = Dictionary(tiles.map { ($0.albumId, $0) }, uniquingKeysWith: { a, _ in a })
+        func place(_ t: WaveTrack) -> CGPoint { byId[t.albumId]?.center ?? geometry.point(x: t.x, y: t.y) }
+
+        let now = current.map(place)
+        var reactions: [String: WaveStep.Reaction] = [:]
+        var played: Set<String> = []
+        var trail: [CGPoint] = []
+        for (i, step) in history.enumerated() {
+            let p = geometry.point(x: step.x, y: step.y)
+            let tile = stepAlbums[i].flatMap { byId[$0] }
+            if let tile {
+                played.insert(tile.albumId)
+                if step.reaction != .played { reactions[tile.albumId] = step.reaction }
+            }
+            // Текущий трек тоже может быть в истории (лайк): его шаг — это и есть «сейчас».
+            if i >= recent, step.id != current?.id {
+                trail.append(tile?.center ?? p)
+            }
+        }
+        if let now { trail.append(now) }
+        if let current, data.isCurrentLiked { reactions[current.albumId] = .liked }
+
+        let highlightAlbum = highlightTrackId.flatMap { data.track($0)?.albumId }
+        return MapScene(
+            geometry: geometry, tiles: tiles, tileById: byId,
+            course: data.shownCourse.map { geometry.point($0) },
+            committedCourse: data.course.map { geometry.point($0) },
+            now: now,
+            route: now.map { [$0] + ahead.map(place) } ?? [],
+            trail: Array(trail.suffix(WaveMapLayout.trailLength + 1)),
+            aheadAlbums: Set(ahead.map(\.albumId)),
+            reactions: reactions, playedAlbums: played,
+            highlightAlbum: highlightAlbum
+        )
+    }
+
+    private func chipRects(size: CGSize) -> [CGRect] {
+        let h = metrics.chipHeight, inset = metrics.chipInset
+        let v = metrics.chipWidthVertical, w = metrics.chipWidthHorizontal
+        return [
+            CGRect(x: (size.width - v) / 2, y: inset, width: v, height: h),
+            CGRect(x: (size.width - v) / 2, y: size.height - inset - h, width: v, height: h),
+            CGRect(x: inset, y: (size.height - h) / 2, width: w, height: h),
+            CGRect(x: size.width - inset - w, y: (size.height - h) / 2, width: w, height: h),
+        ]
+    }
+
+    // MARK: Слои
+
+    @ViewBuilder
+    private func content(size: CGSize) -> some View {
+        let s = scene(size: size)
+        let offline = data.failure != nil || data.isLoading
+        ZStack(alignment: .topLeading) {
+            axes(s)
+            if let c = s.course {
+                Circle()
+                    .fill(Color.white.opacity(0.05))
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.11), lineWidth: 1))
+                    .frame(width: metrics.zoneRadius * 2, height: metrics.zoneRadius * 2)
+                    .position(c)
+                    .opacity(offline ? 0.3 : 1)
+            }
+            lines(s).opacity(offline ? 0.3 : 1)
+            tiles(s, offline: offline)
+            dragGhost(s)
+            nowMark(s, offline: offline)
+            if let c = s.course { courseRing.position(c).opacity(offline ? 0.35 : 1) }
+            if let hover, metrics.showsTooltip, !isDragging { tooltip(hover, size: size) }
+            if data.map == nil { emptyHint }
+            chips
+        }
+        .frame(width: size.width, height: size.height)
+        .animation(isDragging ? nil : WaveMotion.pick(WaveMotion.move, reduceMotion: reduceMotion), value: data.shownCourse)
+        .animation(WaveMotion.pick(WaveMotion.nowMove, reduceMotion: reduceMotion), value: data.current?.id)
+        .contentShape(Rectangle())
+        .gesture(dragGesture(s), including: data.canSteer ? .all : .subviews)
+        #if os(macOS)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let p): hover = WaveMapLayout.tile(at: p, in: s.tiles, tileSize: metrics.tile)
+            case .ended: hover = nil
+            }
+        }
+        #endif
+    }
+
+    private func axes(_ s: MapScene) -> some View {
+        let mid = s.geometry.point(x: (s.geometry.minX + s.geometry.maxX) / 2, y: (s.geometry.minY + s.geometry.maxY) / 2)
+        return ZStack(alignment: .topLeading) {
+            Rectangle().fill(Color.white.opacity(0.055)).frame(height: 1).offset(y: mid.y)
+            Rectangle().fill(Color.white.opacity(0.055)).frame(width: 1).offset(x: mid.x)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+
+    private func lines(_ s: MapScene) -> some View {
+        ZStack {
+            Canvas { ctx, _ in
+                for seg in WaveMapLayout.trailSegments(s.trail) {
+                    var path = Path()
+                    path.move(to: seg.from)
+                    path.addLine(to: seg.to)
+                    ctx.stroke(path, with: .color(WaveColors.label.opacity(seg.opacity)),
+                               style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                }
+            }
+            WaveRoutePath(points: s.route)
+                .trim(from: 0, to: hints.isStatic ? 1 : routeProgress)
+                .stroke(WaveColors.label.opacity(0.92),
+                        style: StrokeStyle(lineWidth: metrics.tile > 30 ? 3 : 2.2, lineCap: .round, dash: [0.1, metrics.tile > 30 ? 7 : 5]))
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func tiles(_ s: MapScene, offline: Bool) -> some View {
+        let radius = metrics.zoneRadius + metrics.tile * 0.2
+        let currentAlbum = data.current?.albumId
+        return ForEach(s.tiles) { tile in
+            let distance = s.course.map { hypot(tile.center.x - $0.x, tile.center.y - $0.y) } ?? .infinity
+            let lit = distance <= radius
+            let ahead = s.aheadAlbums.contains(tile.albumId)
+            let highlighted = s.highlightAlbum == tile.albumId || hover?.albumId == tile.albumId
+            let reaction = s.reactions[tile.albumId]
+            let look = TileLook(lit: lit, ahead: ahead, highlighted: highlighted,
+                                played: s.playedAlbums.contains(tile.albumId), disliked: reaction == .disliked, offline: offline)
+            WaveCover(id: tile.coverArt, size: metrics.tile, cornerRadius: metrics.tileCorner)
+                .saturation(look.saturation)
+                .brightness(look.brightness)
+                .overlay {
+                    if ahead || highlighted {
+                        RoundedRectangle(cornerRadius: metrics.tileCorner)
+                            .strokeBorder(WaveColors.label.opacity(highlighted ? 1 : 0.9), lineWidth: 2)
+                            .padding(-2)
+                    }
+                }
+                .shadow(color: .black.opacity(ahead || highlighted ? 0.6 : 0), radius: 7, y: 4)
+                .overlay(alignment: .topTrailing) {
+                    if let reaction, reaction != .played { badge(reaction).offset(x: 6, y: -6) }
+                }
+                .opacity(tile.albumId == currentAlbum ? 0 : look.opacity)
+                .scaleEffect(highlighted ? 1.08 : 1)
+                .position(tile.center)
+                .zIndex(highlighted ? 3 : ahead ? 2 : lit ? 1 : 0)
+                .animation(.easeOut(duration: 0.28).delay(reduceMotion || isDragging ? 0 : WaveMapLayout.litDelay(distance: distance, radius: metrics.zoneRadius)), value: lit)
+                .animation(.easeOut(duration: 0.16), value: highlighted)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private struct TileLook {
+        let lit, ahead, highlighted, played, disliked, offline: Bool
+
+        var opacity: Double {
+            if offline { return played ? 0.2 : 0.14 }
+            if highlighted || ahead || lit { return 1 }
+            if disliked { return 0.2 }
+            if played { return 0.62 }
+            return 0.36
+        }
+        var saturation: Double {
+            if offline || disliked { return 0 }
+            if highlighted || ahead || lit { return 1 }
+            return played ? 0.7 : 0.5
+        }
+        var brightness: Double { highlighted || ahead || lit || offline ? 0 : -0.08 }
+    }
+
+    private func badge(_ reaction: WaveStep.Reaction) -> some View {
+        let size = metrics.tile > 30 ? WaveMetrics.badge : 14
+        let symbol: String
+        switch reaction {
+        case .liked: symbol = "heart.fill"
+        case .skipped: symbol = "forward.fill"
+        case .disliked: symbol = "xmark"
+        case .played: symbol = ""
+        }
+        return Image(systemName: symbol)
+            .font(.system(size: size * 0.55, weight: .bold))
+            .foregroundStyle(reaction == .liked ? WaveColors.onLabel : WaveColors.label)
+            .frame(width: size, height: size)
+            .background(Circle().fill(reaction == .liked ? accent : Color(white: 0.23)))
+            .shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
+    }
+
+    @ViewBuilder
+    private func nowMark(_ s: MapScene, offline: Bool) -> some View {
+        if let current = data.current, let p = s.now {
+            ZStack {
+                WaveCover(id: current.coverId, size: metrics.nowTile, cornerRadius: metrics.tileCorner + 3)
+                    .id(current.coverId)
+                    .transition(.opacity.animation(.easeInOut(duration: 0.3)))
+            }
+            .saturation(offline ? 0.15 : 1)
+            .brightness(offline ? -0.3 : 0)
+            .overlay(RoundedRectangle(cornerRadius: metrics.tileCorner + 3)
+                .strokeBorder(offline ? WaveColors.label.opacity(0.45) : accent, lineWidth: 2.5)
+                .padding(-2.5))
+            .shadow(color: .black.opacity(0.75), radius: 13, y: 12)
+            .overlay(alignment: .topTrailing) {
+                if data.isCurrentLiked {
+                    badge(.liked)
+                        .scaleEffect(metrics.tile > 30 ? 1.1 : 1)
+                        .offset(x: 7, y: -7)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity).animation(WaveMotion.enter))
+                }
+            }
+            .position(p)
+            .zIndex(5)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var courseRing: some View {
+        Circle()
+            .strokeBorder(WaveColors.label, lineWidth: 2.5)
+            .background(Circle().fill(Color.black.opacity(0.15)))
+            .overlay(Circle().fill(WaveColors.label).frame(width: metrics.ring * 0.25, height: metrics.ring * 0.25))
+            .frame(width: metrics.ring, height: metrics.ring)
+            .shadow(color: .black.opacity(0.55), radius: 5, y: 2)
+            .zIndex(6)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// Во время тяги: пунктирное кольцо там, откуда потянули, и линия к точке.
+    @ViewBuilder
+    private func dragGhost(_ s: MapScene) -> some View {
+        if isDragging, let from = dragFrom, let c = s.course {
+            let g = s.geometry.point(from)
+            Path { p in p.move(to: g); p.addLine(to: c) }
+                .stroke(WaveColors.label.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 5]))
+                .allowsHitTesting(false)
+            Circle()
+                .strokeBorder(WaveColors.label.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                .frame(width: metrics.ring, height: metrics.ring)
+                .position(g)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func tooltip(_ tile: WaveTile, size: CGSize) -> some View {
+        HStack(spacing: CassetteSpacing.xs) {
+            Text(verbatim: tile.album).fontWeight(.semibold)
+            Text(verbatim: "— \(tile.artist)").foregroundStyle(WaveColors.secondary)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(WaveColors.label)
+        .lineLimit(1)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Color(white: 0.13).opacity(0.94), in: RoundedRectangle(cornerRadius: CassetteCornerRadius.standard))
+        .overlay(RoundedRectangle(cornerRadius: CassetteCornerRadius.standard).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+        .fixedSize()
+        .position(x: min(max(tile.center.x, 120), size.width - 120), y: max(16, tile.center.y - metrics.tile / 2 - 18))
+        .allowsHitTesting(false)
+        .zIndex(10)
+    }
+
+    private var emptyHint: some View {
+        Text(verbatim: data.failure != nil ? "Карта появится, когда сервер ответит" : "Карта появится, когда волна включится")
+            .font(.cassetteWaveMeta)
+            .foregroundStyle(WaveColors.tertiary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .allowsHitTesting(false)
+    }
+
+    // MARK: Кнопки по краям
+
+    private var chips: some View {
+        WaveGlassGroup {
+            ZStack {
+                chip(.up, title: "Энергичнее", symbol: "arrow.up")
+                    .frame(maxHeight: .infinity, alignment: .top)
+                chip(.down, title: "Спокойнее", symbol: "arrow.down")
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                chip(.left, title: "Только моё", symbol: "arrow.left")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                chip(.right, title: "Незнакомое", symbol: "arrow.right", trailingIcon: true)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(metrics.chipInset)
+        }
+        .zIndex(20)
+    }
+
+    private func chip(_ dir: WaveNudge, title: String, symbol: String, trailingIcon: Bool = false) -> some View {
+        let enabled = data.canNudge(dir)
+        return Button {
+            actions.nudge(dir)
+        } label: {
+            HStack(spacing: metrics.tile > 30 ? 7 : 4) {
+                if !trailingIcon { Image(systemName: symbol) }
+                Text(verbatim: title)
+                if trailingIcon { Image(systemName: symbol) }
+            }
+            .font(.cassetteWaveChip)
+            .foregroundStyle(WaveColors.label)
+            .padding(.horizontal, metrics.tile > 30 ? 14 : 10)
+            .frame(height: metrics.chipHeight)
+            .contentShape(Capsule())
+            .waveGlassCapsule()
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.38)
+        .modifier(NudgeShortcut(dir: dir))
+        .help(Text(verbatim: helpText(dir, enabled: enabled)))
+        .accessibilityLabel(Text(verbatim: title))
+    }
+
+    private func helpText(_ dir: WaveNudge, enabled: Bool) -> String {
+        if data.failure != nil { return "Повернуть получится, когда сервер ответит" }
+        if !enabled, data.canSteer { return "Дальше некуда" }
+        switch dir {
+        case .up: return "Энергичнее (⌥↑)"
+        case .down: return "Спокойнее (⌥↓)"
+        case .left: return "Только моё"
+        case .right: return "Незнакомое"
+        }
+    }
+
+    /// ⌥↑ и ⌥↓ на Mac. ⌥← и ⌥→ уже заняты перемоткой на 10 секунд.
+    private struct NudgeShortcut: ViewModifier {
+        let dir: WaveNudge
+        func body(content: Content) -> some View {
+            switch dir {
+            case .up: content.keyboardShortcut(.upArrow, modifiers: .option)
+            case .down: content.keyboardShortcut(.downArrow, modifiers: .option)
+            default: content
+            }
+        }
+    }
+
+    // MARK: Тяга и клик
+
+    private func dragGesture(_ s: MapScene) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { value in
+                guard let course = s.committedCourse ?? s.course else { return }
+                if dragFrom == nil {
+                    dragFrom = data.course
+                    let fromRing = hypot(value.startLocation.x - course.x, value.startLocation.y - course.y) <= metrics.zoneRadius * 0.6
+                    dragOffset = fromRing ? CGSize(width: course.x - value.startLocation.x, height: course.y - value.startLocation.y) : .zero
+                    dragMoved = false
+                }
+                // Порог 4 pt отличает клик от тяги.
+                if !dragMoved, hypot(value.translation.width, value.translation.height) < 4 { return }
+                dragMoved = true
+                if !isDragging { isDragging = true }
+                let p = CGPoint(x: value.location.x + dragOffset.width, y: value.location.y + dragOffset.height)
+                let draft = pulled(s.geometry.course(at: p))
+                lastDraft = draft
+                actions.setDraft(draft)
+            }
+            .onEnded { value in
+                defer {
+                    dragFrom = nil
+                    dragMoved = false
+                    lastDraft = nil
+                    isDragging = false
+                }
+                if dragMoved {
+                    if let draft = lastDraft { actions.setCourse(draft) }
+                } else {
+                    actions.setCourse(pulled(s.geometry.course(at: value.location)))
+                }
+            }
+    }
+
+    private func pulled(_ p: WavePoint) -> WavePoint {
+        WaveMapLayout.pullToCloud(p, albums: data.map?.albums ?? [])
+    }
+}
+
+/// «Дальше»: скруглённая ломаная через центры следующих обложек (углы срезаны через середины).
+struct WaveRoutePath: Shape {
+    let points: [CGPoint]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard points.count > 1 else { return path }
+        path.move(to: points[0])
+        for i in 1..<(points.count - 1) {
+            let mid = CGPoint(x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2)
+            path.addQuadCurve(to: mid, control: points[i])
+        }
+        path.addLine(to: points[points.count - 1])
+        return path
+    }
+}
