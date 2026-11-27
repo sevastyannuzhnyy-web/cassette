@@ -121,11 +121,11 @@ struct WaveCourseSheet: View {
                         highlightTrackId: hoverRef, isDragging: $isDragging)
                 .aspectRatio(1, contentMode: .fit)
             WaveSayView(say: say, actions: actions, lineHeight: 20, maxLines: 3,
-                        onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) })
+                        onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) { askFocused = false } })
                 .frame(height: 84, alignment: .top)
                 .padding(.top, 14)
             WaveAskField(text: $askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: $askText) })
+                         enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: $askText) { askFocused = false } })
                 .padding(.top, 6)
             if !askFocused, !data.upNext.isEmpty {
                 next

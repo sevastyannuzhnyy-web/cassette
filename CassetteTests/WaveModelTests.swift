@@ -1,6 +1,7 @@
 import Foundation
 import SwiftSonic
 import Testing
+import SwiftUI
 @testable import Cassette
 
 // MARK: - Fakes
@@ -169,6 +170,8 @@ final class WaveServerStub {
     private var gates: [String: WaveGate] = [:]
     private var failure: WaveStubTransport.Reply?
     private var isOffline = false
+    /// Ответ на /ask ставит новую голову очереди (сервер собрал её под новый курс).
+    var askHead: Int?
 
     var events: [String] { lock.withLock { log } }
     var queueIds: [String] { lock.withLock { Array(catalog[head..<(head + 10)]) } }
@@ -193,7 +196,9 @@ final class WaveServerStub {
             case "nudge": courseY += 0.15
             case "course": courseY = Double(body["y"] ?? "") ?? courseY
             case "reset": courseY = 0.5
-            case "ask": answer = "Понял: \(body["text"] ?? "")"
+            case "ask":
+                answer = "Понял: \(body["text"] ?? "")"
+                if let askHead { head = askHead }
             case "event":
                 let id = body["id"] ?? "", type = body["type"] ?? ""
                 log.append("\(type):\(id)")
@@ -416,6 +421,38 @@ struct WaveModelTests {
         h.server.setOffline(true)
         #expect(await h.model.ask("тише") == false)
         #expect(!h.model.isAsking)
+    }
+
+    @Test("ask before «Включить волну»: «Начнёт с» и старт берут queue[0] из ответа /ask, а не прежний")
+    func askBeforeStartUsesAnsweredQueue() async {
+        let h = makeHarness()
+        await h.model.prepare()
+        #expect(h.model.state?.queue.first?.id == "t1")
+        h.server.askHead = 5
+        #expect(await h.model.ask("джаз"))
+        #expect(h.model.state?.queue.first?.id == "t6")
+        await h.model.start()
+        await settle(h)
+        #expect(h.player.playCalls.first?.first == "t6")
+    }
+
+    @Test("send: поле пустеет и фокус снимается только после ответа сервера, при ошибке текст остаётся")
+    func sendClearsFieldAndReportsAnswer() async {
+        final class Box { var text = ""; var answered = 0; var accepts = true }
+        let box = Box()
+        let field = Binding(get: { box.text }, set: { box.text = $0 })
+        let actions = WaveActions(ask: { _ in box.accepts })
+
+        box.text = "джаз"
+        await actions.send("джаз", clearing: field) { box.answered += 1 }.value
+        #expect(box.text.isEmpty)
+        #expect(box.answered == 1)
+
+        box.accepts = false
+        box.text = "тише"
+        await actions.send("тише", clearing: field) { box.answered += 1 }.value
+        #expect(box.text == "тише")
+        #expect(box.answered == 1)
     }
 
     @Test("nudge updates the state and the tail, the playing track stays")

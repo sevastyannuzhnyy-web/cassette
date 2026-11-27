@@ -68,13 +68,17 @@ struct WaveActions {
 
 extension WaveActions {
     /// Отправляет вопрос из поля «Скажи словами». Поле пустеет после ответа сервера, если текст
-    /// в нём с тех пор не меняли; при ошибке остаётся, чтобы отправить ещё раз.
-    func send(_ text: String, clearing field: Binding<String>) {
+    /// в нём с тех пор не меняли, и зовётся `answered` (экран снимает фокус, чтобы вместо подсказок
+    /// к пустому полю был виден ответ); при ошибке текст остаётся, чтобы отправить ещё раз.
+    @discardableResult
+    func send(_ text: String, clearing field: Binding<String>,
+              answered: @escaping @MainActor () -> Void = {}) -> Task<Void, Never> {
         let ask = ask
-        Task { @MainActor in
+        return Task { @MainActor in
             guard await ask(text) else { return }
             if field.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines) == text {
                 field.wrappedValue = ""
+                answered()
             }
         }
     }
@@ -96,8 +100,6 @@ extension EnvironmentValues {
     @Entry var waveRenderHints = WaveRenderHints()
     /// iPhone: открыть лист «Курс волны» (ставит MainTabView). nil — листа нет (превью, снимки).
     @Entry var openWaveCourse: (() -> Void)? = nil
-    /// iPhone: верх плашки «Курс» в глобальных координатах, чтобы Волна не уходила под неё.
-    @Entry var waveCourseAccessoryTop: CGFloat? = nil
 }
 
 // MARK: - Цвета и размеры

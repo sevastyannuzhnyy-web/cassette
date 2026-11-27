@@ -261,13 +261,6 @@ nonisolated enum WaveMapLayout {
         }
         return p
     }
-
-    /// iPhone: насколько поднять низ экрана Волны над плашкой «Курс», с зазором `gap`. Плашки нет
-    /// или она ниже — 0; больше `limit` не бывает, чтобы неверный замер не съел экран.
-    static func accessoryReserve(contentBottom: CGFloat, accessoryTop: CGFloat?, gap: CGFloat = 8, limit: CGFloat = 120) -> CGFloat {
-        guard let accessoryTop else { return 0 }
-        return min(limit, max(0, contentBottom - accessoryTop + gap))
-    }
 }
 
 // MARK: - Тексты

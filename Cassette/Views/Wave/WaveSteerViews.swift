@@ -77,8 +77,10 @@ struct WaveSay {
                 text += short ? ". Хочешь иначе: поверни курс." : ". Хочешь иначе: перетащи точку или скажи словами."
                 return WaveSay(label: "С чего начну", words: WaveText.words(text, refs: refs), key: "idle:\(first[0].id)")
             }
+            // На экране iPhone точки нет: она в листе курса, туда ведёт плашка «Курс».
+            let how = short ? "поверни курс." : "перетащи точку или скажи словами."
             return WaveSay(label: "С чего начну",
-                           words: WaveText.words("Включу то, что подходит под курс. Хочешь иначе: перетащи точку или скажи словами."),
+                           words: WaveText.words("Включу то, что подходит под курс. Хочешь иначе: \(how)"),
                            key: "idle")
         }
         guard let current = data.current else {

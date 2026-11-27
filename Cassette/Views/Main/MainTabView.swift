@@ -15,8 +15,6 @@ struct MainTabView: View {
     @State private var selectedTab: AppTab = .wave
     @State private var showingFullPlayer = false
     @State private var showingCourseSheet = false
-    /// Верх плашки «Курс» в окне: экран Волны поднимает над ней свои кнопки.
-    @State private var courseAccessoryTop: CGFloat?
     @Namespace private var playerZoom
     private let fullPlayerZoomID = "full-player"
 
@@ -53,10 +51,6 @@ struct MainTabView: View {
                 .tabViewBottomAccessory {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }
-                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
-                                courseAccessoryTop = $0
-                            }
-                            .onDisappear { courseAccessoryTop = nil }
                     } else if hasTrack {
                         MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
                             .environment(\.colorScheme, colorScheme)
@@ -79,10 +73,6 @@ struct MainTabView: View {
                 .safeAreaInset(edge: .bottom) {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }
-                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
-                                courseAccessoryTop = $0
-                            }
-                            .onDisappear { courseAccessoryTop = nil }
                             .frame(height: 52)
                             .background(.ultraThinMaterial, in: Capsule())
                             .environment(\.colorScheme, .dark)
@@ -130,7 +120,6 @@ struct MainTabView: View {
             Tab(value: AppTab.wave) {
                 WaveScreen()
                     #if os(iOS)
-                    .environment(\.waveCourseAccessoryTop, courseAccessoryTop)
                     .environment(\.openWaveCourse, Self.usesSidebarLayout ? nil : { showingCourseSheet = true })
                     #endif
             } label: {
