@@ -40,7 +40,7 @@ nonisolated final class WaveStubTransport: WaveTransport, @unchecked Sendable {
 }
 
 @MainActor
-enum WaveFixtures {
+enum WaveAPIFixtures {
     nonisolated static let endpoint = WaveEndpoint(
         baseURL: URL(string: "https://wave.test:8443/nav/wave/api/v1")!,
         authQuery: [
@@ -107,7 +107,7 @@ enum WaveFixtures {
 struct WaveClientTests {
 
     private func makeClient(_ transport: WaveStubTransport, cache: URL? = nil) -> WaveClient {
-        WaveClient(transport: transport, cacheDirectory: cache, endpoint: { WaveFixtures.endpoint })
+        WaveClient(transport: transport, cacheDirectory: cache, endpoint: { WaveAPIFixtures.endpoint })
     }
 
     @Test("endpoint keeps the server path and takes Subsonic auth from a SwiftSonic URL")
@@ -122,7 +122,7 @@ struct WaveClientTests {
         #expect(url.port == 8443)
         #expect(url.path == "/nav/wave/api/v1/state")
 
-        let query = WaveFixtures.query(URLRequest(url: url))
+        let query = WaveAPIFixtures.query(URLRequest(url: url))
         #expect(Set(query.keys) == ["u", "t", "s", "v", "c"])
         #expect(query["u"] == "seva")
         let salt = try #require(query["s"])
@@ -136,12 +136,12 @@ struct WaveClientTests {
         let endpoint = try #require(WaveEndpoint(serverURL: URL(string: "https://h")!, authURL: sample, headers: [:]))
         let url = try #require(endpoint.url(for: "map"))
         #expect(url.path == "/wave/api/v1/map")
-        #expect(Set(WaveFixtures.query(URLRequest(url: url)).keys) == ["v", "c", "apiKey"])
+        #expect(Set(WaveAPIFixtures.query(URLRequest(url: url)).keys) == ["v", "c", "apiKey"])
     }
 
     @Test("requests carry auth, custom headers, method and body")
     func requestShape() async throws {
-        let reply = WaveFixtures.ok(WaveFixtures.state(["a"]))
+        let reply = WaveAPIFixtures.ok(WaveAPIFixtures.state(["a"]))
         let transport = WaveStubTransport { _ in reply }
         let client = makeClient(transport)
 
@@ -159,13 +159,13 @@ struct WaveClientTests {
         ])
         #expect(requests.map { $0.httpMethod } == ["GET", "POST", "POST", "POST", "POST", "POST"])
         for request in requests {
-            #expect(WaveFixtures.query(request) == ["u": "seva", "t": "tok", "s": "salt", "v": "1.16.1", "c": "Cassette"])
+            #expect(WaveAPIFixtures.query(request) == ["u": "seva", "t": "tok", "s": "salt", "v": "1.16.1", "c": "Cassette"])
             #expect(request.value(forHTTPHeaderField: "X-Proxy-Token") == "secret")
         }
-        #expect(WaveFixtures.bodyJSON(requests[1]) == ["dir": "up"])
-        #expect(WaveFixtures.bodyJSON(requests[2]) == ["x": "0.25", "y": "0.75"])
-        #expect(WaveFixtures.bodyJSON(requests[3]) == ["text": "злое для зала"])
-        #expect(WaveFixtures.bodyJSON(requests[4]) == ["id": "a", "type": "finished"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[1]) == ["dir": "up"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[2]) == ["x": "0.25", "y": "0.75"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[3]) == ["text": "злое для зала"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[4]) == ["id": "a", "type": "finished"])
         #expect(requests[1].value(forHTTPHeaderField: "Content-Type") == "application/json")
         #expect(requests[3].timeoutInterval == 45)
         #expect(requests[1].timeoutInterval == 30)
@@ -173,9 +173,9 @@ struct WaveClientTests {
 
     @Test("map is cached by ETag: 304 returns the cached map, and the disk cache survives a new client")
     func mapETag() async throws {
-        let cache = WaveFixtures.tempDirectory()
+        let cache = WaveAPIFixtures.tempDirectory()
         defer { try? FileManager.default.removeItem(at: cache) }
-        let fresh = WaveFixtures.ok(WaveFixtures.map, headers: ["ETag": "\"e1\""])
+        let fresh = WaveAPIFixtures.ok(WaveAPIFixtures.map, headers: ["ETag": "\"e1\""])
         let transport = WaveStubTransport { request in
             if request.value(forHTTPHeaderField: "If-None-Match") == "\"e1\"" {
                 return WaveStubTransport.Reply(status: 304)
@@ -185,14 +185,14 @@ struct WaveClientTests {
         let client = makeClient(transport, cache: cache)
 
         #expect(await client.cachedMap() == nil)
-        #expect(try await client.map() == WaveFixtures.map)
+        #expect(try await client.map() == WaveAPIFixtures.map)
         #expect(transport.requests[0].value(forHTTPHeaderField: "If-None-Match") == nil)
-        #expect(try await client.map() == WaveFixtures.map)
+        #expect(try await client.map() == WaveAPIFixtures.map)
         #expect(transport.requests[1].value(forHTTPHeaderField: "If-None-Match") == "\"e1\"")
 
         let relaunched = makeClient(transport, cache: cache)
-        #expect(await relaunched.cachedMap() == WaveFixtures.map)
-        #expect(try await relaunched.map() == WaveFixtures.map)
+        #expect(await relaunched.cachedMap() == WaveAPIFixtures.map)
+        #expect(try await relaunched.map() == WaveAPIFixtures.map)
         #expect(transport.requests[2].value(forHTTPHeaderField: "If-None-Match") == "\"e1\"")
     }
 

@@ -11,6 +11,8 @@ struct WaveScreenData {
     var isAsking = false
     var draft: WavePoint?
     var isPlayingWave = false
+    /// Звезда текущего трека из модели; nil (превью, фикстуры) = по последней реакции сессии.
+    var likedCurrent: Bool?
 
     var current: WaveTrack? { state?.queue.first }
     var upNext: [WaveTrack] { Array((state?.queue ?? []).dropFirst()) }
@@ -25,6 +27,7 @@ struct WaveScreenData {
 
     /// Лайк текущего: последняя реакция сессии на этот трек.
     var isCurrentLiked: Bool {
+        if let likedCurrent { return likedCurrent }
         guard let id = current?.id else { return false }
         return state?.history.last { $0.id == id }?.reaction == .liked
     }

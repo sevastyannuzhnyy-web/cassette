@@ -30,6 +30,14 @@ final class WaveModel {
     var current: WaveTrack? { state?.queue.first }
     var upNext: [WaveTrack] { Array((state?.queue ?? []).dropFirst()) }
 
+    /// Лайк текущего трека = звезда Navidrome. likeRevision меняется после toggleLike, чтобы экран перечитал.
+    var isCurrentLiked: Bool {
+        _ = likeRevision
+        guard let favorites, let id = current?.id else { return false }
+        return favorites.isFavorite(itemType: .song, itemId: id)
+    }
+    private var likeRevision = 0
+
     nonisolated static let authFailedMessage = "Сервер не принял вход. Проверь логин и пароль сервера в настройках."
     nonisolated static let unavailableMessage = "Сервер волны недоступен. Проверь подключение и попробуй ещё раз."
 
@@ -96,6 +104,15 @@ final class WaveModel {
         await load(continuePlaying: false)
     }
 
+    /// Экран открыт до «Включить волну»: карта (сначала из кэша) и state, чтобы показать,
+    /// с чего начнётся волна. Ничего не играет; если за это время нажали «Включить», state не трогает.
+    func prepare() async {
+        guard let client, phase == .idle, state == nil else { return }
+        if map == nil { map = await client.cachedMap() }
+        if let fresh = try? await client.state(), phase == .idle, state == nil { state = fresh }
+        if let fresh = try? await client.map(), map != fresh { map = fresh }
+    }
+
     /// «Повторить» после ошибки: продолжает с того же места.
     func retry() async {
         guard case .failed = phase else { return }
@@ -143,6 +160,7 @@ final class WaveModel {
             toast?.showError(wasLiked ? "Не удалось снять лайк" : "Не удалось поставить лайк")
             return
         }
+        likeRevision += 1
         NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
         enqueueEvent(wasLiked ? .unliked : .liked, trackId: trackId, isAction: true)
         await eventTask?.value
