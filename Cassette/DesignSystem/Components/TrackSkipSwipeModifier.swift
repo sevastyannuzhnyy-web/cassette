@@ -19,7 +19,7 @@ private struct TrackSkipSwipeModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(x: dragOffset)
-            .opacity(1.0 - min(abs(dragOffset) / 200, 0.4))
+            .opacity(1.0 - min(abs(dragOffset) / CGFloat(200), 0.4))
             .gesture(swipeGesture)
             .onChange(of: playerState.currentTrack?.id) { _, _ in dragOffset = 0 }
     }

@@ -187,7 +187,9 @@ struct AudioFaststartRemuxerTests {
         #expect(AudioFaststartRemuxer.topLevelBoxTypes(in: hostile) == ["ftyp", "mdat"])
 
         // Lands 3 bytes short of UInt64.max without overflowing, so the next header check must not add to it.
-        let nearMax = Data(box("ftyp", payload: 8) + [0, 0, 0, 1] + Array("mdat".utf8) + [UInt8](repeating: 0xFF, count: 7) + [0xEC] + [UInt8](repeating: 0, count: 16))
+        let nearMaxSize: [UInt8] = [UInt8](repeating: 0xFF, count: 7) + [0xEC]
+        let nearMaxHeader: [UInt8] = [0, 0, 0, 1] + Array("mdat".utf8) + nearMaxSize
+        let nearMax = Data(box("ftyp", payload: 8) + nearMaxHeader + [UInt8](repeating: 0, count: 16))
         #expect(AudioFaststartRemuxer.topLevelBoxTypes(in: nearMax) == ["ftyp", "mdat"])
     }
 
