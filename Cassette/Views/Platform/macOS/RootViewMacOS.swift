@@ -48,6 +48,8 @@ struct RootViewMacOS: View {
         return min(needed, NSScreen.main?.visibleFrame.height ?? needed)
     }
 
+    private var contentMinHeight: CGFloat { max(500, windowMinHeight - toolbarHeight) }
+
     private var mainContent: some View {
         ZStack(alignment: .topLeading) {
             MainWindowConfigurator(isFullPlayerVisible: isShowingFullPlayer, minHeight: windowMinHeight)
@@ -76,7 +78,9 @@ struct RootViewMacOS: View {
             }
         }
         // Стопка лежит под полосой тулбара (её safe area), рейка — от верха окна.
-        .frame(minWidth: 1100, minHeight: max(500, windowMinHeight - toolbarHeight))
+        .frame(minWidth: 1100, minHeight: contentMinHeight)
+        // Минимум окна SwiftUI берёт с корня сцены, а не отсюда: корень ставит его по этому значению.
+        .preference(key: MainWindowMinHeightKey.self, value: contentMinHeight)
         // На Волне внизу прогресс и поле ввода: тосты встают наверх, к полосе тулбара.
         .preference(key: ToastTopBandKey.self, value: isOnWave && !isShowingFullPlayer ? toolbarHeight : nil)
         .toolbar { railToolbarSpacer }
@@ -453,22 +457,59 @@ private struct MainWindowConfigurator: NSViewRepresentable {
     }
 }
 
-/// Размер и место главного окна между запусками. SwiftUI хранит рамку под именем, выведенным
-/// из типа содержимого, и оно меняется со сборкой; поэтому своё имя. Ставится, как только вид
-/// попал в окно: сначала прочитать сохранённое, потом начать сохранять, иначе первое же
-/// сохранение затрёт его рамкой по умолчанию.
+/// Минимальная высота содержимого главного окна (под полосой тулбара), по рейке.
+struct MainWindowMinHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat? = nil
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) { value = nextValue() ?? value }
+}
+
+/// Размер и место главного окна между запусками. Окно SwiftUI не пишет рамку ни по
+/// setFrameAutosaveName, ни по saveFrame(usingName:) (проверено: ключ не появляется), своё имя
+/// выводит из типа содержимого, которое меняется со сборкой, и перед показом ставит окно по центру.
+/// Поэтому рамка хранится тут, в формате и под ключом NSWindow: ставится, как только вид попал
+/// в окно, ещё раз, когда окно показано (поверх центровки SwiftUI), и пишется после каждого
+/// сдвига и изменения размера показанного окна.
 struct MainWindowFrameAutosave: NSViewRepresentable {
-    static let name = "CassetteMainWindow"
+    static let storageName = "NSWindow Frame CassetteMainWindow"
 
     func makeNSView(context: Context) -> NSView { Keeper() }
     func updateNSView(_ nsView: NSView, context: Context) {}
 
-    private final class Keeper: NSView {
+    final class Keeper: NSView {
+        private weak var tracked: NSWindow?
+        /// Сохранённая рамка, которую ещё надо поставить показанному окну.
+        private var pending: String?
+        private var observers: [NSObjectProtocol] = []
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard let window, window.frameAutosaveName != MainWindowFrameAutosave.name else { return }
-            window.setFrameUsingName(MainWindowFrameAutosave.name)
-            window.setFrameAutosaveName(MainWindowFrameAutosave.name)
+            guard let window, window !== tracked else { return }
+            observers.forEach(NotificationCenter.default.removeObserver)
+            tracked = window
+            pending = UserDefaults.standard.string(forKey: MainWindowFrameAutosave.storageName)
+            // До показа: первый кадр уже нужного размера.
+            if let pending { window.setFrame(from: pending) }
+            let names = [NSWindow.didResizeNotification, NSWindow.didMoveNotification,
+                         NSWindow.didChangeOcclusionStateNotification, NSWindow.didBecomeKeyNotification]
+            observers = names.map { name in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] note in
+                    MainActor.assumeIsolated { self?.windowChanged(note) }
+                }
+            }
+        }
+
+        private func windowChanged(_ note: Notification) {
+            // Пока окно не показано, его ставит SwiftUI: это не выбор пользователя.
+            guard let window = note.object as? NSWindow, window.isVisible else { return }
+            if let saved = pending {
+                pending = nil
+                window.setFrame(from: saved)
+            }
+            UserDefaults.standard.set(window.frameDescriptor, forKey: MainWindowFrameAutosave.storageName)
+        }
+
+        deinit {
+            observers.forEach(NotificationCenter.default.removeObserver)
         }
     }
 }

@@ -297,13 +297,15 @@ import Foundation
                 == CGPoint(x: 300, y: 200))
     }
 
-    @Test("Экран Волны на iPhone поднимает низ над плашкой «Курс», без плашки не трогает")
-    func accessoryReserveLiftsAboveCourseAccessory() {
-        #expect(WaveMapLayout.accessoryReserve(contentBottom: 790, accessoryTop: nil) == 0)
-        #expect(WaveMapLayout.accessoryReserve(contentBottom: 790, accessoryTop: 742) == 56)
-        // Плашка ниже контента (iOS 18 кладёт её в safe area): запас только на зазор, не меньше нуля.
-        #expect(WaveMapLayout.accessoryReserve(contentBottom: 700, accessoryTop: 742) == 0)
-        // Неверный замер не съедает экран.
-        #expect(WaveMapLayout.accessoryReserve(contentBottom: 800, accessoryTop: 100) == 120)
+    @MainActor
+    @Test("Пустая очередь до старта: на iPhone не зовёт перетаскивать точку, которой на экране нет")
+    func idleEmptyHintByPlatform() {
+        let data = WaveScreenData(phase: .idle, map: WaveFixtures.map, state: nil)
+        func text(_ say: WaveSay) -> String { say.words.map { $0.map(\.text).joined() }.joined(separator: " ") }
+        let phone = text(WaveSay.make(data, isDragging: false, suggesting: false, maxLength: 90))
+        let wide = text(WaveSay.make(data, isDragging: false, suggesting: false))
+        #expect(!phone.contains("точку"))
+        #expect(phone.contains("поверни курс"))
+        #expect(wide.contains("перетащи точку"))
     }
 }

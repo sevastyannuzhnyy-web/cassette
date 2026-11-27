@@ -237,7 +237,7 @@ private struct WaveWideLayout: View {
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                 WaveSayView(say: say, actions: actions, lineHeight: 24, maxLines: 3,
                             onHoverRef: { hoverRef = $0 },
-                            onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) })
+                            onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) { askFocused = false } })
                     .frame(height: say.suggestions.isEmpty ? 16 + CassetteSpacing.s + 72 : nil, alignment: .top)
                 if say.suggestions.isEmpty, data.isReady, !isDragging, let next = data.upNext.first {
                     WaveNextLine(track: next, onHoverRef: { hoverRef = $0 })
@@ -246,7 +246,7 @@ private struct WaveWideLayout: View {
             .frame(height: WaveMetrics.sayHeight, alignment: .top)
             .padding(.top, CassetteSpacing.xl)
             WaveAskField(text: $askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: $askText) })
+                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: $askText) { askFocused = false } })
                 .padding(.top, CassetteSpacing.l)
         }
         .onChange(of: data.state?.isDefault) { _, isDefault in
@@ -386,26 +386,22 @@ private struct WaveCompactLayout: View {
     let player: PlayerState?
     let accent: Color
 
-    @Environment(\.waveCourseAccessoryTop) private var accessoryTop
-
     /// Под обложкой: название, исполнитель, альбом, «почему», прогресс, кнопки.
     private let belowCover: CGFloat = 290
 
     var body: some View {
         GeometryReader { geo in
-            // Плашка «Курс» на iOS 26 висит над таббаром поверх контента, safe area её не учитывает:
-            // низ колонки (кнопки) поднимается над ней.
-            let reserve = WaveMapLayout.accessoryReserve(contentBottom: geo.frame(in: .global).maxY,
-                                                         accessoryTop: accessoryTop)
+            // Низ safe area уже над плашкой «Курс» (tabViewBottomAccessory на iOS 26, safeAreaInset на 18).
+            // Плашку не мерить: UIKit держит её копии в разных хостах, их рамки в .global разные (737 и 2),
+            // и запись замера в состояние гоняла раскладку по кругу до падения AttributeGraph.
             let width = geo.size.width - 48
-            let cover = max(160, min(width, geo.size.height - reserve - 6 - belowCover))
+            let cover = max(160, min(width, geo.size.height - 6 - belowCover))
             let why = WaveSay.make(data, isDragging: false, suggesting: false, maxLength: 90)
             WaveNowColumn(data: data, actions: actions, player: player, accent: accent,
                           coverSize: cover, textWidth: width, compact: true, why: why)
                 .frame(width: width)
                 .padding(.horizontal, 24)
                 .padding(.top, 6)
-                .padding(.bottom, reserve)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }

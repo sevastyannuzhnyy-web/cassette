@@ -14,6 +14,10 @@ import BackgroundTasks
 @main
 struct CassetteApp: App {
     @State private var container: AppContainer?
+    #if os(macOS)
+    /// Минимум главного окна по рейке (от RootViewMacOS); до него запас под экран загрузки.
+    @State private var mainMinHeight: CGFloat?
+    #endif
 
     // CarPlay has no SwiftUI equivalent, so scene routing goes through a UIKit delegate.
     #if os(iOS)
@@ -132,7 +136,8 @@ struct CassetteApp: App {
                 container = await AppContainer.launched()
             }
             #if os(macOS)
-            .frame(minHeight: 580)
+            .frame(minHeight: mainMinHeight ?? 580)
+            .onPreferenceChange(MainWindowMinHeightKey.self) { mainMinHeight = $0 }
             .background(MainWindowFrameAutosave().frame(width: 0, height: 0))
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                 guard let c = container else { return }
