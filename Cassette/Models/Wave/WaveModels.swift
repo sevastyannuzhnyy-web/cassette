@@ -1,0 +1,74 @@
+import Foundation
+
+// Типы Wave API (docs/wave-api.md). Оси карты и курса 0…1:
+// x 0 = «Только моё», 1 = «Незнакомое»; y 0 = «Спокойнее», 1 = «Энергичнее».
+
+struct WaveTrack: Codable, Hashable, Identifiable, Sendable {
+    enum EnergySource: String, Codable, Sendable { case audiomuse, yandex }
+
+    let id: String
+    let title: String
+    let artist: String
+    let album: String
+    let albumId: String
+    let coverArt: String?
+    let duration: Int
+    let x: Double
+    let y: Double
+    let energySource: EnergySource
+    let isNew: Bool
+    let why: String
+}
+
+struct WaveMapAlbum: Codable, Hashable, Identifiable, Sendable {
+    var id: String { albumId }
+    let albumId: String
+    let coverArt: String?
+    let artist: String
+    let album: String
+    let x: Double
+    let y: Double
+    let trackCount: Int
+}
+
+struct WaveBounds: Codable, Hashable, Sendable {
+    let minX: Double
+    let maxX: Double
+    let minY: Double
+    let maxY: Double
+}
+
+struct WaveMap: Codable, Hashable, Sendable {
+    let albums: [WaveMapAlbum]
+    let bounds: WaveBounds
+}
+
+struct WaveCourse: Codable, Hashable, Sendable {
+    let x: Double
+    let y: Double
+    let label: String
+}
+
+struct WaveStep: Codable, Hashable, Sendable {
+    enum Reaction: String, Codable, Sendable { case played, liked, skipped, disliked }
+
+    let id: String
+    let x: Double
+    let y: Double
+    let reaction: Reaction
+}
+
+struct WaveState: Codable, Hashable, Sendable {
+    let course: WaveCourse
+    let isDefault: Bool
+    let queue: [WaveTrack]
+    let history: [WaveStep]
+    let answer: String?
+    let answerTrackIds: [String]
+}
+
+enum WaveNudge: String, Codable, Sendable { case up, down, left, right }
+
+enum WaveEvent: String, Codable, Sendable {
+    case started, finished, skipped, liked, unliked, disliked
+}
