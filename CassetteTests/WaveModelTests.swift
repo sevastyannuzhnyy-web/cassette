@@ -1,0 +1,447 @@
+import Foundation
+import SwiftSonic
+import Testing
+@testable import Cassette
+
+// MARK: - Fakes
+
+/// Плеер с настоящим PlayerState и простой семантикой очереди.
+@MainActor
+final class WaveFakePlayer: PlayerServiceProtocol {
+    let state = PlayerState()
+    var playCalls: [[String]] = []
+    var playError: Error?
+    var suspendCalls: [Bool] = []
+
+    func play(tracks: [DisplayableSong], startIndex: Int) async throws {
+        if let playError { throw playError }
+        playCalls.append(tracks.map(\.id))
+        state.queue = tracks
+        state.currentRadio = nil
+        move(to: startIndex)
+    }
+
+    func skipToNext() async throws {
+        guard state.currentIndex + 1 < state.queue.count else { return }
+        move(to: state.currentIndex + 1)
+    }
+
+    func appendToQueue(_ tracks: [DisplayableSong]) async { state.queue.append(contentsOf: tracks) }
+
+    func removeFromQueue(at index: Int) async {
+        guard state.queue.indices.contains(index), index != state.currentIndex else { return }
+        state.queue.remove(at: index)
+        if index < state.currentIndex { state.currentIndex -= 1 }
+    }
+
+    func setAutoExtendSuspended(_ suspended: Bool) async { suspendCalls.append(suspended) }
+
+    private func move(to index: Int) {
+        let track = state.queue[index]
+        state.currentIndex = index
+        state.currentTrack = track
+        state.duration = track.duration
+        state.position = 0
+        state.playbackState = .playing
+    }
+
+    var upcomingIds: [String] { state.queue.dropFirst(state.currentIndex + 1).map(\.id) }
+
+    func playShuffled(tracks: [DisplayableSong]) async throws {}
+    func resume() async {}
+    func pause() async {}
+    func stop() async {}
+    func skipToPrevious() async throws {}
+    func seek(to position: TimeInterval) async {}
+    func setRepeatMode(_ mode: RepeatMode) async {}
+    func toggleShuffle() async {}
+    func playNext(_ song: DisplayableSong) async {}
+    func playNext(_ songs: [DisplayableSong]) async {}
+    func addToQueue(_ song: DisplayableSong) async {}
+    func addToQueue(_ songs: [DisplayableSong]) async {}
+    func moveInQueue(fromIndex: Int, toIndex: Int) async {}
+    func restoreSession() async {}
+    func handleNetworkRestored() async {}
+    func playRadio(_ station: InternetRadioStation) async throws {}
+    func playSmartShuffle() async throws {}
+    func toggleSmartShuffle() async throws {}
+    func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws {}
+    func setAutoExtendEnabled(_ enabled: Bool) async {}
+    func setVolume(_ volume: Float) async {}
+    func togglePlayPause() async {}
+    func saveCurrentPosition() async {}
+    func replayGainSettingsDidChange() async {}
+    func crossfadeSettingsDidChange() async {}
+    nonisolated func stopAudioEngineSync() {}
+}
+
+@MainActor
+final class WaveFakeFavorites: FavoritesServiceProtocol {
+    var starred: Set<String> = []
+    var calls: [String] = []
+    func star(itemType: FavoriteType, itemId: String) async throws { calls.append("star:\(itemId)"); starred.insert(itemId) }
+    func unstar(itemType: FavoriteType, itemId: String) async throws { calls.append("unstar:\(itemId)"); starred.remove(itemId) }
+    func syncFromServer() async throws {}
+    func isFavorite(itemType: FavoriteType, itemId: String) -> Bool { starred.contains(itemId) }
+}
+
+/// Задерживает первый ответ до open(); arrived() ждёт, пока запрос дошёл до заглушки.
+final class WaveGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOpen = false
+    private var hasArrived = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var arrivalWaiters: [CheckedContinuation<Void, Never>] = []
+
+    /// Держит только первый запрос: следующие проходят сразу, чтобы сломанный код падал, а не вис.
+    func pass() async {
+        let (isFirst, arrivals) = lock.withLock {
+            let first = !hasArrived
+            hasArrived = true
+            defer { arrivalWaiters = [] }
+            return (first, arrivalWaiters)
+        }
+        arrivals.forEach { $0.resume() }
+        guard isFirst else { return }
+        await withCheckedContinuation { continuation in
+            let resumeNow = lock.withLock {
+                if isOpen { return true }
+                waiters.append(continuation)
+                return false
+            }
+            if resumeNow { continuation.resume() }
+        }
+    }
+
+    func arrived() async {
+        await withCheckedContinuation { continuation in
+            let resumeNow = lock.withLock {
+                if hasArrived { return true }
+                arrivalWaiters.append(continuation)
+                return false
+            }
+            if resumeNow { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let pending = lock.withLock {
+            isOpen = true
+            defer { waiters = [] }
+            return waiters
+        }
+        pending.forEach { $0.resume() }
+    }
+}
+
+/// Сервер волны в памяти: queue = 10 треков каталога с головы, события двигают голову.
+@MainActor
+final class WaveServerStub {
+    private let lock = NSLock()
+    private let catalog = (1...40).map { "t\($0)" }
+    private var head = 0
+    private var courseY = 0.5
+    private var answer: String?
+    private var log: [String] = []
+    private var gates: [String: WaveGate] = [:]
+    private var failure: WaveStubTransport.Reply?
+    private var isOffline = false
+
+    var events: [String] { lock.withLock { log } }
+    var queueIds: [String] { lock.withLock { Array(catalog[head..<(head + 10)]) } }
+
+    func gate(_ path: String) -> WaveGate {
+        let gate = WaveGate()
+        lock.withLock { gates[path] = gate }
+        return gate
+    }
+    func setOffline(_ offline: Bool) { lock.withLock { isOffline = offline } }
+    func setFailure(_ reply: WaveStubTransport.Reply?) { lock.withLock { failure = reply } }
+
+    func handle(_ request: URLRequest) async throws -> WaveStubTransport.Reply {
+        let path = request.url!.lastPathComponent
+        if let gate = lock.withLock({ gates[path] }) { await gate.pass() }
+        let body = WaveFixtures.bodyJSON(request)
+        return try lock.withLock {
+            if isOffline { throw URLError(.notConnectedToInternet) }
+            if let failure { return failure }
+            switch path {
+            case "map": return WaveFixtures.ok(WaveFixtures.map)
+            case "nudge": courseY += 0.15
+            case "course": courseY = Double(body["y"] ?? "") ?? courseY
+            case "reset": courseY = 0.5
+            case "ask": answer = "Понял: \(body["text"] ?? "")"
+            case "event":
+                let id = body["id"] ?? "", type = body["type"] ?? ""
+                log.append("\(type):\(id)")
+                if type == "started", let index = catalog.firstIndex(of: id) {
+                    head = index
+                } else if ["finished", "skipped", "disliked"].contains(type), catalog[head] == id {
+                    head += 1
+                }
+            default: break
+            }
+            let state = WaveFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
+            return WaveFixtures.ok(state)
+        }
+    }
+}
+
+// MARK: - Tests
+
+@Suite("Wave model")
+@MainActor
+struct WaveModelTests {
+
+    struct Harness {
+        let model: WaveModel
+        let player: WaveFakePlayer
+        let server: WaveServerStub
+        let favorites: WaveFakeFavorites
+        let transport: WaveStubTransport
+    }
+
+    private func makeHarness() -> Harness {
+        let server = WaveServerStub()
+        let transport = WaveStubTransport { try await server.handle($0) }
+        let client = WaveClient(transport: transport, cacheDirectory: nil, endpoint: { WaveFixtures.endpoint })
+        let player = WaveFakePlayer()
+        let favorites = WaveFakeFavorites()
+        let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: ToastService())
+        return Harness(model: model, player: player, server: server, favorites: favorites, transport: transport)
+    }
+
+    /// Сдвиг плеера + разбор синхронизации, как это сделал бы наблюдатель.
+    private func settle(_ h: Harness) async {
+        h.model.playerStateDidChange()
+        await h.model.eventTask?.value
+        await h.model.tailTask?.value
+    }
+
+    @Test("start: ready, plays the wave queue, suspends auto-extend, reports started")
+    func startPlaysQueue() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        #expect(h.model.phase == .ready)
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.playCalls == [(1...10).map { "t\($0)" }])
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.player.suspendCalls == [true])
+        #expect(h.server.events == ["started:t1"])
+        #expect(h.model.map == WaveFixtures.map)
+        #expect(h.model.current?.id == "t1")
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("WaveTrack becomes a playable song with cover fallback to the album")
+    func displayableSong() {
+        let song = WaveFixtures.track("x", duration: 123).displayableSong
+        #expect(song.id == "x")
+        #expect(song.albumId == "al-x")
+        #expect(song.albumName == "Album")
+        #expect(song.coverArtId == "al-x")
+        #expect(song.duration == 123)
+    }
+
+    @Test("track change near the end is finished, earlier is skipped; tail follows the server")
+    func finishedVersusSkipped() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        h.player.state.position = 199   // duration 200
+        await settle(h)
+        try await h.player.skipToNext()
+        await settle(h)
+
+        h.player.state.position = 20
+        await settle(h)
+        try await h.player.skipToNext()
+        await settle(h)
+
+        #expect(h.server.events == ["started:t1", "finished:t1", "started:t2", "skipped:t2", "started:t3"])
+        #expect(h.player.state.currentTrack?.id == "t3")
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+        #expect(h.model.current?.id == "t3")
+        #expect(h.player.playCalls.count == 1)
+    }
+
+    @Test("leaving the wave drops a late response and stops events")
+    func lateResponseAfterLeavingIsDropped() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let gate = h.server.gate("nudge")
+
+        let nudge = Task { await h.model.nudge(.up) }
+        await gate.arrived()
+        let album = (1...3).map { WaveFixtures.track("album\($0)").displayableSong }
+        try await h.player.play(tracks: album, startIndex: 0)
+        await settle(h)
+        #expect(!h.model.isPlayingWave)
+
+        gate.open()
+        await nudge.value
+        await h.model.tailTask?.value
+
+        #expect(h.model.state?.course.y == 0.5)
+        #expect(h.player.state.queue.map(\.id) == ["album1", "album2", "album3"])
+        #expect(h.player.suspendCalls == [true, false])
+
+        try await h.player.skipToNext()
+        await settle(h)
+        #expect(h.server.events == ["started:t1"])
+    }
+
+    @Test("an older action's response is dropped once a newer action was made")
+    func olderActionResponseIsDropped() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let gate = h.server.gate("ask")
+
+        let ask = Task { await h.model.ask("злое") }
+        await gate.arrived()
+        await h.model.reset()
+        gate.open()
+        await ask.value
+
+        #expect(h.model.state?.answer == nil)
+    }
+
+    @Test("network failure → failed, retry recovers and plays")
+    func networkFailureAndRetry() async {
+        let h = makeHarness()
+        h.server.setOffline(true)
+        await h.model.start()
+        #expect(h.model.phase == .failed(WaveModel.unavailableMessage))
+        #expect(h.player.playCalls.isEmpty)
+
+        h.server.setOffline(false)
+        await h.model.retry()
+        await settle(h)
+        #expect(h.model.phase == .ready)
+        #expect(h.player.playCalls.count == 1)
+        #expect(h.model.isPlayingWave)
+    }
+
+    @Test("401 → failed with the auth message")
+    func unauthorized() async {
+        let h = makeHarness()
+        h.server.setFailure(.init(status: 401, body: Data(#"{"error": "auth"}"#.utf8)))
+        await h.model.start()
+        #expect(h.model.phase == .failed(WaveModel.authFailedMessage))
+    }
+
+    @Test("retry mid-wave keeps the playing track")
+    func retryContinuesCurrentTrack() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.server.setFailure(.init(status: 401))
+        await h.model.nudge(.up)
+        #expect(h.model.phase == .failed(WaveModel.authFailedMessage))
+
+        h.server.setFailure(nil)
+        await h.model.retry()
+        #expect(h.model.phase == .ready)
+        #expect(h.player.playCalls.count == 1)
+        #expect(h.player.state.currentTrack?.id == "t1")
+    }
+
+    @Test("an action error with a state is a toast, not a failed phase")
+    func actionErrorKeepsPhase() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.server.setOffline(true)
+        await h.model.nudge(.up)
+        #expect(h.model.phase == .ready)
+    }
+
+    @Test("ask blocks a second send while waiting and shows the answer")
+    func askBlocksRepeat() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let gate = h.server.gate("ask")
+
+        let first = Task { await h.model.ask("что-то злое") }
+        await gate.arrived()
+        #expect(h.model.isAsking)
+        await h.model.ask("ещё раз")
+        gate.open()
+        await first.value
+
+        #expect(!h.model.isAsking)
+        #expect(h.transport.requests.filter { $0.url?.lastPathComponent == "ask" }.count == 1)
+        #expect(h.model.state?.answer == "Понял: что-то злое")
+    }
+
+    @Test("nudge updates the state and the tail, the playing track stays")
+    func nudgeKeepsPlayingTrack() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.nudge(.up)
+        #expect(h.model.state?.course.y == 0.65)
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.player.playCalls.count == 1)
+    }
+
+    @Test("setCourse clears the draft it sent")
+    func setCourseClearsDraft() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.model.draftCourse = (x: 0.3, y: 0.8)
+        await h.model.setCourse(x: 0.3, y: 0.8)
+        #expect(h.model.draftCourse == nil)
+        #expect(h.model.state?.course.y == 0.8)
+    }
+
+    @Test("dislike reports disliked, moves on, and does not also report skipped")
+    func dislikeMovesOn() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        await h.model.dislike()
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.server.events == ["started:t1", "disliked:t1", "started:t2"])
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("skip moves the player on and the sync reports skipped once")
+    func skipReportsOnce() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.skip()
+        await settle(h)
+        await settle(h)
+        #expect(h.server.events == ["started:t1", "skipped:t1", "started:t2"])
+    }
+
+    @Test("toggleLike stars and unstars with the matching events")
+    func toggleLike() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.toggleLike()
+        await h.model.toggleLike()
+        #expect(h.favorites.calls == ["star:t1", "unstar:t1"])
+        #expect(h.server.events == ["started:t1", "liked:t1", "unliked:t1"])
+    }
+
+    @Test("suspended auto-extend never fires")
+    func autoExtendSuspended() {
+        #expect(!PlayerService.shouldAutoExtend(
+            isEnabled: true, repeatMode: .off, hasRadio: false, isBuildingInstantMix: false, isSuspended: true, remaining: 0
+        ))
+    }
+}

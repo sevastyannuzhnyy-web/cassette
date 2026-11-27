@@ -55,7 +55,7 @@ final class AppContainer {
     let replayGainService = ReplayGainService()
     let replayGainSettings = ReplayGainSettings()
     let crossfadeSettings = CrossfadeSettings()
-    let waveModel = WaveModel()
+    let waveModel: WaveModel
 
     init(inMemory: Bool = false) throws {
         modelContainer = try ModelContainer.cassette(inMemory: inMemory)
@@ -123,6 +123,12 @@ final class AppContainer {
         nowPlayingService = nowPlaying
 
         favoritesService = FavoritesService(libraryService: library, serverState: serverState, modelContainer: modelContainer)
+        waveModel = WaveModel(
+            client: WaveClient(endpoint: { try await WaveEndpoint.live(server: server) }),
+            playerService: player,
+            favoritesService: favoritesService,
+            toastService: toastService
+        )
         let pin = PinService(modelContainer: modelContainer)
         pinService = pin
         let playlist = PlaylistService(serverService: server, modelContainer: modelContainer, downloadService: download)

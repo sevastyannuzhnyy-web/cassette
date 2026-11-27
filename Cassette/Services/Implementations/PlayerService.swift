@@ -126,6 +126,9 @@ actor PlayerService: PlayerServiceProtocol {
     /// library tracks — racing the mix, duplicating the queue, and jumping ahead of the real similar
     /// songs. Cleared the moment the mix lands (or its build fails / is abandoned).
     private var isBuildingInstantMix = false
+    /// Set while the Wave owns the queue tail: the wave server refills it, library extensions must not.
+    /// Runtime only, the user's endless preference is untouched.
+    private var isAutoExtendSuspended = false
     private nonisolated static let autoExtendUserDefaultsKey = "cassette.player.autoExtendEnabled"
 
     /// Wall-clock time when the current track first started (used as event timestamp). Nil before first track.
@@ -908,6 +911,12 @@ actor PlayerService: PlayerServiceProtocol {
 
     // MARK: - Auto-extend
 
+    func setAutoExtendSuspended(_ suspended: Bool) async {
+        isAutoExtendSuspended = suspended
+        // Lifting it re-evaluates, so a queue started while suspended still gets extended.
+        if !suspended { await evaluateAutoExtend() }
+    }
+
     /// The pure trigger decision, factored out so it can be tested without driving the whole actor
     /// (same rationale as `truncationTarget`). The single-slot fetch guard stays in the caller: it is
     /// live runtime state, not a property of the queue.
@@ -920,9 +929,10 @@ actor PlayerService: PlayerServiceProtocol {
         repeatMode: RepeatMode,
         hasRadio: Bool,
         isBuildingInstantMix: Bool,
+        isSuspended: Bool = false,
         remaining: Int
     ) -> Bool {
-        guard isEnabled, repeatMode == .off, !hasRadio, !isBuildingInstantMix else { return false }
+        guard isEnabled, repeatMode == .off, !hasRadio, !isBuildingInstantMix, !isSuspended else { return false }
         // Trigger threshold : 15 or fewer tracks remaining (including zero — covers singles
         // and starting from the last track of an album).
         return remaining <= 15
@@ -942,6 +952,7 @@ actor PlayerService: PlayerServiceProtocol {
             repeatMode: repeatMode,
             hasRadio: currentRadio != nil,
             isBuildingInstantMix: isBuildingInstantMix,
+            isSuspended: isAutoExtendSuspended,
             remaining: remaining
         ) else { return }
         guard autoExtendFetchTask == nil else { return }

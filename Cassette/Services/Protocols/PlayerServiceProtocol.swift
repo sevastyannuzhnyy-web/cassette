@@ -55,6 +55,9 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
     /// Toggles the auto-extend preference and persists it to UserDefaults.
     /// When enabled and ≤15 tracks remain, the player appends a fresh smart shuffle batch automatically.
     func setAutoExtendEnabled(_ enabled: Bool) async
+    /// Holds auto-extend back while another source (the Wave) feeds the queue tail. Not persisted and
+    /// leaves the user's preference alone; lifting it re-evaluates the current queue.
+    func setAutoExtendSuspended(_ suspended: Bool) async
     /// Applies the given volume (0.0–1.0) to AVPlayer and persists it to UserDefaults.
     func setVolume(_ volume: Float) async
     func togglePlayPause() async
@@ -73,4 +76,5 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
 
 extension PlayerServiceProtocol {
     func restoreFromOtherDevice() async -> Bool { false }
+    func setAutoExtendSuspended(_ suspended: Bool) async {}
 }
