@@ -196,10 +196,13 @@ struct CollectionContextMenuModifier: ViewModifier {
     let onDelete: (() -> Void)?
 
     @Environment(\.appContainer) private var container
-    @State private var showPinLimitAlert = false
 
-    private var isPinned: Bool {
-        container?.pinService.isPinned(itemType: itemType, itemId: itemId) == true
+    private var pinRef: PinRef {
+        PinRef(
+            itemType: itemType, itemId: itemId,
+            displayName: displayName, displaySubtitle: displaySubtitle,
+            coverArtId: coverArtId
+        )
     }
 
     private var isFavorite: Bool {
@@ -209,6 +212,7 @@ struct CollectionContextMenuModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .cassettePinDraggable(pinRef)
             .contextMenu {
                 if !songs.isEmpty {
                     Button {
@@ -261,35 +265,7 @@ struct CollectionContextMenuModifier: ViewModifier {
                     Divider()
                 }
 
-                if isPinned {
-                    Button {
-                        HapticFeedback.light.trigger()
-                        container?.pinService.unpin(itemType: itemType, itemId: itemId)
-                    } label: {
-                        Label("Unpin from Home", systemImage: "pin.slash")
-                    }
-                } else {
-                    Button {
-                        guard let serverId = container?.serverState.activeServer?.id,
-                              let pin = container?.pinService else { return }
-                        do {
-                            try pin.pin(
-                                itemType: itemType, itemId: itemId,
-                                displayName: displayName, displaySubtitle: displaySubtitle,
-                                coverArtId: coverArtId, serverId: serverId
-                            )
-                            HapticFeedback.success.trigger()
-                            container?.toastService.showConfirmation("Pinned to Home")
-                        } catch PinError.limitReached {
-                            HapticFeedback.warning.trigger()
-                            showPinLimitAlert = true
-                        } catch {
-                            Logger.pin.error("ItemContextMenus: pin failed — \(error)")
-                        }
-                    } label: {
-                        Label("Pin to Home", systemImage: "pin")
-                    }
-                }
+                PinMenuButton(ref: pinRef)
 
                 if favoriteType != nil {
                     Divider()
@@ -330,11 +306,6 @@ struct CollectionContextMenuModifier: ViewModifier {
                     displaySubtitle: displaySubtitle
                 )
             }
-            .alert("Pin Limit Reached", isPresented: $showPinLimitAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(PinError.limitReached.errorDescription ?? "")
-            }
     }
 }
 
@@ -353,10 +324,13 @@ struct LazyCollectionContextMenuModifier: ViewModifier {
     let songLoader: () async throws -> [DisplayableSong]
 
     @Environment(\.appContainer) private var container
-    @State private var showPinLimitAlert = false
 
-    private var isPinned: Bool {
-        container?.pinService.isPinned(itemType: itemType, itemId: itemId) == true
+    private var pinRef: PinRef {
+        PinRef(
+            itemType: itemType, itemId: itemId,
+            displayName: displayName, displaySubtitle: displaySubtitle,
+            coverArtId: coverArtId
+        )
     }
 
     private var isFavorite: Bool {
@@ -366,6 +340,7 @@ struct LazyCollectionContextMenuModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .cassettePinDraggable(pinRef)
             .contextMenu {
                 Button {
                     Task {
@@ -424,35 +399,7 @@ struct LazyCollectionContextMenuModifier: ViewModifier {
                     Divider()
                 }
 
-                if isPinned {
-                    Button {
-                        HapticFeedback.light.trigger()
-                        container?.pinService.unpin(itemType: itemType, itemId: itemId)
-                    } label: {
-                        Label("Unpin from Home", systemImage: "pin.slash")
-                    }
-                } else {
-                    Button {
-                        guard let serverId = container?.serverState.activeServer?.id,
-                              let pin = container?.pinService else { return }
-                        do {
-                            try pin.pin(
-                                itemType: itemType, itemId: itemId,
-                                displayName: displayName, displaySubtitle: displaySubtitle,
-                                coverArtId: coverArtId, serverId: serverId
-                            )
-                            HapticFeedback.success.trigger()
-                            container?.toastService.showConfirmation("Pinned to Home")
-                        } catch PinError.limitReached {
-                            HapticFeedback.warning.trigger()
-                            showPinLimitAlert = true
-                        } catch {
-                            Logger.pin.error("ItemContextMenus: pin failed — \(error)")
-                        }
-                    } label: {
-                        Label("Pin to Home", systemImage: "pin")
-                    }
-                }
+                PinMenuButton(ref: pinRef)
 
                 if favoriteType != nil {
                     Divider()
@@ -481,17 +428,146 @@ struct LazyCollectionContextMenuModifier: ViewModifier {
                     displaySubtitle: displaySubtitle
                 )
             }
-            .alert("Pin Limit Reached", isPresented: $showPinLimitAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(PinError.limitReached.errorDescription ?? "")
-            }
     }
 }
+
+// MARK: - Pin / unpin
+
+/// Одно действие закрепления на все входы: пункт меню, бросок обложки в рейку, «Вернуть» в тосте.
+@MainActor
+enum PinActions {
+    #if os(macOS)
+    static let pinLabel = "Закрепить в рейке"
+    static let pinnedMessage = "Закреплено в рейке"
+    #else
+    static let pinLabel = "Закрепить"
+    static let pinnedMessage = "Закреплено"
+    #endif
+    static let unpinLabel = "Открепить"
+
+    /// Закрепляет на `index` (nil — в конец). Уже закреплённое не трогает: порядок меняет сама рейка.
+    static func pin(_ ref: PinRef, at index: Int? = nil, container: AppContainer?) {
+        guard let container, let serverId = container.serverState.activeServer?.id else { return }
+        let pins = container.pinService
+        guard !pins.isPinned(itemType: ref.itemType, itemId: ref.itemId) else { return }
+        do {
+            try pins.pin(
+                itemType: ref.itemType, itemId: ref.itemId,
+                displayName: ref.displayName, displaySubtitle: ref.displaySubtitle,
+                coverArtId: ref.coverArtId, serverId: serverId, at: index
+            )
+            HapticFeedback.success.trigger()
+            container.toastService.showConfirmation(pinnedMessage, subtitle: ref.displayName, coverArtId: ref.coverArtId)
+        } catch {
+            HapticFeedback.warning.trigger()
+            container.toastService.showError(error.localizedDescription)
+            Logger.pin.error("PinActions: pin failed — \(error)")
+        }
+    }
+
+    /// Открепляет и предлагает «Вернуть» на прежнее место.
+    static func unpin(itemType: PinnedItemType, itemId: String, container: AppContainer?) {
+        guard let container,
+              let snapshot = container.pinService.unpin(itemType: itemType, itemId: itemId) else { return }
+        HapticFeedback.light.trigger()
+        container.toastService.showConfirmation(
+            "Откреплено",
+            subtitle: snapshot.displayName,
+            coverArtId: snapshot.coverArtId,
+            action: .restorePin(snapshot)
+        )
+    }
+
+    static func restore(_ snapshot: PinSnapshot, container: AppContainer?) {
+        guard let container else { return }
+        do {
+            try container.pinService.restore(snapshot)
+        } catch {
+            container.toastService.showError(error.localizedDescription)
+            Logger.pin.error("PinActions: restore failed — \(error)")
+        }
+    }
+}
+
+/// «Закрепить» / «Открепить» в меню альбома или плейлиста.
+private struct PinMenuButton: View {
+    let ref: PinRef
+    @Environment(\.appContainer) private var container
+
+    var body: some View {
+        if container?.pinService.isPinned(itemType: ref.itemType, itemId: ref.itemId) == true {
+            Button {
+                PinActions.unpin(itemType: ref.itemType, itemId: ref.itemId, container: container)
+            } label: {
+                Label(PinActions.unpinLabel, systemImage: "pin.slash")
+            }
+        } else {
+            Button {
+                PinActions.pin(ref, container: container)
+            } label: {
+                Label(PinActions.pinLabel, systemImage: "pin")
+            }
+        }
+    }
+}
+
+#if os(macOS)
+/// Обложка у курсора, пока альбом тянут в рейку. Читает кэш сама: карточка-источник не должна
+/// подписываться на кэш обложек ради картинки, которая нужна только на время тяги.
+struct PinDragPreview: View {
+    let ref: PinRef
+    @Environment(ArtworkImageCache.self) private var artworkCache: ArtworkImageCache?
+
+    var body: some View {
+        let size = CassetteRailLayout.dragPreviewSize
+        let badge = CassetteRailLayout.dragBadgeSize
+        ZStack(alignment: .topTrailing) {
+            Group {
+                if let image = artworkCache?.cachedImage(for: ref.coverArtId ?? ref.itemId) {
+                    Image(platformImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                } else {
+                    Rectangle()
+                        .fill(.secondary.opacity(0.3))
+                        .overlay {
+                            Image(systemName: ref.itemType == .album ? "square.stack" : "music.note.list")
+                                .foregroundStyle(.secondary)
+                        }
+                }
+            }
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.standard))
+
+            // «+» только когда тянут извне: из рейки это перестановка, а не новое закрепление.
+            if !ref.fromRail {
+                Image(systemName: "plus")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.black)
+                    .frame(width: badge, height: badge)
+                    .background(Circle().fill(.white))
+                    .offset(x: badge / 3, y: -badge / 3)
+            }
+        }
+        .padding(badge / 3)
+    }
+}
+#endif
 
 // MARK: - View extensions
 
 extension View {
+    /// Обложку альбома или плейлиста можно утащить в рейку. На iOS ничего не делает:
+    /// там закрепляют меню, а тяга спорила бы с долгим нажатием.
+    @ViewBuilder
+    func cassettePinDraggable(_ ref: PinRef) -> some View {
+        #if os(macOS)
+        draggable(ref) { PinDragPreview(ref: ref) }
+        #else
+        self
+        #endif
+    }
+
     func songContextMenu(song: DisplayableSong, coverImage: PlatformImage? = nil) -> some View {
         modifier(SongContextMenuModifier(song: song, coverImage: coverImage))
     }

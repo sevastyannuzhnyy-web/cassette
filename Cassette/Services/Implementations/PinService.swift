@@ -10,7 +10,6 @@ import OSLog
 @MainActor
 final class PinService: PinServiceProtocol {
     private let modelContext: ModelContext
-    private static let maxPinnedItems = 6
     private var widgetSyncService: WidgetSyncService?
 
     init(modelContainer: ModelContainer) {
@@ -33,12 +32,7 @@ final class PinService: PinServiceProtocol {
     // MARK: - Query
 
     func isPinned(itemType: PinnedItemType, itemId: String) -> Bool {
-        let compositeId = "\(itemType.rawValue):\(itemId)"
-        var descriptor = FetchDescriptor<PinnedItem>(
-            predicate: #Predicate<PinnedItem> { $0.id == compositeId }
-        )
-        descriptor.fetchLimit = 1
-        return (try? modelContext.fetchCount(descriptor)) ?? 0 > 0
+        fetchItem(compositeId: "\(itemType.rawValue):\(itemId)") != nil
     }
 
     func currentPinnedCount() -> Int {
@@ -54,18 +48,10 @@ final class PinService: PinServiceProtocol {
         displayName: String,
         displaySubtitle: String,
         coverArtId: String?,
-        serverId: UUID
+        serverId: UUID,
+        at index: Int?
     ) throws {
-        let compositeId = "\(itemType.rawValue):\(itemId)"
-        var existingDescriptor = FetchDescriptor<PinnedItem>(
-            predicate: #Predicate<PinnedItem> { $0.id == compositeId }
-        )
-        existingDescriptor.fetchLimit = 1
-        if (try? modelContext.fetchCount(existingDescriptor)) ?? 0 > 0 { return }
-
-        let count = currentPinnedCount()
-        guard count < PinService.maxPinnedItems else { throw PinError.limitReached }
-
+        guard !isPinned(itemType: itemType, itemId: itemId) else { return }
         let item = PinnedItem(
             itemType: itemType,
             itemId: itemId,
@@ -73,50 +59,70 @@ final class PinService: PinServiceProtocol {
             displaySubtitle: displaySubtitle,
             coverArtId: coverArtId,
             serverId: serverId,
-            sortOrder: count
+            sortOrder: 0
         )
+        try insert(item, at: index)
+    }
+
+    func restore(_ snapshot: PinSnapshot) throws {
+        guard !isPinned(itemType: snapshot.itemType, itemId: snapshot.itemId) else { return }
+        let item = PinnedItem(
+            itemType: snapshot.itemType,
+            itemId: snapshot.itemId,
+            displayName: snapshot.displayName,
+            displaySubtitle: snapshot.displaySubtitle,
+            coverArtId: snapshot.coverArtId,
+            serverId: snapshot.serverId,
+            sortOrder: 0
+        )
+        item.pinnedDate = snapshot.pinnedDate
+        try insert(item, at: snapshot.sortOrder)
+    }
+
+    /// Один путь вставки для закрепления и «Вернуть»: место зажато в пределы, остальные сдвигаются.
+    private func insert(_ item: PinnedItem, at index: Int?) throws {
+        var all = fetchAllSorted()
+        guard all.count < PinLimits.maxItems else { throw PinError.limitReached }
+        let position = min(max(index ?? all.count, 0), all.count)
         modelContext.insert(item)
+        all.insert(item, at: position)
+        renumber(all)
         try? modelContext.save()
-        Logger.pin.info("Pinned \(itemType.rawValue, privacy: .public) \(itemId, privacy: .public) at position \(count, privacy: .public)")
-        let ws = widgetSyncService
-        Task { await ws?.syncPinned() }
+        Logger.pin.info("Pinned \(item.itemType, privacy: .public) \(item.itemId, privacy: .public) at position \(position, privacy: .public)")
+        syncWidget()
     }
 
     // MARK: - Unpin
 
-    func unpin(itemType: PinnedItemType, itemId: String) {
+    @discardableResult
+    func unpin(itemType: PinnedItemType, itemId: String) -> PinSnapshot? {
         let compositeId = "\(itemType.rawValue):\(itemId)"
-        var descriptor = FetchDescriptor<PinnedItem>(
-            predicate: #Predicate<PinnedItem> { $0.id == compositeId }
+        var all = fetchAllSorted()
+        guard let index = all.firstIndex(where: { $0.id == compositeId }) else { return nil }
+        let item = all.remove(at: index)
+        let snapshot = PinSnapshot(
+            itemType: itemType,
+            itemId: itemId,
+            displayName: item.displayName,
+            displaySubtitle: item.displaySubtitle,
+            coverArtId: item.coverArtId,
+            serverId: item.serverId,
+            pinnedDate: item.pinnedDate,
+            sortOrder: index
         )
-        descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first else { return }
 
         modelContext.delete(item)
-
-        let allDescriptor = FetchDescriptor<PinnedItem>(
-            sortBy: [SortDescriptor(\PinnedItem.sortOrder)]
-        )
-        let remaining = (try? modelContext.fetch(allDescriptor)) ?? []
-        for (index, pinned) in remaining.enumerated() {
-            pinned.sortOrder = index
-        }
-
+        renumber(all)
         try? modelContext.save()
         Logger.pin.info("Unpinned \(itemType.rawValue, privacy: .public) \(itemId, privacy: .public)")
-        let ws = widgetSyncService
-        Task { await ws?.syncPinned() }
+        syncWidget()
+        return snapshot
     }
 
     // MARK: - Update
 
     func updateCoverArtId(itemType: PinnedItemType, itemId: String, newCoverArtId: String?) {
-        let compositeId = "\(itemType.rawValue):\(itemId)"
-        var descriptor = FetchDescriptor<PinnedItem>(
-            predicate: #Predicate<PinnedItem> { $0.id == compositeId }
-        )
-        descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first else { return }
+        guard let item = fetchItem(compositeId: "\(itemType.rawValue):\(itemId)") else { return }
         item.coverArtId = newCoverArtId
         try? modelContext.save()
         Logger.pin.debug("Updated coverArtId for \(itemType.rawValue, privacy: .public) \(itemId, privacy: .public) → \(newCoverArtId ?? "<nil>", privacy: .public)")
@@ -124,11 +130,48 @@ final class PinService: PinServiceProtocol {
 
     // MARK: - Reorder
 
+    /// `items` may come from another context (a view's @Query): their order is written to this
+    /// service's own context, and to the passed copies too so the caller's view stays in step.
     func reorder(items: [PinnedItem]) {
-        for (index, item) in items.enumerated() {
+        let order = items.map(\.id)
+        for (index, item) in items.enumerated() where item.sortOrder != index {
             item.sortOrder = index
         }
+        let mine = fetchAllSorted()
+        let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        // Anything the caller did not list keeps its relative order after the listed ones.
+        let sorted = mine.enumerated().sorted { lhs, rhs in
+            (rank[lhs.element.id] ?? order.count + lhs.offset) < (rank[rhs.element.id] ?? order.count + rhs.offset)
+        }.map(\.element)
+        renumber(sorted)
         try? modelContext.save()
         Logger.pin.info("Reordered \(items.count, privacy: .public) pinned items")
+        syncWidget()
+    }
+
+    // MARK: - Helpers
+
+    private func fetchItem(compositeId: String) -> PinnedItem? {
+        var descriptor = FetchDescriptor<PinnedItem>(
+            predicate: #Predicate<PinnedItem> { $0.id == compositeId }
+        )
+        descriptor.fetchLimit = 1
+        return try? modelContext.fetch(descriptor).first
+    }
+
+    private func fetchAllSorted() -> [PinnedItem] {
+        let descriptor = FetchDescriptor<PinnedItem>(sortBy: [SortDescriptor(\PinnedItem.sortOrder)])
+        return (try? modelContext.fetch(descriptor)) ?? []
+    }
+
+    private func renumber(_ items: [PinnedItem]) {
+        for (index, item) in items.enumerated() where item.sortOrder != index {
+            item.sortOrder = index
+        }
+    }
+
+    private func syncWidget() {
+        let ws = widgetSyncService
+        Task { await ws?.syncPinned() }
     }
 }

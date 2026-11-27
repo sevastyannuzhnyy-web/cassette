@@ -27,12 +27,21 @@ struct ToastView: View {
             }
             .multilineTextAlignment(.leading)
 
-            // Chevron only when the toast is tappable (e.g. add-to-playlist → opens the playlist).
-            if toast.action != nil {
+            // Chevron only when the toast is tappable (e.g. add-to-playlist → opens the playlist);
+            // an undo toast names its action instead.
+            switch toast.action {
+            case .navigateToPlaylist:
                 Image(systemName: "chevron.forward")
                     .font(.cassetteCaption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.leading, CassetteSpacing.s)
+            case .restorePin:
+                Text(verbatim: "Вернуть")
+                    .font(.cassetteCaption.weight(.semibold))
+                    .foregroundStyle(Color.cassetteAccent)
+                    .padding(.leading, CassetteSpacing.s)
+            case nil:
+                EmptyView()
             }
         }
         .padding(.horizontal, CassetteSpacing.m)
@@ -110,6 +119,8 @@ struct ToastOverlay: ViewModifier {
         switch action {
         case let .navigateToPlaylist(id, name, coverArtId):
             postNavigateToPlaylist(playlistId: id, name: name, coverArtId: coverArtId)
+        case let .restorePin(snapshot):
+            PinActions.restore(snapshot, container: container)
         }
     }
 }
