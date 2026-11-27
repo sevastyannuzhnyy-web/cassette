@@ -220,6 +220,9 @@ struct FullPlayerExpandedView: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, -38)
+        // The -38 shift moves the buttons up into the titlebar, but macOS draws their focus ring at the
+        // unshifted frame, which left an empty accent-coloured capsule floating over the artwork.
+        .focusEffectDisabled()
     }
 
     private func wideLayout(_ geo: GeometryProxy) -> some View {
@@ -389,6 +392,7 @@ struct FullPlayerExpandedView: View {
                         Text(artist)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.9))
+                            .layoutPriority(1) // the album truncates first, the artist stays readable
                         if let album = currentTrack?.albumName {
                             Text("·")
                                 .foregroundStyle(.secondary)

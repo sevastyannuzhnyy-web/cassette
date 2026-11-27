@@ -21,7 +21,7 @@ struct RootViewMacOS: View {
     @State private var navigationPath = NavigationPath()
 
     var body: some View {
-        commandHandlers(mainContent)
+        navigationHandlers(commandHandlers(mainContent))
     }
 
     private var mainContent: some View {
@@ -118,6 +118,11 @@ struct RootViewMacOS: View {
             .onReceive(NotificationCenter.default.publisher(for: .cassetteOpenFullPlayerLyrics)) { _ in
                 withAnimation { isShowingFullPlayer = true }
             }
+    }
+
+    /// Second half of the handlers: Xcode 26.3's type checker gives up on the full chain in one expression.
+    private func navigationHandlers(_ content: some View) -> some View {
+        content
             .onReceive(NotificationCenter.default.publisher(for: .cassetteSelectAlbums)) { _ in
                 selection = .section(.albums)
             }

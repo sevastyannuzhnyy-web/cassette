@@ -56,7 +56,7 @@ struct MiniPlayerAccessoryView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: isInline)
         .offset(x: dragOffset)
-        .opacity(1.0 - min(abs(dragOffset) / 200, 0.4))
+        .opacity(1.0 - min(Double(abs(dragOffset)) / 200.0, 0.4))
         .contentShape(Rectangle())
         .onTapGesture { showingFullPlayer = true }
         .gesture(isAvailable && !isLiveStream ? swipeSkipGesture : nil)
