@@ -73,6 +73,10 @@ extension Notification.Name {
     static let cassetteOpenFullPlayer = Notification.Name("cassette.openFullPlayer")
     static let cassetteOpenFullPlayerLyrics = Notification.Name("cassette.openFullPlayerLyrics")
     static let cassetteSelectAlbums = Notification.Name("cassette.selectAlbums")
+    /// ⌘1…⌘0: раздел рейки, `userInfo["section"]` — `SidebarSection.rawValue`.
+    static let cassetteSelectSection = Notification.Name("cassette.selectSection")
+    /// ⌃⌘S: раскрыть или свернуть рейку.
+    static let cassetteToggleRail = Notification.Name("cassette.toggleRail")
     static let cassetteNavigateToAlbum    = Notification.Name("cassetteNavigateToAlbum")
     static let cassetteNavigateToArtist   = Notification.Name("cassetteNavigateToArtist")
     static let cassetteNavigateToPlaylist = Notification.Name("cassetteNavigateToPlaylist")

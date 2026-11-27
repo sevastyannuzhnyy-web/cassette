@@ -68,6 +68,14 @@ struct AlbumDetailMacOS: View {
                 }
             )
             .frame(maxWidth: .infinity)
+            // Шапку с обложкой можно утащить в рейку.
+            .cassettePinDraggable(PinRef(
+                itemType: .album,
+                itemId: albumId,
+                displayName: vm.albumName.isEmpty ? albumName : vm.albumName,
+                displaySubtitle: vm.artistName ?? "",
+                coverArtId: vm.coverArtId ?? coverArtId
+            ))
 
             List {
                 if vm.isLoading && songs.isEmpty {

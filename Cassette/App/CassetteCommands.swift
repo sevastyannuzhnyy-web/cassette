@@ -79,6 +79,39 @@ struct CassetteCommands: Commands {
                 NotificationCenter.default.post(name: .cassetteFocusSearch, object: nil)
             }
             .keyboardShortcut("f", modifiers: .command)
+
+            Divider()
+
+            // ⌃⌘S, как «Показать боковое меню» в macOS (⌘⇧S в мак-приложениях — «Сохранить как»).
+            Button(isRailExpanded ? "Только иконки" : "Показать названия") {
+                NotificationCenter.default.post(name: .cassetteToggleRail, object: nil)
+            }
+            .keyboardShortcut("s", modifiers: [.control, .command])
+
+            Divider()
+
+            ForEach(SidebarSection.allCases) { section in
+                sectionButton(section)
+            }
+        }
+    }
+
+    /// Тот же ключ, что у рейки в RootViewMacOS: подпись пункта меню следует за её состоянием.
+    @AppStorage(RailState.expandedKey) private var isRailExpanded = false
+
+    @ViewBuilder
+    private func sectionButton(_ section: SidebarSection) -> some View {
+        let button = Button(section.displayLabel) {
+            NotificationCenter.default.post(
+                name: .cassetteSelectSection,
+                object: nil,
+                userInfo: ["section": section.rawValue]
+            )
+        }
+        if let digit = section.shortcutDigit {
+            button.keyboardShortcut(KeyEquivalent(digit), modifiers: .command)
+        } else {
+            button
         }
     }
 }

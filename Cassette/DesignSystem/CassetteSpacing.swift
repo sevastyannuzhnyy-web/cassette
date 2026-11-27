@@ -80,6 +80,85 @@ enum CassetteMacOSLayout {
     /// The bar is always mounted, so this clearance is unconditional.
     static let playerBarReservedHeight: CGFloat = 82
 }
+
+/// Рейка — навигационная колонка мака. Размеры из утверждённого макета (`mac-rail-*.png`).
+enum CassetteRailLayout {
+    /// Свёрнутая: только иконки.
+    static let collapsedWidth: CGFloat = 68
+    /// Раскрытая: иконки + подписи.
+    static let expandedWidth: CGFloat = 228
+    /// Отступ стеклянной колонки от краёв окна; контент начинается через тот же отступ справа.
+    static let windowInset: CGFloat = 8
+    static let contentGap: CGFloat = 4
+    /// Концентрично окну macOS 26 (у окна 26).
+    static let cornerRadius: CGFloat = 18
+    /// Верх кнопки раскрытия от верха рейки: под светофором.
+    static let toggleTop: CGFloat = 36
+    static let toggleHeight: CGFloat = 32
+    static let toggleCornerRadius: CGFloat = 10
+    static let toggleIconSize: CGFloat = 20
+    /// Строки разделов и закреплённых стоят на этом отступе от краёв рейки.
+    static let rowInset: CGFloat = 11
+    static let rowHeight: CGFloat = 44
+    static let rowSpacing: CGFloat = 4
+    static let rowCornerRadius: CGFloat = 12
+    /// Иконка от левого края строки: в свёрнутой она ровно по центру (11 + 12.5 + 21/2 = 34).
+    static let iconLeading: CGFloat = 12.5
+    static let iconSize: CGFloat = 21
+    static let iconLabelSpacing: CGFloat = 15
+    static let groupGap: CGFloat = 14
+    static let separatorInset: CGFloat = 22
+    static let separatorTop: CGFloat = 12
+    static let pinHeight: CGFloat = 48
+    static let pinSpacing: CGFloat = 2
+    static let pinLeading: CGFloat = 7
+    static let pinCover: CGFloat = 32
+    static let pinCoverLabelSpacing: CGFloat = 9
+    static let pinsTopPadding: CGFloat = 8
+    static let pinsBottomPadding: CGFloat = 12
+    /// Мягкий край прокрутки закреплённых.
+    static let pinsFadeTop: CGFloat = 28
+    static let pinsFadeBottom: CGFloat = 36
+    /// Полоса у правого края, за которую тянут ширину.
+    static let edgeHandleWidth: CGFloat = 7
+    static let edgeGripHeight: CGFloat = 40
+    static let edgeGripWidth: CGFloat = 3
+    /// Обложка, которую тянут в рейку.
+    static let dragPreviewSize: CGFloat = 56
+    static let dragBadgeSize: CGFloat = 20
+    /// Подсветка строк: выбрано, наведено, нажато.
+    static let selectedFill: Double = 0.16
+    static let hoverFill: Double = 0.07
+    static let pressedFill: Double = 0.05
+    /// Сопротивление тяги за пределами двух ширин.
+    static let overdragResistance: CGFloat = 0.15
+    /// Сдвиг меньше этого считается кликом, а не тягой.
+    static let dragSlop: CGFloat = 3
+    /// Шрифты: символ раздела, подпись раздела, название и подзаголовок закреплённого, подсказка.
+    static let iconFontSize: CGFloat = 18
+    static let toggleIconFontSize: CGFloat = 16
+    static let labelFontSize: CGFloat = 14
+    static let pinTitleFontSize: CGFloat = 13
+    static let pinSubtitleFontSize: CGFloat = 12
+    static let hintFontSize: CGFloat = 12
+    static let sectionsTop: CGFloat = 6
+    static let hintTop: CGFloat = 6
+    static let pinCoverRadius: CGFloat = 7
+    /// Строка, которую тянут из рейки, остаётся на месте полупрозрачной.
+    static let liftedOpacity: Double = 0.25
+    static let separatorOpacity: Double = 0.1
+    static let gripOpacity: Double = 0.28
+    /// Рейка под брошенной обложкой: светлая кромка и линия-место.
+    static let dropRingWidth: CGFloat = 1.5
+    static let dropRingOpacity: Double = 0.38
+    static let dropLineInset: CGFloat = 16
+    static let dropLineHeight: CGFloat = 2
+    /// Зона у краёв закреплённых, где тянущаяся обложка прокручивает список.
+    static let autoscrollZone: CGFloat = 28
+    static let autoscrollStep: CGFloat = 8
+    /// Где после светофора начинаются кнопки тулбара: раскрытая рейка их отодвигает.
+    static let trafficLightsWidth: CGFloat = 78
+}
 #endif
 
 // MARK: - View modifier: content width
