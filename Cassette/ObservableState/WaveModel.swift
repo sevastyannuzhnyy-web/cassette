@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 
 /// Состояние и действия экрана «Волна» (docs/wave-api.md). Единственный вход UI в волну:
 /// экран, рейка, полоса плеера и iOS-плашка «Курс» зовут только эти методы.
@@ -29,24 +30,433 @@ final class WaveModel {
     var current: WaveTrack? { state?.queue.first }
     var upNext: [WaveTrack] { Array((state?.queue ?? []).dropFirst()) }
 
-    init() {}
+    nonisolated static let authFailedMessage = "Сервер не принял вход. Проверь логин и пароль сервера в настройках."
+    nonisolated static let unavailableMessage = "Сервер волны недоступен. Проверь подключение и попробуй ещё раз."
+
+    /// Конец трека считается естественным, если плеер ушёл с него не раньше чем за столько секунд до конца
+    /// (позиция обновляется раз в 500 мс, кроссфейд конец не сдвигает).
+    nonisolated static let naturalEndTolerance: TimeInterval = 2
+
+    @ObservationIgnored private let client: WaveClient?
+    @ObservationIgnored private let player: (any PlayerServiceProtocol)?
+    @ObservationIgnored private let favorites: (any FavoritesServiceProtocol)?
+    @ObservationIgnored private let toast: ToastService?
+
+    // Отбрасывание поздних ответов: epoch меняется при входе в волну и уходе из неё, actionSeq на
+    // каждое действие человека, eventSeq на каждое событие синхронизации.
+    @ObservationIgnored private var epoch = 0
+    @ObservationIgnored private var actionSeq = 0
+    @ObservationIgnored private var eventSeq = 0
+
+    // Синхронизация с плеером.
+    @ObservationIgnored private var waveIds: Set<String> = []
+    /// queue[0] плеера в момент, когда волна поставила свою очередь; другая голова = очередь заменили.
+    @ObservationIgnored private var anchorId: String?
+    @ObservationIgnored private var lastTrackId: String?
+    @ObservationIgnored private var lastIndex = 0
+    @ObservationIgnored private var lastPosition: TimeInterval = 0
+    @ObservationIgnored private var lastDuration: TimeInterval = 0
+    /// Пока волна сама зовёт play(), промежуточные состояния плеера не события.
+    @ObservationIgnored private var isDrivingPlayer = false
+    /// Трек, ушедший по «Не нравится»: skipped за него не шлётся.
+    @ObservationIgnored private var dislikedId: String?
+    @ObservationIgnored private var isObserving = false
+
+    /// Хвост цепочки событий /event (идут строго по очереди). Тесты ждут его.
+    @ObservationIgnored private(set) var eventTask: Task<Void, Never>?
+    /// Хвост цепочки правок очереди плеера.
+    @ObservationIgnored private(set) var tailTask: Task<Void, Never>?
+
+    /// Без зависимостей (превью): методы ничего не делают.
+    init() {
+        client = nil
+        player = nil
+        favorites = nil
+        toast = nil
+    }
+
+    init(
+        client: WaveClient,
+        playerService: any PlayerServiceProtocol,
+        favoritesService: any FavoritesServiceProtocol,
+        toastService: ToastService
+    ) {
+        self.client = client
+        self.player = playerService
+        self.favorites = favoritesService
+        self.toast = toastService
+    }
+
+    // MARK: - Actions
 
     /// «Включить волну»: грузит карту и state, начинает играть queue[0] через PlayerService.
-    func start() async {}
+    func start() async {
+        guard client != nil, phase != .loading else { return }
+        if phase == .ready, isPlayingWave { return }
+        await load(continuePlaying: false)
+    }
+
     /// «Повторить» после ошибки: продолжает с того же места.
-    func retry() async {}
+    func retry() async {
+        guard case .failed = phase else { return }
+        await load(continuePlaying: true)
+    }
+
     /// Чипы «Энергичнее / Спокойнее / Только моё / Незнакомое» и стрелки ↑↓ на iOS.
-    func nudge(_ dir: WaveNudge) async {}
+    func nudge(_ dir: WaveNudge) async {
+        await perform { try await $0.nudge(dir) }
+    }
+
     /// Отпускание точки на карте или клик по карте.
-    func setCourse(x: Double, y: Double) async {}
+    func setCourse(x: Double, y: Double) async {
+        await perform { try await $0.setCourse(x: x, y: y) }
+        // Черновик держится до ответа, чтобы точка не прыгала назад; новый драг за это время не трогаем.
+        if let draft = draftCourse, draft.x == x, draft.y == y { draftCourse = nil }
+    }
+
     /// «Как обычно».
-    func reset() async {}
+    func reset() async {
+        await perform { try await $0.reset() }
+    }
+
     /// Поле «Скажи словами».
-    func ask(_ text: String) async {}
+    func ask(_ text: String) async {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isAsking, !text.isEmpty else { return }
+        isAsking = true
+        defer { isAsking = false }
+        await perform { try await $0.ask(text) }
+    }
+
     /// Лайк/снятие лайка текущего (звезда Navidrome + событие).
-    func toggleLike() async {}
+    func toggleLike() async {
+        guard let favorites, let trackId = currentTrackId else { return }
+        let wasLiked = favorites.isFavorite(itemType: .song, itemId: trackId)
+        do {
+            if wasLiked {
+                try await favorites.unstar(itemType: .song, itemId: trackId)
+            } else {
+                try await favorites.star(itemType: .song, itemId: trackId)
+            }
+        } catch {
+            Logger.wave.error("Wave like failed: \(error, privacy: .public)")
+            toast?.showError(wasLiked ? "Не удалось снять лайк" : "Не удалось поставить лайк")
+            return
+        }
+        NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
+        enqueueEvent(wasLiked ? .unliked : .liked, trackId: trackId, isAction: true)
+        await eventTask?.value
+    }
+
     /// «Не нравится»: трек уходит навсегда, играет следующий.
-    func dislike() async {}
-    /// «Дальше».
-    func skip() async {}
+    func dislike() async {
+        guard let trackId = currentTrackId else { return }
+        if isPlayingWave { dislikedId = trackId }
+        enqueueEvent(.disliked, trackId: trackId, isAction: true)
+        if isPlayingWave { await skip() }
+        await eventTask?.value
+    }
+
+    /// «Дальше». Событие skipped уходит через синхронизацию с плеером.
+    func skip() async {
+        guard let player, isPlayingWave else { return }
+        do {
+            try await player.skipToNext()
+        } catch {
+            Logger.wave.error("Wave skip failed: \(error, privacy: .public)")
+            toast?.showError("Не удалось переключить трек")
+        }
+    }
+
+    // MARK: - Loading
+
+    private func load(continuePlaying: Bool) async {
+        guard let client else { return }
+        phase = .loading
+        epoch += 1
+        let loadEpoch = epoch
+
+        if map == nil { map = await client.cachedMap() }
+        let mapTask = Task { try await client.map() }
+
+        do {
+            let fresh = try await client.state()
+            // Ушли из волны, пока ждали: играть уже нечего, но и в loading не висим.
+            guard loadEpoch == epoch else {
+                if phase == .loading { phase = state == nil ? .idle : .ready }
+                return
+            }
+            state = fresh
+            if continuePlaying, isPlayingWave, playerIsOnWaveTrack {
+                await syncTail()
+            } else {
+                try await playWave(fresh)
+            }
+            phase = .ready
+        } catch {
+            Logger.wave.error("Wave start failed: \(error, privacy: .public)")
+            if loadEpoch == epoch {
+                phase = .failed(Self.message(for: error))
+            } else if phase == .loading {
+                phase = state == nil ? .idle : .ready
+            }
+        }
+
+        // Карта вторична: её ошибка не мешает играть.
+        do {
+            let fresh = try await mapTask.value
+            if map != fresh { map = fresh }
+        } catch {
+            Logger.wave.error("Wave map refresh failed: \(error, privacy: .public)")
+        }
+    }
+
+    /// Ставит очередь волны в плеер и начинает queue[0].
+    private func playWave(_ fresh: WaveState) async throws {
+        guard let player, !fresh.queue.isEmpty else { throw WaveClientError.invalidResponse }
+        let songs = fresh.queue.map(\.displayableSong)
+        await player.setAutoExtendSuspended(true)
+        waveIds.formUnion(songs.map(\.id))
+        anchorId = songs[0].id
+        isDrivingPlayer = true
+        defer { isDrivingPlayer = false }
+        do {
+            try await player.play(tracks: songs, startIndex: 0)
+        } catch {
+            await player.setAutoExtendSuspended(false)
+            throw error
+        }
+        isPlayingWave = true
+        let ps = player.state
+        lastTrackId = ps.currentTrack?.id
+        lastIndex = ps.currentIndex
+        lastPosition = ps.position
+        lastDuration = ps.duration
+        observePlayer()
+        if let id = lastTrackId { enqueueEvent(.started, trackId: id, isAction: false) }
+    }
+
+    // MARK: - Requests
+
+    private struct Ticket {
+        let epoch: Int
+        let action: Int
+        let event: Int
+        let isAction: Bool
+    }
+
+    /// Ответ ещё нужен: человек не ушёл из волны и не сделал нового действия; событие ещё и последнее.
+    private func isCurrent(_ ticket: Ticket) -> Bool {
+        ticket.epoch == epoch && ticket.action == actionSeq && (ticket.isAction || ticket.event == eventSeq)
+    }
+
+    private func perform(_ request: (WaveClient) async throws -> WaveState) async {
+        guard let client else { return }
+        actionSeq += 1
+        let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: true)
+        do {
+            let fresh = try await request(client)
+            guard isCurrent(ticket) else { return }
+            await apply(fresh)
+        } catch {
+            handle(error, ticket: ticket)
+        }
+    }
+
+    private func enqueueEvent(_ type: WaveEvent, trackId: String, isAction: Bool) {
+        guard let client else { return }
+        if isAction { actionSeq += 1 } else { eventSeq += 1 }
+        let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: isAction)
+        let previous = eventTask
+        eventTask = Task { [weak self] in
+            await previous?.value
+            guard let self, ticket.epoch == self.epoch else { return }
+            do {
+                let fresh = try await client.send(type, trackId: trackId)
+                guard self.isCurrent(ticket) else { return }
+                await self.apply(fresh)
+            } catch {
+                self.handle(error, ticket: ticket)
+            }
+        }
+    }
+
+    private func apply(_ fresh: WaveState) async {
+        state = fresh
+        if phase != .ready, isPlayingWave { phase = .ready }
+        await syncTail()
+    }
+
+    private func handle(_ error: Error, ticket: Ticket) {
+        guard !(error is CancellationError), ticket.epoch == epoch else { return }
+        Logger.wave.error("Wave request failed: \(error, privacy: .public)")
+        if case WaveClientError.unauthorized = error {
+            phase = .failed(Self.authFailedMessage)
+            return
+        }
+        if case WaveClientError.badRequest = error {
+            toast?.showError("Волна не поняла запрос")
+            return
+        }
+        guard state != nil else {
+            phase = .failed(Self.message(for: error))
+            return
+        }
+        // Фоновое событие без тоста: следующее обновит очередь.
+        if ticket.isAction { toast?.showError(Self.unavailableMessage) }
+    }
+
+    nonisolated static func message(for error: Error) -> String {
+        switch error {
+        case WaveClientError.unauthorized: return authFailedMessage
+        case is WaveClientError: return unavailableMessage
+        default: return "Не удалось включить трек. Попробуй ещё раз."
+        }
+    }
+
+    // MARK: - Player sync
+
+    private var currentTrackId: String? {
+        if isPlayingWave, let id = player?.state.currentTrack?.id { return id }
+        return current?.id
+    }
+
+    private var playerIsOnWaveTrack: Bool {
+        guard let id = player?.state.currentTrack?.id else { return false }
+        return waveIds.contains(id)
+    }
+
+    /// Событий наружу у PlayerService нет: следим за его состоянием.
+    private func observePlayer() {
+        guard let player, isPlayingWave, !isObserving else { return }
+        isObserving = true
+        let ps = player.state
+        withObservationTracking {
+            _ = ps.currentTrack
+            _ = ps.currentIndex
+            _ = ps.queue
+            _ = ps.position
+            _ = ps.duration
+            _ = ps.currentRadio
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isObserving = false
+                self.playerStateDidChange()
+                self.observePlayer()
+            }
+        }
+    }
+
+    /// Разбор смены состояния плеера. Идемпотентно: повторный вызов без изменений ничего не шлёт.
+    func playerStateDidChange() {
+        guard let player, isPlayingWave, !isDrivingPlayer else { return }
+        let ps = player.state
+        guard ps.currentRadio == nil,
+              ps.queue.first?.id == anchorId,
+              let track = ps.currentTrack,
+              waveIds.contains(track.id)
+        else {
+            leaveWave()
+            return
+        }
+        if track.id == lastTrackId {
+            lastPosition = ps.position
+            if ps.duration > 0 { lastDuration = ps.duration }
+            lastIndex = ps.currentIndex
+            return
+        }
+
+        if let previous = lastTrackId, ps.currentIndex > lastIndex {
+            if previous == dislikedId {
+                dislikedId = nil
+            } else {
+                let natural = lastDuration > 0 && lastPosition >= lastDuration - Self.naturalEndTolerance
+                enqueueEvent(natural ? .finished : .skipped, trackId: previous, isAction: false)
+            }
+        }
+        lastTrackId = track.id
+        lastIndex = ps.currentIndex
+        lastPosition = ps.position
+        lastDuration = ps.duration > 0 ? ps.duration : track.duration
+        enqueueEvent(.started, trackId: track.id, isAction: false)
+    }
+
+    /// Очередь плеера заменили не волной (альбом, плейлист, радио): дальше не наша.
+    private func leaveWave() {
+        Logger.wave.info("Wave left: player queue replaced")
+        isPlayingWave = false
+        epoch += 1
+        anchorId = nil
+        lastTrackId = nil
+        dislikedId = nil
+        guard let player else { return }
+        let previous = tailTask
+        tailTask = Task {
+            await previous?.value
+            await player.setAutoExtendSuspended(false)
+        }
+    }
+
+    /// Хвост очереди плеера после играющего трека = очередь волны после него. Играющий не трогаем.
+    private func syncTail() async {
+        let previous = tailTask
+        let task = Task { [weak self] in
+            await previous?.value
+            await self?.replaceTail()
+        }
+        tailTask = task
+        await task.value
+    }
+
+    private func replaceTail() async {
+        guard let player, isPlayingWave, let queue = state?.queue else { return }
+        let ps = player.state
+        guard let playing = ps.currentTrack else { return }
+        let rest: ArraySlice<WaveTrack>
+        if let index = queue.firstIndex(where: { $0.id == playing.id }) {
+            rest = queue[(index + 1)...]
+        } else {
+            rest = queue[...]
+        }
+        let desired = rest.map(\.displayableSong)
+        waveIds.formUnion(desired.map(\.id))
+
+        let existing = ps.queue.dropFirst(ps.currentIndex + 1).map(\.id)
+        let common = zip(existing, desired.map(\.id)).prefix { $0 == $1 }.count
+        // С конца, перечитывая плеер: если трек сменился посреди правки, следующий state доправит.
+        while isPlayingWave,
+              player.state.currentTrack?.id == playing.id,
+              player.state.queue.count > player.state.currentIndex + 1 + common {
+            await player.removeFromQueue(at: player.state.queue.count - 1)
+        }
+        guard isPlayingWave, player.state.currentTrack?.id == playing.id, common < desired.count else { return }
+        await player.appendToQueue(Array(desired[common...]))
+    }
+}
+
+extension WaveTrack {
+    /// Трек волны как песня плеера; поля, которых нет в API, пустые.
+    var displayableSong: DisplayableSong {
+        DisplayableSong(
+            id: id,
+            title: title,
+            artist: artist,
+            albumId: albumId,
+            albumName: album,
+            artistId: nil,
+            genre: nil,
+            duration: TimeInterval(duration),
+            trackNumber: nil,
+            isDownloaded: false,
+            coverArtId: coverArt ?? albumId,
+            audioFormat: nil,
+            replayGainTrackGain: nil,
+            replayGainTrackPeak: nil,
+            replayGainAlbumGain: nil,
+            replayGainAlbumPeak: nil,
+            replayGainBaseGain: nil,
+            replayGainFallbackGain: nil
+        )
+    }
 }
