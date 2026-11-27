@@ -57,6 +57,29 @@
 		<string>audio</string>
 		<string>processing</string>
 	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Cassette pin</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.seva.cassette.pin-ref</string>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Cassette rail pin</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.seva.cassette.rail-pin</string>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

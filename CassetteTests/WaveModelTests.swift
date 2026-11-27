@@ -9,6 +9,8 @@ import Testing
 @MainActor
 final class WaveFakePlayer: PlayerServiceProtocol {
     let state = PlayerState()
+    /// Кому сообщать о промежуточном состоянии смены трека, как это сделал бы наблюдатель.
+    weak var observer: WaveModel?
     var playCalls: [[String]] = []
     var playError: Error?
     var suspendCalls: [Bool] = []
@@ -36,9 +38,21 @@ final class WaveFakePlayer: PlayerServiceProtocol {
 
     func setAutoExtendSuspended(_ suspended: Bool) async { suspendCalls.append(suspended) }
 
+    /// Как PlayerService: сначала индекс, а трек, длительность и позиция только после resolve.
     private func move(to index: Int) {
-        let track = state.queue[index]
+        beginMove(to: index)
+        observer?.playerStateDidChange()
+        finishMove()
+        observer?.playerStateDidChange()
+    }
+
+    func beginMove(to index: Int) {
         state.currentIndex = index
+        state.playbackState = .loading
+    }
+
+    func finishMove() {
+        let track = state.queue[state.currentIndex]
         state.currentTrack = track
         state.duration = track.duration
         state.position = 0
@@ -79,8 +93,17 @@ final class WaveFakePlayer: PlayerServiceProtocol {
 final class WaveFakeFavorites: FavoritesServiceProtocol {
     var starred: Set<String> = []
     var calls: [String] = []
-    func star(itemType: FavoriteType, itemId: String) async throws { calls.append("star:\(itemId)"); starred.insert(itemId) }
-    func unstar(itemType: FavoriteType, itemId: String) async throws { calls.append("unstar:\(itemId)"); starred.remove(itemId) }
+    /// Как FavoritesService: каждое изменение звезды объявляется уведомлением.
+    func star(itemType: FavoriteType, itemId: String) async throws {
+        calls.append("star:\(itemId)")
+        starred.insert(itemId)
+        NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
+    }
+    func unstar(itemType: FavoriteType, itemId: String) async throws {
+        calls.append("unstar:\(itemId)")
+        starred.remove(itemId)
+        NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
+    }
     func syncFromServer() async throws {}
     func isFavorite(itemType: FavoriteType, itemId: String) -> Bool { starred.contains(itemId) }
 }
@@ -208,6 +231,7 @@ struct WaveModelTests {
         let player = WaveFakePlayer()
         let favorites = WaveFakeFavorites()
         let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: ToastService())
+        player.observer = model
         return Harness(model: model, player: player, server: server, favorites: favorites, transport: transport)
     }
 
@@ -427,6 +451,43 @@ struct WaveModelTests {
         #expect(h.server.events == ["started:t1", "skipped:t1", "started:t2"])
     }
 
+    @Test("sync mid track change: the tail is not rebuilt from the old track, so nothing is duplicated")
+    func replaceTailWaitsForTrackChange() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let before = h.player.state.queue.map(\.id)
+
+        h.player.beginMove(to: 1)
+        h.model.playerStateDidChange()
+        await h.model.nudge(.up)   // ответ сервера правит хвост посреди смены трека
+        #expect(h.player.state.queue.map(\.id) == before)
+
+        h.player.finishMove()
+        await settle(h)
+        let ids = h.player.state.queue.map(\.id)
+        #expect(Set(ids).count == ids.count)
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+        #expect(h.server.events == ["started:t1", "skipped:t1", "started:t2"])
+    }
+
+    @Test("a star set elsewhere (⌘L, player bar) reports liked once and lights the heart")
+    func externalStarReportsLiked() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        #expect(!h.model.isCurrentLiked)
+
+        h.favorites.starred.insert("t1")
+        NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
+        await h.model.eventTask?.value
+        NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
+        await h.model.eventTask?.value
+
+        #expect(h.model.isCurrentLiked)
+        #expect(h.server.events == ["started:t1", "liked:t1"])
+    }
+
     @Test("toggleLike stars and unstars with the matching events")
     func toggleLike() async {
         let h = makeHarness()
@@ -438,6 +499,7 @@ struct WaveModelTests {
         await h.model.toggleLike()
         #expect(!h.model.isCurrentLiked)
         #expect(h.favorites.calls == ["star:t1", "unstar:t1"])
+        // Звезда постит уведомление посреди toggleLike: событие всё равно одно.
         #expect(h.server.events == ["started:t1", "liked:t1", "unliked:t1"])
     }
 

@@ -30,7 +30,8 @@ final class WaveModel {
     var current: WaveTrack? { state?.queue.first }
     var upNext: [WaveTrack] { Array((state?.queue ?? []).dropFirst()) }
 
-    /// Лайк текущего трека = звезда Navidrome. likeRevision меняется после toggleLike, чтобы экран перечитал.
+    /// Лайк текущего трека = звезда Navidrome. FavoritesService не observable: likeRevision меняется
+    /// после toggleLike и на каждое .cassetteFavoriteDidChange, чтобы экран перечитал.
     var isCurrentLiked: Bool {
         _ = likeRevision
         guard let favorites, let id = current?.id else { return false }
@@ -69,6 +70,12 @@ final class WaveModel {
     /// Трек, ушедший по «Не нравится»: skipped за него не шлётся.
     @ObservationIgnored private var dislikedId: String?
     @ObservationIgnored private var isObserving = false
+    /// Звезда играющего трека волны, какой её видели последний раз: звезду поставили в другом месте
+    /// (⌘L, полоса плеера) → сравнение с ней даёт liked/unliked.
+    @ObservationIgnored private var knownLike: (id: String, liked: Bool)?
+    /// Идёт свой toggleLike: его событие шлёт он сам, уведомление о звезде посреди него не событие.
+    @ObservationIgnored private var isTogglingLike = false
+    @ObservationIgnored nonisolated(unsafe) private var favoritesObserver: (any NSObjectProtocol)?
 
     /// Хвост цепочки событий /event (идут строго по очереди). Тесты ждут его.
     @ObservationIgnored private(set) var eventTask: Task<Void, Never>?
@@ -93,6 +100,21 @@ final class WaveModel {
         self.player = playerService
         self.favorites = favoritesService
         self.toast = toastService
+        // Постят с главного потока (FavoritesService через MainActor.run), object всегда nil.
+        favoritesObserver = NotificationCenter.default.addObserver(
+            forName: .cassetteFavoriteDidChange, object: nil, queue: nil
+        ) { [weak self] _ in
+            guard let self else { return }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self.favoritesDidChange() }
+            } else {
+                Task { @MainActor in self.favoritesDidChange() }
+            }
+        }
+    }
+
+    deinit {
+        if let favoritesObserver { NotificationCenter.default.removeObserver(favoritesObserver) }
     }
 
     // MARK: - Actions
@@ -145,34 +167,45 @@ final class WaveModel {
         await perform { try await $0.ask(text) }
     }
 
-    /// Лайк/снятие лайка текущего (звезда Navidrome + событие).
-    func toggleLike() async {
-        guard let favorites, let trackId = currentTrackId else { return }
+    /// Лайк/снятие лайка текущего (звезда Navidrome + событие). True, если и звезда, и событие прошли;
+    /// ошибку модель показывает сама.
+    @discardableResult
+    func toggleLike() async -> Bool {
+        guard let favorites, let trackId = currentTrackId else { return false }
         let wasLiked = favorites.isFavorite(itemType: .song, itemId: trackId)
+        // Уведомление .cassetteFavoriteDidChange постит сам FavoritesService, посреди звезды.
+        isTogglingLike = true
+        let starError: Error?
         do {
             if wasLiked {
                 try await favorites.unstar(itemType: .song, itemId: trackId)
             } else {
                 try await favorites.star(itemType: .song, itemId: trackId)
             }
+            starError = nil
         } catch {
-            Logger.wave.error("Wave like failed: \(error, privacy: .public)")
+            starError = error
+        }
+        isTogglingLike = false
+        if knownLike?.id == trackId { knownLike = (trackId, favorites.isFavorite(itemType: .song, itemId: trackId)) }
+        if let starError {
+            Logger.wave.error("Wave like failed: \(WaveLog.describe(starError), privacy: .public)")
             toast?.showError(wasLiked ? "Не удалось снять лайк" : "Не удалось поставить лайк")
-            return
+            return false
         }
         likeRevision += 1
-        NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
-        enqueueEvent(wasLiked ? .unliked : .liked, trackId: trackId, isAction: true)
-        await eventTask?.value
+        let sent = enqueueEvent(wasLiked ? .unliked : .liked, trackId: trackId, isAction: true)
+        return await sent?.value ?? false
     }
 
-    /// «Не нравится»: трек уходит навсегда, играет следующий.
-    func dislike() async {
-        guard let trackId = currentTrackId else { return }
+    /// «Не нравится»: трек уходит навсегда, играет следующий. True, если сервер принял событие.
+    @discardableResult
+    func dislike() async -> Bool {
+        guard let trackId = currentTrackId else { return false }
         if isPlayingWave { dislikedId = trackId }
-        enqueueEvent(.disliked, trackId: trackId, isAction: true)
+        let sent = enqueueEvent(.disliked, trackId: trackId, isAction: true)
         if isPlayingWave { await skip() }
-        await eventTask?.value
+        return await sent?.value ?? false
     }
 
     /// «Дальше». Событие skipped уходит через синхронизацию с плеером.
@@ -181,7 +214,7 @@ final class WaveModel {
         do {
             try await player.skipToNext()
         } catch {
-            Logger.wave.error("Wave skip failed: \(error, privacy: .public)")
+            Logger.wave.error("Wave skip failed: \(WaveLog.describe(error), privacy: .public)")
             toast?.showError("Не удалось переключить трек")
         }
     }
@@ -212,7 +245,7 @@ final class WaveModel {
             }
             phase = .ready
         } catch {
-            Logger.wave.error("Wave start failed: \(error, privacy: .public)")
+            Logger.wave.error("Wave start failed: \(WaveLog.describe(error), privacy: .public)")
             if loadEpoch == epoch {
                 phase = .failed(Self.message(for: error))
             } else if phase == .loading {
@@ -225,7 +258,7 @@ final class WaveModel {
             let fresh = try await mapTask.value
             if map != fresh { map = fresh }
         } catch {
-            Logger.wave.error("Wave map refresh failed: \(error, privacy: .public)")
+            Logger.wave.error("Wave map refresh failed: \(WaveLog.describe(error), privacy: .public)")
         }
     }
 
@@ -250,6 +283,7 @@ final class WaveModel {
         lastIndex = ps.currentIndex
         lastPosition = ps.position
         lastDuration = ps.duration
+        if let id = lastTrackId { rememberLike(of: id) }
         observePlayer()
         if let id = lastTrackId { enqueueEvent(.started, trackId: id, isAction: false) }
     }
@@ -281,22 +315,28 @@ final class WaveModel {
         }
     }
 
-    private func enqueueEvent(_ type: WaveEvent, trackId: String, isAction: Bool) {
-        guard let client else { return }
+    /// Отдаёт задачу этого события: true, если сервер его принял.
+    @discardableResult
+    private func enqueueEvent(_ type: WaveEvent, trackId: String, isAction: Bool) -> Task<Bool, Never>? {
+        guard let client else { return nil }
         if isAction { actionSeq += 1 } else { eventSeq += 1 }
         let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: isAction)
         let previous = eventTask
-        eventTask = Task { [weak self] in
+        let task = Task { [weak self] () -> Bool in
             await previous?.value
-            guard let self, ticket.epoch == self.epoch else { return }
+            guard let self, ticket.epoch == self.epoch else { return false }
             do {
                 let fresh = try await client.send(type, trackId: trackId)
-                guard self.isCurrent(ticket) else { return }
+                guard self.isCurrent(ticket) else { return true }
                 await self.apply(fresh)
+                return true
             } catch {
                 self.handle(error, ticket: ticket)
+                return false
             }
         }
+        eventTask = Task { _ = await task.value }
+        return task
     }
 
     private func apply(_ fresh: WaveState) async {
@@ -307,7 +347,7 @@ final class WaveModel {
 
     private func handle(_ error: Error, ticket: Ticket) {
         guard !(error is CancellationError), ticket.epoch == epoch else { return }
-        Logger.wave.error("Wave request failed: \(error, privacy: .public)")
+        Logger.wave.error("Wave request failed: \(WaveLog.describe(error), privacy: .public)")
         if case WaveClientError.unauthorized = error {
             phase = .failed(Self.authFailedMessage)
             return
@@ -342,6 +382,30 @@ final class WaveModel {
     private var playerIsOnWaveTrack: Bool {
         guard let id = player?.state.currentTrack?.id else { return false }
         return waveIds.contains(id)
+    }
+
+    /// play/skipToNext сначала двигают currentIndex и только после resolve ставят currentTrack:
+    /// до этого queue[currentIndex] уже следующий, а currentTrack, позиция и длительность ещё старые.
+    private static func isSettled(_ ps: PlayerState, on trackId: String) -> Bool {
+        ps.currentTrack?.id == trackId && ps.queue.indices.contains(ps.currentIndex)
+            && ps.queue[ps.currentIndex].id == trackId
+    }
+
+    private func rememberLike(of trackId: String) {
+        knownLike = (trackId, favorites?.isFavorite(itemType: .song, itemId: trackId) ?? false)
+    }
+
+    /// Звезду поменяли где угодно (⌘L, полоса и полный плеер, CarPlay, сам toggleLike). Если это звезда
+    /// играющего трека волны и не свой toggleLike, сервер узнаёт liked/unliked.
+    private func favoritesDidChange() {
+        likeRevision += 1
+        guard !isTogglingLike, isPlayingWave, let favorites,
+              let id = player?.state.currentTrack?.id, waveIds.contains(id)
+        else { return }
+        let liked = favorites.isFavorite(itemType: .song, itemId: id)
+        defer { knownLike = (id, liked) }
+        guard let known = knownLike, known.id == id, known.liked != liked else { return }
+        enqueueEvent(liked ? .liked : .unliked, trackId: id, isAction: false)
     }
 
     /// Событий наружу у PlayerService нет: следим за его состоянием.
@@ -379,6 +443,9 @@ final class WaveModel {
             return
         }
         if track.id == lastTrackId {
+            // Промежуток посреди смены трека: индекс уже новый, позиция и трек ещё старые. Сдвинуть тут
+            // lastIndex значит потерять finished/skipped, когда сменится currentTrack.
+            guard Self.isSettled(ps, on: track.id) else { return }
             lastPosition = ps.position
             if ps.duration > 0 { lastDuration = ps.duration }
             lastIndex = ps.currentIndex
@@ -397,6 +464,7 @@ final class WaveModel {
         lastIndex = ps.currentIndex
         lastPosition = ps.position
         lastDuration = ps.duration > 0 ? ps.duration : track.duration
+        rememberLike(of: track.id)
         enqueueEvent(.started, trackId: track.id, isAction: false)
     }
 
@@ -430,7 +498,8 @@ final class WaveModel {
     private func replaceTail() async {
         guard let player, isPlayingWave, let queue = state?.queue else { return }
         let ps = player.state
-        guard let playing = ps.currentTrack else { return }
+        // Посреди смены трека хвост считался бы от старого: следующий задвоится. Доправит state на started.
+        guard let playing = ps.currentTrack, Self.isSettled(ps, on: playing.id) else { return }
         let rest: ArraySlice<WaveTrack>
         if let index = queue.firstIndex(where: { $0.id == playing.id }) {
             rest = queue[(index + 1)...]
@@ -444,11 +513,11 @@ final class WaveModel {
         let common = zip(existing, desired.map(\.id)).prefix { $0 == $1 }.count
         // С конца, перечитывая плеер: если трек сменился посреди правки, следующий state доправит.
         while isPlayingWave,
-              player.state.currentTrack?.id == playing.id,
+              Self.isSettled(player.state, on: playing.id),
               player.state.queue.count > player.state.currentIndex + 1 + common {
             await player.removeFromQueue(at: player.state.queue.count - 1)
         }
-        guard isPlayingWave, player.state.currentTrack?.id == playing.id, common < desired.count else { return }
+        guard isPlayingWave, Self.isSettled(player.state, on: playing.id), common < desired.count else { return }
         await player.appendToQueue(Array(desired[common...]))
     }
 }

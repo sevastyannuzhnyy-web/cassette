@@ -264,8 +264,7 @@ struct RootViewMacOS: View {
     }
 
     /// The Playback menu's ⌘L. Lives here because the root view is always mounted, where the
-    /// player surfaces come and go — and it tells them afterwards rather than letting each one
-    /// guess when its own copy of the flag went stale.
+    /// player surfaces come and go; FavoritesService tells them afterwards (`.cassetteFavoriteDidChange`).
     private func toggleCurrentTrackFavorite() async {
         guard let container, let track = container.playerState.currentTrack else { return }
         let isFavorite = container.favoritesService.isFavorite(itemType: .song, itemId: track.id)
@@ -275,7 +274,6 @@ struct RootViewMacOS: View {
             } else {
                 try await container.favoritesService.star(itemType: .song, itemId: track.id)
             }
-            NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
         } catch {
             container.toastService.showError(String(localized: "Couldn't update favorites. Please try again."))
         }

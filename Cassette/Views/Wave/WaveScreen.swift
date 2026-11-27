@@ -47,19 +47,20 @@ struct WaveWiring {
             setDraft: { p in model.draftCourse = p.map { ($0.x, $0.y) } },
             reset: { Task { await model.reset() } },
             ask: { text in Task { await model.ask(text) } },
+            // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
             toggleLike: {
                 let current = model.current
                 let wasLiked = model.isCurrentLiked
-                let offline: Bool = { if case .failed = model.phase { return true } else { return false } }()
-                Task { await model.toggleLike() }
-                let text = offline ? "Лайк отправлю, когда сервер ответит"
-                    : wasLiked ? "Убрал из «Нравится»" : "Нравится: добавил в библиотеку"
-                toasts?.show(text, style: .success, duration: 2.5, coverArtId: current?.coverId)
+                Task {
+                    guard await model.toggleLike() else { return }
+                    toasts?.show(wasLiked ? "Убрал из «Нравится»" : "Нравится: добавил в библиотеку",
+                                 style: .success, duration: 2.5, coverArtId: current?.coverId)
+                }
             },
             dislike: {
                 let current = model.current
-                Task { await model.dislike() }
-                if let current {
+                Task {
+                    guard await model.dislike(), let current else { return }
                     toasts?.show("Больше не включу «\(WaveText.splitTitle(current.title).main)»",
                                  style: .info, duration: 3.4, coverArtId: current.coverId)
                 }

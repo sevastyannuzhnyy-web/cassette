@@ -10,6 +10,34 @@ extension Logger {
     nonisolated static let wave = Logger(subsystem: "app.cassette.wave", category: "Wave")
 }
 
+/// Ошибка для лога волны без URL: описание URLError (и NSError с ним) несёт адрес запроса
+/// с `u, t, s`, поэтому в лог идут только тип, домен и код.
+nonisolated enum WaveLog {
+    static func describe(_ error: Error) -> String {
+        switch error {
+        case let error as URLError: return "URLError \(error.code.rawValue)"
+        case let error as WaveClientError: return "WaveClientError.\(error.caseName)"
+        case is CancellationError: return "CancellationError"
+        case let error as DecodingError: return "DecodingError at \(decodingPath(error))"
+        default:
+            let ns = error as NSError
+            return "\(type(of: error)) \(ns.domain) \(ns.code)"
+        }
+    }
+
+    /// Путь к полю JSON, на котором споткнулся разбор: ключи ответа, не данные.
+    private static func decodingPath(_ error: DecodingError) -> String {
+        let context: DecodingError.Context?
+        switch error {
+        case .typeMismatch(_, let c), .valueNotFound(_, let c), .dataCorrupted(let c): context = c
+        case .keyNotFound(let key, let c): context = .init(codingPath: c.codingPath + [key], debugDescription: "")
+        @unknown default: context = nil
+        }
+        let path = context?.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".") ?? ""
+        return path.isEmpty ? "root" : path
+    }
+}
+
 nonisolated enum WaveClientError: Error, Equatable {
     /// Нет активного сервера или из него не собрать адрес волны.
     case notConfigured
@@ -23,6 +51,18 @@ nonisolated enum WaveClientError: Error, Equatable {
     case unreachable
     /// Ответ не разобрать.
     case invalidResponse
+
+    /// Имя без связанных значений: текст 400 от сервера в лог не нужен.
+    var caseName: String {
+        switch self {
+        case .notConfigured: "notConfigured"
+        case .unauthorized: "unauthorized"
+        case .badRequest: "badRequest"
+        case .server(let status): "server(\(status))"
+        case .unreachable: "unreachable"
+        case .invalidResponse: "invalidResponse"
+        }
+    }
 }
 
 /// Адрес волны и авторизация для одного запроса.
@@ -212,7 +252,7 @@ final class WaveClient {
         } catch let error as WaveClientError {
             throw error
         } catch {
-            Logger.wave.error("Wave endpoint unavailable: \(error, privacy: .public)")
+            Logger.wave.error("Wave endpoint unavailable: \(WaveLog.describe(error), privacy: .public)")
             throw WaveClientError.notConfigured
         }
     }
@@ -243,7 +283,7 @@ final class WaveClient {
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch {
-            Logger.wave.error("Wave /\(path, privacy: .public) unreachable: \(error, privacy: .public)")
+            Logger.wave.error("Wave /\(path, privacy: .public) unreachable: \(WaveLog.describe(error), privacy: .public)")
             throw WaveClientError.unreachable
         }
         switch http.statusCode {
@@ -266,7 +306,7 @@ final class WaveClient {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch {
-            Logger.wave.error("Wave response undecodable (\(String(describing: T.self), privacy: .public)): \(error, privacy: .public)")
+            Logger.wave.error("Wave response undecodable (\(String(describing: T.self), privacy: .public)): \(WaveLog.describe(error), privacy: .public)")
             throw WaveClientError.invalidResponse
         }
     }
@@ -295,7 +335,7 @@ final class WaveClient {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
         } catch {
-            Logger.wave.error("Wave map cache write failed: \(error, privacy: .public)")
+            Logger.wave.error("Wave map cache write failed: \(WaveLog.describe(error), privacy: .public)")
         }
     }
 }
