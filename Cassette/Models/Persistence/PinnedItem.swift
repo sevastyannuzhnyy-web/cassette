@@ -5,10 +5,38 @@
 
 import Foundation
 import SwiftData
+import CoreTransferable
+import UniformTypeIdentifiers
 
-nonisolated enum PinnedItemType: String, CaseIterable, Sendable {
+nonisolated enum PinnedItemType: String, CaseIterable, Codable, Sendable {
     case album
     case playlist
+}
+
+extension UTType {
+    /// Альбом или плейлист, который тянут в рейку. Живёт только внутри приложения.
+    nonisolated static let cassettePinRef = UTType(exportedAs: "com.seva.cassette.pin-ref")
+    /// То же, но вытащенное из самой рейки: только его принимает контент, чтобы открепить.
+    nonisolated static let cassetteRailPin = UTType(exportedAs: "com.seva.cassette.rail-pin")
+}
+
+/// Что тянут в рейку: достаточно, чтобы закрепить без запроса к серверу.
+nonisolated struct PinRef: Codable, Hashable, Sendable, Transferable {
+    let itemType: PinnedItemType
+    let itemId: String
+    let displayName: String
+    let displaySubtitle: String
+    let coverArtId: String?
+    /// Тянут из самой рейки: бросок в рейку меняет порядок, бросок на контент открепляет.
+    var fromRail: Bool = false
+
+    /// Тот же ключ, что `PinnedItem.id`.
+    var pinId: String { "\(itemType.rawValue):\(itemId)" }
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .cassetteRailPin).exportingCondition { $0.fromRail }
+        CodableRepresentation(contentType: .cassettePinRef)
+    }
 }
 
 /// Persists an item pinned to HomeView. Stores a metadata snapshot so the

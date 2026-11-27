@@ -130,6 +130,9 @@ struct BottomPlayerBar: View {
                             .lineLimit(1)
                     }
                 }
+                // Название ведёт туда же, куда обложка: к Волне или в полный плеер.
+                .contentShape(Rectangle())
+                .onTapGesture { onArtworkTap?() }
 
                 Spacer(minLength: 0)
 

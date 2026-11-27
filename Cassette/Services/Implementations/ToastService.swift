@@ -10,6 +10,8 @@ import SwiftUI
 /// The tap is resolved by ToastOverlay, which reuses the existing notification-nav pattern.
 enum ToastAction: Equatable, Sendable {
     case navigateToPlaylist(id: String, name: String, coverArtId: String?)
+    /// «Вернуть» после открепления: ставит закреплённое обратно на прежнее место.
+    case restorePin(PinSnapshot)
 }
 
 @MainActor

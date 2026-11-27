@@ -11,57 +11,53 @@ import SwiftSonic
 struct RootViewMacOS: View {
     @Environment(\.appContainer) private var container
     @Query(sort: \PinnedItem.sortOrder) private var pinnedItems: [PinnedItem]
-    // Local mutable copy for native sidebar drag-to-reorder; synced from @Query on count changes.
-    @State private var localPinnedItems: [PinnedItem] = []
-    @State private var selection: SidebarDestination? = .section(.home)
+    @State private var selection: SidebarDestination? = .section(.wave)
+    /// Открытое закреплённое: страница остаётся, даже если его открепили, пока она открыта.
+    @State private var openedPin: PinRef?
     @State private var searchQuery: String = ""
     @FocusState private var isSearchFocused: Bool
     @State private var isShowingFullPlayer = false
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var navigationPath = NavigationPath()
+    @State private var rail = RailModel()
+    /// Высота полосы тулбара: кнопка раскрытия рейки встаёт не выше неё, там клики забирает окно.
+    @State private var toolbarHeight: CGFloat = 0
 
     var body: some View {
-        navigationHandlers(commandHandlers(mainContent))
+        railHandlers(navigationHandlers(commandHandlers(mainContent)))
+    }
+
+    /// Контент начинается справа от рейки через тот же зазор и едет вместе с ней.
+    private var contentLeading: CGFloat {
+        CassetteRailLayout.windowInset + rail.width + CassetteRailLayout.contentGap
+    }
+
+    /// На Волне своя сцена и свои кнопки: полосы плеера там нет.
+    private var isOnWave: Bool {
+        searchQuery.isEmpty && selection == .section(.wave)
+    }
+
+    private var railToggleTop: CGFloat {
+        max(CassetteRailLayout.toggleTop, toolbarHeight - CassetteRailLayout.windowInset)
     }
 
     private var mainContent: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             MainWindowConfigurator(isFullPlayerVisible: isShowingFullPlayer)
                 .frame(width: 0, height: 0)
 
-            NavigationSplitView(columnVisibility: $columnVisibility) {
-                sidebarContent
-            } detail: {
-                detailContent
-                    // Content margins rather than a safeAreaInset: an inset shrinks the scroll
-                    // view, leaving a strip that belongs to no scroll view and answers neither
-                    // click nor scroll wheel. Margins keep the scroll view full height and inset
-                    // its content instead. Verified to propagate from here into the Lists nested
-                    // inside the NavigationStack below.
-                    .contentMargins(.bottom, CassetteMacOSLayout.playerBarReservedHeight, for: .scrollContent)
-            }
-            .navigationSplitViewStyle(.balanced)
-            .overlay(alignment: .bottom) {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.6), location: 0.5),
-                        .init(color: Color(nsColor: .windowBackgroundColor), location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 80)
-                .allowsHitTesting(false)
-            }
-            .overlay(alignment: .bottom) {
-                BottomPlayerBar(onArtworkTap: { withAnimation { isShowingFullPlayer = true } })
-                    .frame(maxWidth: 600)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 16)
-            }
-            .searchable(text: $searchQuery, placement: .sidebar)
-            .searchFocused($isSearchFocused)
+            contentArea
+                .padding(.leading, contentLeading)
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { toolbarHeight = $0 }
+
+            RailView(
+                model: rail,
+                selection: selection,
+                pinnedItems: pinnedItems,
+                toggleTop: railToggleTop,
+                onSelect: select
+            )
+            .padding([.leading, .top, .bottom], CassetteRailLayout.windowInset)
+            .ignoresSafeArea()
 
             if isShowingFullPlayer {
                 FullPlayerExpandedView(isPresented: $isShowingFullPlayer)
@@ -72,10 +68,107 @@ struct RootViewMacOS: View {
             }
         }
         .frame(minWidth: 1100, minHeight: 500)
+        .toolbar { railToolbarSpacer }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .searchable(text: $searchQuery, placement: .toolbar)
+        .searchFocused($isSearchFocused)
         .onChange(of: selection) { _, _ in
             if isShowingFullPlayer { withAnimation { isShowingFullPlayer = false } }
         }
+    }
+
+    private var contentArea: some View {
+        detailContent
+            // Content margins rather than a safeAreaInset: an inset shrinks the scroll
+            // view, leaving a strip that belongs to no scroll view and answers neither
+            // click nor scroll wheel. Margins keep the scroll view full height and inset
+            // its content instead. Verified to propagate from here into the Lists nested
+            // inside the NavigationStack below.
+            .contentMargins(.bottom, isOnWave ? 0 : CassetteMacOSLayout.playerBarReservedHeight, for: .scrollContent)
+            .overlay(alignment: .bottom) {
+                if !isOnWave {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.6), location: 0.5),
+                            .init(color: Color(nsColor: .windowBackgroundColor), location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 80)
+                    .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if !isOnWave {
+                    BottomPlayerBar(onArtworkTap: openNowPlaying)
+                        .frame(maxWidth: 600)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 16)
+                }
+            }
+            // Закреплённое, вытащенное из рейки на контент, открепляется.
+            .onDrop(of: [.cassetteRailPin], delegate: RailUnpinDropDelegate { ref in
+                PinActions.unpin(itemType: ref.itemType, itemId: ref.itemId, container: container)
+            })
+    }
+
+    /// Без сайдбара кнопки «назад» встают сразу за светофором, то есть на раскрытую рейку.
+    /// Пустой элемент отодвигает их к началу контента.
+    @ToolbarContentBuilder
+    private var railToolbarSpacer: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Color.clear
+                .frame(width: max(contentLeading - CassetteRailLayout.trafficLightsWidth, 0), height: 1)
+                .accessibilityHidden(true)
+        }
+        .cassetteSharedBackgroundVisibility(.hidden)
+    }
+
+    // MARK: - Rail
+
+    /// Выбор раздела или закреплённого начинает его с корня: без старого поиска и вложенных страниц.
+    private func select(_ destination: SidebarDestination) {
+        if case .pinned(let id) = destination {
+            openedPin = pinnedItems.first { $0.id == id }.flatMap(Self.ref)
+        }
+        searchQuery = ""
+        navigationPath = NavigationPath()
+        selection = destination
+    }
+
+    /// Клик по полосе плеера: играет Волна — к ней, иначе полный плеер.
+    private func openNowPlaying() {
+        if container?.waveModel.isPlayingWave == true {
+            select(.section(.wave))
+        } else {
+            withAnimation { isShowingFullPlayer = true }
+        }
+    }
+
+    private static func ref(_ item: PinnedItem) -> PinRef? {
+        guard let type = PinnedItemType(rawValue: item.itemType) else { return nil }
+        return PinRef(
+            itemType: type,
+            itemId: item.itemId,
+            displayName: item.displayName,
+            displaySubtitle: item.displaySubtitle,
+            coverArtId: item.coverArtId
+        )
+    }
+
+    /// ⌃⌘S и ⌘1…⌘0 из меню View.
+    private func railHandlers(_ content: some View) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .cassetteToggleRail)) { _ in
+                rail.toggle()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .cassetteSelectSection)) { note in
+                guard let raw = note.userInfo?["section"] as? String,
+                      let section = SidebarSection(rawValue: raw) else { return }
+                select(.section(section))
+            }
     }
 
     /// Split out of `body`: with every command handler inline, the chain grew past what the
@@ -197,122 +290,6 @@ struct RootViewMacOS: View {
         }
     }
 
-    // MARK: - Sidebar
-
-    @ViewBuilder
-    private var sidebarContent: some View {
-        List(selection: $selection) {
-            Section {
-                sidebarRow(.home)
-                sidebarRow(.radio)
-                sidebarRow(.freshReleases)
-                sidebarRow(.wrapped)
-            }
-
-            Section("Library") {
-                // Renders nothing unless the server exposes more than one library.
-                MusicFolderScopePicker()
-                sidebarRow(.albums)
-                sidebarRow(.artists)
-                sidebarRow(.songs)
-                sidebarRow(.playlists)
-                sidebarRow(.favorites)
-                sidebarRow(.downloads)
-            }
-
-            if !localPinnedItems.isEmpty {
-                Section("Pinned") {
-                    ForEach(localPinnedItems) { item in
-                        pinnedRow(item)
-                            .tag(SidebarDestination.pinned(item.id))
-                    }
-                    .onMove { source, destination in
-                        // Native macOS List reorder; persist through the same PinService path as the iOS
-                        // grid (writes sortOrder + saves) so pinned order is one source of truth across platforms.
-                        localPinnedItems.move(fromOffsets: source, toOffset: destination)
-                        container?.pinService.reorder(items: localPinnedItems)
-                    }
-                }
-            }
-        }
-        .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            userFooter
-        }
-        .onAppear { localPinnedItems = pinnedItems }
-        .onChange(of: pinnedItems.count) { _, _ in localPinnedItems = pinnedItems }
-    }
-
-    private func sidebarRow(_ section: SidebarSection) -> some View {
-        Label(section.displayLabel, systemImage: section.systemImage)
-            .tag(SidebarDestination.section(section))
-    }
-
-    @ViewBuilder
-    private func pinnedRow(_ item: PinnedItem) -> some View {
-        Label {
-            Text(item.displayName)
-        } icon: {
-            if let coverArtId = item.coverArtId {
-                CoverArtView(
-                    id: coverArtId,
-                    size: 22,
-                    cornerRadius: 3,
-                    placeholderSystemImage: item.itemType == PinnedItemType.album.rawValue
-                        ? "square.stack" : "music.note.list"
-                )
-                .frame(width: 22, height: 22)
-            } else {
-                Image(systemName: item.itemType == PinnedItemType.album.rawValue
-                    ? "square.stack" : "music.note.list"
-                )
-            }
-        }
-        .contextMenu {
-            Button {
-                selection = .pinned(item.id)
-            } label: {
-                Label("Open", systemImage: "arrow.up.right")
-            }
-
-            Divider()
-
-            Button(role: .destructive) {
-                if let type = PinnedItemType(rawValue: item.itemType) {
-                    container?.pinService.unpin(itemType: type, itemId: item.itemId)
-                }
-            } label: {
-                Label("Unpin", systemImage: "pin.slash")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var userFooter: some View {
-        if let server = container?.serverState.activeServer {
-            VStack(spacing: 0) {
-                Divider()
-                HStack(spacing: 8) {
-                    Image(systemName: "server.rack")
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(server.displayName)
-                            .font(.callout)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                        Text(server.username)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Spacer()
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-            }
-        }
-    }
-
     // MARK: - Detail
 
     @ViewBuilder
@@ -322,7 +299,7 @@ struct RootViewMacOS: View {
                 if !searchQuery.isEmpty {
                     SearchView(searchQuery: $searchQuery, path: $navigationPath)
                 } else {
-                    detailView(for: selection ?? .section(.home))
+                    detailView(for: selection ?? .section(.wave))
                 }
             }
             .navigationDestination(for: HomeDestination.self) { destination in
@@ -368,6 +345,7 @@ struct RootViewMacOS: View {
     @ViewBuilder
     private func sectionView(for section: SidebarSection) -> some View {
         switch section {
+        case .wave:          WaveScreen()
         case .home:          HomeView()
         case .radio:         RadioListView()
         case .freshReleases: FreshReleasesSidebarView()
@@ -383,24 +361,23 @@ struct RootViewMacOS: View {
 
     @ViewBuilder
     private func pinnedDetail(for id: String) -> some View {
-        if let item = pinnedItems.first(where: { $0.id == id }) {
-            switch PinnedItemType(rawValue: item.itemType) {
+        if let ref = pinnedItems.first(where: { $0.id == id }).flatMap(Self.ref)
+            ?? openedPin.flatMap({ $0.pinId == id ? $0 : nil }) {
+            switch ref.itemType {
             case .album:
                 AlbumDetailMacOS(
-                    albumId: item.itemId,
-                    albumName: item.displayName,
-                    coverArtId: item.coverArtId,
+                    albumId: ref.itemId,
+                    albumName: ref.displayName,
+                    coverArtId: ref.coverArtId,
                     showBackButton: false
                 )
             case .playlist:
                 PlaylistDetailMacOS(
-                    playlistId: item.itemId,
-                    name: item.displayName,
-                    coverArtId: item.coverArtId,
+                    playlistId: ref.itemId,
+                    name: ref.displayName,
+                    coverArtId: ref.coverArtId,
                     showBackButton: false
                 )
-            case .none:
-                ContentUnavailableView("Unknown item type", systemImage: "questionmark")
             }
         } else {
             ContentUnavailableView("Item not found", systemImage: "pin.slash")
@@ -460,4 +437,3 @@ private struct MainWindowConfigurator: NSViewRepresentable {
     }
 }
 #endif
-
