@@ -1,0 +1,300 @@
+import SwiftUI
+
+// Под картой: одна строка объяснения («Почему этот трек», курс, ответ Claude, ошибка),
+// «Дальше: …» и поле «Скажи словами».
+
+/// Что сейчас говорит волна под картой.
+struct WaveSay {
+    enum Mark { case none, failure, spinner }
+
+    var label: String
+    var mark: Mark = .none
+    var words: [[WaveText.Piece]] = []
+    /// Меняется вместе с текстом: новый текст входит заново.
+    var key: String = ""
+    var animateWords = false
+    var showsReset = false
+    var showsRetry = false
+    var steps: [String] = []
+    var suggestions: [String] = []
+
+    static let examples = ["что-то злое для зала", "спокойнее, под учёбу", "в духе Pete Rock, но новое"]
+
+    static func make(_ data: WaveScreenData, isDragging: Bool, suggesting: Bool, maxLength: Int? = nil) -> WaveSay {
+        if let failure = data.failure {
+            return WaveSay(label: "Сервер не отвечает", mark: .failure,
+                           words: WaveText.words(failure), key: "failed:\(failure)", showsRetry: true)
+        }
+        if data.isLoading {
+            return WaveSay(label: "Включаю волну", mark: .spinner, key: "loading", steps: ["Загружаю карту и очередь"])
+        }
+        if isDragging, let draft = data.draft {
+            let near = WaveMapLayout.nearestAlbums(to: draft, in: data.map?.albums ?? [], count: 2)
+            var text = "Отпусти, и волна пойдёт сюда."
+            var refs: [(range: Range<String.Index>, id: String)] = []
+            if !near.isEmpty {
+                text += " Рядом "
+                for (i, a) in near.enumerated() {
+                    if i > 0 { text += " и " }
+                    let name = "\(a.artist) «\(a.album)»"
+                    let start = text.endIndex
+                    text += name
+                    refs.append((start..<text.endIndex, a.albumId))
+                }
+                text += "."
+            }
+            return WaveSay(label: "Курс", words: WaveText.words(text, refs: refs), key: "drag")
+        }
+        if data.isAsking {
+            return WaveSay(label: "Claude", mark: .spinner, words: WaveText.words("Думаю, куда повернуть…"), key: "asking")
+        }
+        if suggesting {
+            return WaveSay(label: "Например", key: "suggest", suggestions: examples)
+        }
+        let showsReset = data.state.map { !$0.isDefault } ?? false
+        if let answer = data.state?.answer, !answer.isEmpty {
+            let tracks = (data.state?.answerTrackIds ?? []).compactMap { data.track($0) }
+            let refs = WaveText.refs(in: answer, tracks: tracks)
+            return WaveSay(label: "Claude", words: WaveText.words(answer, refs: refs), key: "answer:\(answer)",
+                           animateWords: true, showsReset: showsReset)
+        }
+        if data.isIdle {
+            // Коротко (iPhone): один трек и куда поворачивать.
+            let short = maxLength != nil
+            let first = Array((data.state?.queue ?? []).prefix(short ? 1 : 3))
+            if !first.isEmpty {
+                var text = short ? "Начну с " : "Начну с того, что подобрано под курс: "
+                var refs: [(range: Range<String.Index>, id: String)] = []
+                for (i, track) in first.enumerated() {
+                    if i > 0 { text += i == first.count - 1 ? " и " : ", " }
+                    let start = text.endIndex
+                    text += WaveText.nextLine(track)
+                    refs.append((start..<text.endIndex, track.id))
+                }
+                text += short ? ". Хочешь иначе: поверни курс." : ". Хочешь иначе: перетащи точку или скажи словами."
+                return WaveSay(label: "С чего начну", words: WaveText.words(text, refs: refs), key: "idle:\(first[0].id)")
+            }
+            return WaveSay(label: "С чего начну",
+                           words: WaveText.words("Включу то, что подходит под курс. Хочешь иначе: перетащи точку или скажи словами."),
+                           key: "idle")
+        }
+        guard let current = data.current else {
+            return WaveSay(label: "Волна", words: WaveText.words("Очередь пуста."), key: "empty")
+        }
+        let why = maxLength.map { WaveText.trimToSentence(current.why, maxLength: $0) } ?? current.why
+        let label = showsReset ? "Курс · \(data.state?.course.label ?? "")" : "Почему этот трек"
+        return WaveSay(label: label, words: WaveText.words(why), key: "why:\(current.id):\(label)", showsReset: showsReset)
+    }
+}
+
+/// Блок объяснения под картой (Mac) и в листе курса (iPhone).
+struct WaveSayView: View {
+    let say: WaveSay
+    let actions: WaveActions
+    var lineHeight: CGFloat
+    var maxLines: Int = 3
+    var onHoverRef: (String?) -> Void = { _ in }
+    var onSuggestion: (String) -> Void = { _ in }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CassetteSpacing.s) {
+            HStack(spacing: CassetteSpacing.m) {
+                HStack(spacing: 7) {
+                    switch say.mark {
+                    case .failure:
+                        Circle().fill(WaveColors.failure).frame(width: 8, height: 8)
+                    case .spinner:
+                        ProgressView().controlSize(.mini).tint(WaveColors.label)
+                    case .none:
+                        EmptyView()
+                    }
+                    Text(verbatim: say.label)
+                        .font(.cassetteWaveLabel)
+                        .foregroundStyle(WaveColors.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if say.showsReset {
+                    Button(action: actions.reset) {
+                        Label { Text(verbatim: "Как обычно") } icon: { Image(systemName: "arrow.counterclockwise") }
+                            .font(.cassetteWaveLabel)
+                            .foregroundStyle(WaveColors.label)
+                            .padding(.horizontal, 10)
+                            .frame(height: 26)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(WaveCapsuleButtonStyle())
+                    .help(Text(verbatim: "Вернуть курс «как обычно»"))
+                }
+                if say.showsRetry {
+                    Button(action: actions.retry) {
+                        Text(verbatim: "Повторить")
+                            .font(.cassetteWaveLabel)
+                            .foregroundStyle(WaveColors.onLabel)
+                            .padding(.horizontal, 13)
+                            .frame(height: 26)
+                            .background(WaveColors.label, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(WavePressStyle())
+                }
+            }
+            .frame(height: 16)
+
+            if !say.steps.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(say.steps, id: \.self) { step in
+                        HStack(spacing: 9) {
+                            ProgressView().controlSize(.mini).tint(WaveColors.label)
+                            Text(verbatim: step)
+                        }
+                    }
+                }
+                .font(.cassetteWaveMeta)
+                .foregroundStyle(WaveColors.label)
+            }
+
+            if !say.words.isEmpty {
+                ZStack(alignment: .topLeading) {
+                    WaveRichText(words: say.words, font: .cassetteWaveBody, lineHeight: lineHeight,
+                                 animateWords: say.animateWords, onHoverRef: onHoverRef)
+                        .id(say.key)
+                        .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)))
+                }
+                .frame(maxWidth: .infinity, maxHeight: lineHeight * CGFloat(maxLines), alignment: .topLeading)
+                .clipped()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: say.words.map { $0.map(\.text).joined() }.joined(separator: " ")))
+            }
+
+            if !say.suggestions.isEmpty {
+                WaveWordFlow(spacing: CassetteSpacing.s, lineSpacing: CassetteSpacing.s) {
+                    ForEach(say.suggestions, id: \.self) { s in
+                        Button { onSuggestion(s) } label: {
+                            Text(verbatim: s)
+                                .font(.cassetteWaveMeta)
+                                .foregroundStyle(WaveColors.label)
+                                .padding(.horizontal, 14)
+                                .frame(height: 32)
+                                .background(WaveColors.fill, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(WaveCapsuleButtonStyle())
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// «Дальше: Исполнитель «Трек»». Наведение подсвечивает его на карте.
+struct WaveNextLine: View {
+    let track: WaveTrack
+    var onHoverRef: (String?) -> Void = { _ in }
+
+    var body: some View {
+        HStack(spacing: CassetteSpacing.xs) {
+            Text(verbatim: "Дальше:")
+                .foregroundStyle(WaveColors.secondary)
+            Text(verbatim: WaveText.nextLine(track))
+                .fontWeight(.semibold)
+                .foregroundStyle(WaveColors.label)
+                .onHover { onHoverRef($0 ? track.id : nil) }
+        }
+        .font(.cassetteWaveMeta)
+        .lineLimit(1)
+        .truncationMode(.tail)
+    }
+}
+
+/// Поле «Скажи словами, что включить». Enter или ↑ — отправить, Esc — очистить, потом снять фокус.
+struct WaveAskField: View {
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding
+    let isAsking: Bool
+    let enabled: Bool
+    var height: CGFloat = WaveMetrics.askHeight
+    let onSubmit: (String) -> Void
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        HStack(spacing: CassetteSpacing.s) {
+            Image(systemName: "bubble.left")
+                .font(.system(size: 17))
+                .foregroundStyle(WaveColors.secondary)
+                .padding(.leading, CassetteSpacing.xs)
+            TextField(text: $text, prompt: Text(verbatim: enabled ? "Скажи словами, что включить" : "Повернуть получится, когда сервер ответит")
+                .foregroundStyle(WaveColors.secondary)) {
+                Text(verbatim: "Скажи словами, что включить")
+            }
+            .textFieldStyle(.plain)
+            .font(.cassetteWaveBody)
+            .foregroundStyle(WaveColors.label)
+            .focused(focused)
+            .disabled(!enabled)
+            .submitLabel(.send)
+            .onSubmit(send)
+            .onKeyPress(.escape) {
+                if text.isEmpty { focused.wrappedValue = false } else { text = "" }
+                return .handled
+            }
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(WaveColors.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(WaveRoundButtonStyle())
+                .accessibilityLabel(Text(verbatim: "Очистить"))
+            }
+            Button(action: send) {
+                ZStack {
+                    Circle().fill(WaveColors.label)
+                    if isAsking {
+                        ProgressView().controlSize(.small).tint(WaveColors.onLabel)
+                    } else {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(WaveColors.onLabel)
+                    }
+                }
+                .frame(width: WaveMetrics.sendSize, height: WaveMetrics.sendSize)
+                .contentShape(Circle())
+            }
+            .buttonStyle(WavePressStyle())
+            .disabled(trimmed.isEmpty || isAsking || !enabled)
+            .opacity(trimmed.isEmpty && !isAsking ? 0 : isAsking ? 0.6 : 1)
+            .accessibilityLabel(Text(verbatim: "Отправить"))
+        }
+        .padding(.leading, CassetteSpacing.m)
+        .padding(.trailing, (height - WaveMetrics.sendSize) / 2)
+        .frame(height: height)
+        .background(Color.white.opacity(focused.wrappedValue ? 0.1 : 0.08), in: Capsule())
+        .overlay(Capsule().strokeBorder(WaveColors.label.opacity(focused.wrappedValue ? 0.38 : 0), lineWidth: 2))
+        .opacity(enabled ? 1 : 0.5)
+        .animation(.easeOut(duration: 0.12), value: text.isEmpty)
+        .animation(.easeOut(duration: 0.12), value: focused.wrappedValue)
+    }
+
+    private func send() {
+        guard !trimmed.isEmpty, !isAsking, enabled else { return }
+        onSubmit(trimmed)
+    }
+}
+
+/// Капсула без фона с подсветкой при наведении.
+struct WaveCapsuleButtonStyle: ButtonStyle {
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Capsule().fill(Color.white.opacity(configuration.isPressed ? 0.04 : hovering ? 0.09 : 0)))
+            .onHover { hovering = $0 }
+    }
+}

@@ -12,13 +12,14 @@ struct MainTabView: View {
     @State private var searchText = ""
     @State private var searchPath = NavigationPath()
     @State private var homePath = NavigationPath()
-    @State private var selectedTab: AppTab = .home
+    @State private var selectedTab: AppTab = .wave
     @State private var showingFullPlayer = false
+    @State private var showingCourseSheet = false
     @Namespace private var playerZoom
     private let fullPlayerZoomID = "full-player"
 
     private enum AppTab: Hashable {
-        case home, discover, search
+        case wave, home, discover, search
         case playlists, albums, artists, songs, favorites, downloads
     }
 
@@ -35,17 +36,29 @@ struct MainTabView: View {
         container?.playerState.currentTrack != nil || container?.playerState.isLiveStream == true
     }
 
+    #if os(iOS)
+    /// На вкладке «Волна» у iPhone вместо мини-плеера плашка «Курс» (видна и без трека).
+    private var showsCoursePlaque: Bool {
+        selectedTab == .wave && !Self.usesSidebarLayout
+    }
+    #endif
+
     var body: some View {
         #if os(iOS)
         if #available(iOS 26.0, *) {
             tabs
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .tabViewBottomAccessory {
-                    if hasTrack {
+                    if showsCoursePlaque {
+                        WaveCourseAccessoryHost { showingCourseSheet = true }
+                    } else if hasTrack {
                         MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
                             .environment(\.colorScheme, colorScheme)
                             .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
                     }
+                }
+                .sheet(isPresented: $showingCourseSheet) {
+                    WaveCourseSheetHost()
                 }
                 .fullScreenCover(isPresented: $showingFullPlayer) {
                     FullPlayerView()
@@ -58,7 +71,14 @@ struct MainTabView: View {
             // .ultraThinMaterial pre-26). The zoom transition stays — it's iOS 18+.
             tabs
                 .safeAreaInset(edge: .bottom) {
-                    if hasTrack {
+                    if showsCoursePlaque {
+                        WaveCourseAccessoryHost { showingCourseSheet = true }
+                            .frame(height: 52)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .environment(\.colorScheme, .dark)
+                            .padding(.horizontal, CassetteSpacing.l)
+                            .padding(.bottom, CassetteSpacing.legacyTabBarHeight + CassetteSpacing.xs)
+                    } else if hasTrack {
                         MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
                             .environment(\.colorScheme, colorScheme)
                             .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
@@ -80,6 +100,9 @@ struct MainTabView: View {
                     FullPlayerView()
                         .cassetteZoomTransition(sourceID: fullPlayerZoomID, in: playerZoom)
                 }
+                .sheet(isPresented: $showingCourseSheet) {
+                    WaveCourseSheetHost()
+                }
         }
         #else
         tabs
@@ -94,6 +117,12 @@ struct MainTabView: View {
 
     private var tabs: some View {
         TabView(selection: $selectedTab) {
+            Tab(value: AppTab.wave) {
+                WaveScreen()
+            } label: {
+                Label { Text(verbatim: "Волна") } icon: { Image(systemName: "waveform") }
+            }
+
             Tab("Home", systemImage: "house.fill", value: AppTab.home) {
                 NavigationStack(path: $homePath) {
                     HomeView()

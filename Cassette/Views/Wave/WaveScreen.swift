@@ -1,8 +1,366 @@
 import SwiftUI
 
-/// Экран «Волна» (мак и iOS). Заглушка контракта, тело делает таск экрана волны.
+/// Экран «Волна»: на Mac две колонки (сейчас играет и карта-пульт), на iPhone колонка
+/// «сейчас играет», а карта в листе «Курс волны» из плашки над таббаром.
+/// Читает и зовёт только WaveModel; транспорт (назад, пауза, перемотка) идёт в PlayerService.
 struct WaveScreen: View {
+    @Environment(\.appContainer) private var container
+
     var body: some View {
-        Text("Волна")
+        if let container {
+            WaveScreenWired(container: container, model: container.waveModel)
+        } else {
+            WaveRoomBackground(palette: .neutral)
+        }
+    }
+}
+
+/// Сборка WaveScreenData и WaveActions из модели. Отдельно от раскладки, чтобы превью
+/// и снимки кормили раскладку фикстурами.
+struct WaveWiring {
+    let container: AppContainer
+    let model: WaveModel
+    var toasts: ToastService?
+
+    var data: WaveScreenData {
+        WaveScreenData(
+            phase: model.phase, map: model.map, state: model.state, isAsking: model.isAsking,
+            draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
+            isPlayingWave: model.isPlayingWave
+        )
+    }
+
+    var actions: WaveActions {
+        let model = model, player = container.playerService, toasts = toasts
+        return WaveActions(
+            start: { Task { await model.start() } },
+            retry: { Task { await model.retry() } },
+            nudge: { dir in Task { await model.nudge(dir) } },
+            setCourse: { p in
+                // Точка остаётся там, куда её поставили, пока сервер не ответит новым курсом.
+                model.draftCourse = (p.x, p.y)
+                Task {
+                    await model.setCourse(x: p.x, y: p.y)
+                    if let d = model.draftCourse, d.x == p.x, d.y == p.y { model.draftCourse = nil }
+                }
+            },
+            setDraft: { p in model.draftCourse = p.map { ($0.x, $0.y) } },
+            reset: { Task { await model.reset() } },
+            ask: { text in Task { await model.ask(text) } },
+            toggleLike: {
+                let current = model.current
+                let wasLiked = WaveScreenData(state: model.state).isCurrentLiked
+                let offline: Bool = { if case .failed = model.phase { return true } else { return false } }()
+                Task { await model.toggleLike() }
+                let text = offline ? "Лайк отправлю, когда сервер ответит"
+                    : wasLiked ? "Убрал из «Нравится»" : "Нравится: добавил в библиотеку"
+                toasts?.show(text, style: .success, duration: 2.5, coverArtId: current?.coverId)
+            },
+            dislike: {
+                let current = model.current
+                Task { await model.dislike() }
+                if let current {
+                    toasts?.show("Больше не включу «\(WaveText.splitTitle(current.title).main)»",
+                                 style: .info, duration: 3.4, coverArtId: current.coverId)
+                }
+            },
+            skip: { Task { await model.skip() } },
+            previous: { Task { try? await player.skipToPrevious() } },
+            togglePlay: { Task { await player.togglePlayPause() } },
+            seek: { t in Task { await player.seek(to: t) } }
+        )
+    }
+}
+
+private struct WaveScreenWired: View {
+    let container: AppContainer
+    let model: WaveModel
+
+    @Environment(DominantColorExtractor.self) private var colorExtractor
+    @Environment(ArtworkImageCache.self) private var artworkCache
+    @Environment(ToastService.self) private var toasts
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var palette = WaveRoomPalette.neutral
+
+    var body: some View {
+        let wiring = WaveWiring(container: container, model: model, toasts: toasts)
+        let data = wiring.data
+        WaveScreenContent(data: data, actions: wiring.actions, player: container.playerState, palette: palette, style: style)
+            .task(id: data.current?.coverId) { await loadPalette(for: data.current?.coverId) }
+            #if os(macOS)
+            .navigationTitle(Text(verbatim: "Волна"))
+            .navigationSubtitle(Text(verbatim: subtitle(data)))
+            #else
+            .toolbarColorScheme(.dark, for: .tabBar)
+            #endif
+    }
+
+    private var style: WaveScreenStyle {
+        #if os(macOS)
+        .wide
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad ? .wide : .compact
+        #endif
+    }
+
+    private func subtitle(_ data: WaveScreenData) -> String {
+        if data.failure != nil { return "Сервер не отвечает" }
+        guard let label = data.state?.course.label, !label.isEmpty else { return "" }
+        return label.prefix(1).uppercased() + label.dropFirst()
+    }
+
+    /// Цвет комнаты из обложки текущего трека. Не извлёкся: комната остаётся прежней.
+    private func loadPalette(for coverId: String?) async {
+        guard let coverId else { return }
+        var color = colorExtractor.cachedColor(for: coverId)
+        if color == nil {
+            let image = await artworkCache.load(coverArtId: coverId, tier: .grid)
+            guard !Task.isCancelled else { return }
+            color = colorExtractor.dominantColor(for: coverId, image: image)
+        }
+        guard let color else { return }
+        let next = WaveRoomPalette(color: color)
+        guard !next.isNeutral || palette.isNeutral, next != palette else { return }
+        withAnimation(WaveMotion.pick(WaveMotion.room, reduceMotion: reduceMotion)) { palette = next }
+    }
+}
+
+// MARK: - Раскладка
+
+/// Экран из значений: комната и раскладка Mac или iPhone.
+struct WaveScreenContent: View {
+    let data: WaveScreenData
+    let actions: WaveActions
+    let player: PlayerState?
+    let palette: WaveRoomPalette
+    let style: WaveScreenStyle
+
+    var body: some View {
+        ZStack {
+            // Комната перетекает из цвета в цвет наплывом.
+            WaveRoomBackground(palette: palette)
+                .id(palette)
+                .transition(.opacity)
+            switch style {
+            case .wide: WaveWideLayout(data: data, actions: actions, player: player, accent: palette.accent)
+            case .compact: WaveCompactLayout(data: data, actions: actions, player: player, accent: palette.accent)
+            }
+        }
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Шапка левой колонки: что играет или с чего начнёт.
+struct WaveHeadline {
+    let title: String
+    let titleId: String
+    let showsTail: Bool
+    let artist: String
+    let meta: String
+    let isNew: Bool
+
+    init(_ data: WaveScreenData) {
+        if !data.isIdle, let t = data.current {
+            title = t.title
+            titleId = t.id
+            showsTail = true
+            artist = t.artist
+            meta = t.album
+            isNew = t.isNew
+            return
+        }
+        title = "Волна"
+        titleId = "wave"
+        showsTail = false
+        isNew = false
+        if data.isLoading {
+            artist = "Включаю волну"
+        } else if let first = data.current {
+            artist = "Начнёт с \(WaveText.nextLine(first))"
+        } else if data.failure != nil {
+            artist = "Сервер волны недоступен"
+        } else {
+            artist = "Музыка под курс из твоей библиотеки"
+        }
+        let count = data.state?.queue.count ?? 0
+        meta = count > 0 ? "В очереди \(count) \(Self.tracks(count))" : ""
+    }
+
+    static func tracks(_ n: Int) -> String {
+        let n10 = n % 10, n100 = n % 100
+        if n10 == 1 && n100 != 11 { return "трек" }
+        if (2...4).contains(n10) && !(12...14).contains(n100) { return "трека" }
+        return "треков"
+    }
+}
+
+private struct WaveWideLayout: View {
+    let data: WaveScreenData
+    let actions: WaveActions
+    let player: PlayerState?
+    let accent: Color
+
+    @State private var askText = ""
+    @FocusState private var askFocused: Bool
+    @State private var hoverRef: String?
+    @State private var isDragging = false
+
+    private let padding = EdgeInsets(top: 24, leading: 48, bottom: 28, trailing: 48)
+    /// Высота под обложкой: название, исполнитель, строка альбома, прогресс, кнопки.
+    private let belowCover: CGFloat = 352
+
+    var body: some View {
+        GeometryReader { geo in
+            let height = geo.size.height - padding.top - padding.bottom
+            let width = geo.size.width - padding.leading - padding.trailing - WaveMetrics.columnGap
+            let cover = min(max(min(height - belowCover, width * 0.42), WaveMetrics.coverMin), WaveMetrics.coverMax)
+            HStack(alignment: .top, spacing: WaveMetrics.columnGap) {
+                WaveNowColumn(data: data, actions: actions, player: player, accent: accent,
+                              coverSize: cover, textWidth: cover, compact: false, why: nil)
+                    .frame(width: cover)
+                    .frame(maxHeight: .infinity)
+                steer
+            }
+            .padding(padding)
+        }
+    }
+
+    private var steer: some View {
+        let suggesting = askFocused && askText.isEmpty && data.canSteer && !data.isAsking
+        let say = WaveSay.make(data, isDragging: isDragging, suggesting: suggesting)
+        return VStack(spacing: 0) {
+            WaveMapView(data: data, actions: actions, metrics: .mac, accent: accent,
+                        highlightTrackId: hoverRef, isDragging: $isDragging)
+                .frame(maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
+                WaveSayView(say: say, actions: actions, lineHeight: 24, maxLines: 3,
+                            onHoverRef: { hoverRef = $0 },
+                            onSuggestion: { s in askText = s; actions.ask(s) })
+                    .frame(height: say.suggestions.isEmpty ? 16 + CassetteSpacing.s + 72 : nil, alignment: .top)
+                if say.suggestions.isEmpty, data.isReady, !isDragging, let next = data.upNext.first {
+                    WaveNextLine(track: next, onHoverRef: { hoverRef = $0 })
+                }
+            }
+            .frame(height: WaveMetrics.sayHeight, alignment: .top)
+            .padding(.top, CassetteSpacing.xl)
+            WaveAskField(text: $askText, focused: $askFocused, isAsking: data.isAsking,
+                         enabled: data.canSteer, onSubmit: actions.ask)
+                .padding(.top, CassetteSpacing.l)
+        }
+        .onChange(of: data.state?.isDefault) { _, isDefault in
+            // «Как обычно» сбрасывает и вопрос в поле.
+            if isDefault == true, !data.isAsking { askText = "" }
+        }
+    }
+}
+
+/// Левая колонка Mac и весь экран iPhone.
+private struct WaveNowColumn: View {
+    let data: WaveScreenData
+    let actions: WaveActions
+    let player: PlayerState?
+    let accent: Color
+    let coverSize: CGFloat
+    /// Ширина текста: на Mac равна обложке, на iPhone во всю колонку.
+    let textWidth: CGFloat
+    let compact: Bool
+    /// iPhone: строка «почему» между шапкой и прогрессом.
+    let why: WaveSay?
+
+    var body: some View {
+        let head = WaveHeadline(data)
+        let coverId = data.current?.coverId
+        VStack(alignment: .leading, spacing: 0) {
+            WaveHeroCover(coverId: coverId, size: coverSize,
+                          cornerRadius: compact ? WaveMetrics.phoneCoverRadius : WaveMetrics.macCoverRadius,
+                          dim: data.failure != nil ? .failed : data.isLoading ? .loading : .none)
+                .frame(maxWidth: .infinity)
+            WaveTitleBlock(title: head.title, key: head.titleId, width: textWidth,
+                           sizes: compact ? WaveMetrics.phoneTitleSizes : WaveMetrics.macTitleSizes,
+                           maxHeight: compact ? WaveMetrics.phoneTitleMaxHeight : WaveMetrics.macTitleMaxHeight,
+                           showsTail: head.showsTail)
+                .padding(.top, compact ? 18 : 26)
+            Text(verbatim: head.artist)
+                .font(.cassetteWaveArtist)
+                .foregroundStyle(WaveColors.label)
+                .lineLimit(compact ? 1 : 2)
+                .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
+            if !head.meta.isEmpty || head.isNew {
+                Text(verbatim: ([head.meta] + (head.isNew ? ["новое, скачано для волны"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.cassetteWaveMeta)
+                    .foregroundStyle(WaveColors.secondary)
+                    .lineLimit(1)
+                    .padding(.top, compact ? 1 : CassetteSpacing.xs)
+            }
+            if let why {
+                WavePhoneWhy(say: why)
+                    .padding(.top, CassetteSpacing.s)
+            }
+            Spacer(minLength: 0)
+            if data.isIdle {
+                WaveStartButton(enabled: true, action: actions.start)
+            } else {
+                WaveProgressRow(player: player, isLive: data.isPlayingWave,
+                                fallbackDuration: TimeInterval(data.current?.duration ?? 0),
+                                accent: accent, enabled: data.isReady, onSeek: actions.seek)
+                    .padding(.top, compact ? 6 : CassetteSpacing.xl)
+                WaveTransport(data: data, actions: actions, player: player, accent: accent, compact: compact)
+                    .padding(.top, compact ? 0 : 6)
+            }
+        }
+        .animation(WaveMotion.leave, value: data.isIdle)
+    }
+}
+
+/// iPhone: «почему» двумя строками под шапкой; ошибка с красной точкой, подгрузка со спиннером.
+private struct WavePhoneWhy: View {
+    let say: WaveSay
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            switch say.mark {
+            case .failure:
+                Circle().fill(WaveColors.failure).frame(width: 8, height: 8)
+            case .spinner:
+                ProgressView().controlSize(.mini).tint(WaveColors.label)
+            case .none:
+                EmptyView()
+            }
+            if say.words.isEmpty {
+                Text(verbatim: say.steps.first ?? say.label)
+                    .font(.cassetteWaveBody)
+                    .foregroundStyle(WaveColors.label)
+            } else {
+                WaveRichText(words: say.words, font: .cassetteWaveBody, color: WaveColors.secondary,
+                             refColor: WaveColors.label, lineHeight: 20)
+                    .id(say.key)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: 40, alignment: .topLeading)
+        .clipped()
+    }
+}
+
+private struct WaveCompactLayout: View {
+    let data: WaveScreenData
+    let actions: WaveActions
+    let player: PlayerState?
+    let accent: Color
+
+    /// Под обложкой: название, исполнитель, альбом, «почему», прогресс, кнопки.
+    private let belowCover: CGFloat = 290
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = geo.size.width - 48
+            let cover = max(160, min(width, geo.size.height - 6 - belowCover))
+            let why = WaveSay.make(data, isDragging: false, suggesting: false, maxLength: 90)
+            WaveNowColumn(data: data, actions: actions, player: player, accent: accent,
+                          coverSize: cover, textWidth: width, compact: true, why: why)
+                .frame(width: width)
+                .padding(.horizontal, 24)
+                .padding(.top, 6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 }

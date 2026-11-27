@@ -47,4 +47,38 @@ extension Font {
 
     /// Lyric line text in the full-player lyrics view. ~28pt. Rounded, semibold.
     static let cassetteLyricsLine = Font.system(.title, design: .rounded, weight: .semibold)
+
+    // MARK: Wave
+    //
+    // The wave screen's track title is set like a poster: SF Pro Expanded, heavy, sized to fit
+    // the whole title (96→34 pt on Mac, 40→24 on iPhone). Everything around it stays at normal
+    // width so it does not compete. Mac sizes are fixed: its Dynamic Type styles are ~4 pt
+    // smaller than the iPhone's and the screen is laid out for 1440×900.
+
+    /// Wave track title. SF Pro Expanded, heavy, at a size fitted to the title.
+    static func cassetteWaveTitle(size: CGFloat) -> Font {
+        .system(size: size, weight: .heavy).width(.expanded)
+    }
+
+    #if os(macOS)
+    /// Wave artist line. 22 pt semibold.
+    static let cassetteWaveArtist = Font.system(size: 22, weight: .semibold)
+    /// Wave explanation text («Почему этот трек», Claude). 17 pt.
+    static let cassetteWaveBody = Font.system(size: 17, weight: .regular)
+    /// Wave meta line and «Дальше». 15 pt.
+    static let cassetteWaveMeta = Font.system(size: 15, weight: .regular)
+    /// Wave labels, edition tail, small buttons. 13 pt semibold.
+    static let cassetteWaveLabel = Font.system(size: 13, weight: .semibold)
+    /// Wave map buttons. 14 pt semibold.
+    static let cassetteWaveChip = Font.system(size: 14, weight: .semibold)
+    /// Wave times under the progress bar. 13 pt tabular.
+    static let cassetteWaveTime = Font.system(size: 13, weight: .regular).monospacedDigit()
+    #else
+    static let cassetteWaveArtist = Font.system(.headline, design: .default, weight: .semibold)
+    static let cassetteWaveBody = Font.system(.subheadline, design: .default, weight: .regular)
+    static let cassetteWaveMeta = Font.system(.footnote, design: .default, weight: .regular)
+    static let cassetteWaveLabel = Font.system(.footnote, design: .default, weight: .semibold)
+    static let cassetteWaveChip = Font.system(.caption, design: .default, weight: .semibold)
+    static let cassetteWaveTime = Font.system(.caption, design: .default, weight: .regular).monospacedDigit()
+    #endif
 }
