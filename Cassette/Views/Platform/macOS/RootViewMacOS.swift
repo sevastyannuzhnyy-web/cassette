@@ -40,9 +40,17 @@ struct RootViewMacOS: View {
         max(CassetteRailLayout.toggleTop, toolbarHeight - CassetteRailLayout.windowInset)
     }
 
+    /// Высота окна, при которой рейка видна целиком, но не выше экрана. Ниже неё колонка рейки
+    /// переполняла окно: бар плеера и сервер уходили за нижний край, контент — под светофор.
+    private var windowMinHeight: CGFloat {
+        let needed = RailState.minimumHeight(toggleTop: railToggleTop, isExpanded: rail.isExpanded)
+            + 2 * CassetteRailLayout.windowInset
+        return min(needed, NSScreen.main?.visibleFrame.height ?? needed)
+    }
+
     private var mainContent: some View {
         ZStack(alignment: .topLeading) {
-            MainWindowConfigurator(isFullPlayerVisible: isShowingFullPlayer)
+            MainWindowConfigurator(isFullPlayerVisible: isShowingFullPlayer, minHeight: windowMinHeight)
                 .frame(width: 0, height: 0)
 
             contentArea
@@ -67,7 +75,10 @@ struct RootViewMacOS: View {
                     .toolbar(.hidden, for: .windowToolbar)
             }
         }
-        .frame(minWidth: 1100, minHeight: 500)
+        // Стопка лежит под полосой тулбара (её safe area), рейка — от верха окна.
+        .frame(minWidth: 1100, minHeight: max(500, windowMinHeight - toolbarHeight))
+        // На Волне внизу прогресс и поле ввода: тосты встают наверх, к полосе тулбара.
+        .preference(key: ToastTopBandKey.self, value: isOnWave && !isShowingFullPlayer ? toolbarHeight : nil)
         .toolbar { railToolbarSpacer }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .searchable(text: $searchQuery, placement: .toolbar)
@@ -412,25 +423,52 @@ private struct FreshReleasesSidebarView: View {
 
 private struct MainWindowConfigurator: NSViewRepresentable {
     let isFullPlayerVisible: Bool
+    /// Высота окна, ниже которой рейка не влезает.
+    let minHeight: CGFloat
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            guard let window = view.window else { return }
-            window.setFrameAutosaveName("CassetteMainWindow")
-        }
-        return view
-    }
+    func makeNSView(context: Context) -> NSView { NSView() }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async {
             guard let window = nsView.window else { return }
+            // Сохранённая рамка могла остаться от прежней, меньшей минимальной высоты: окно
+            // дорастает вниз, верх стоит на месте, в пределах экрана.
+            if window.frame.height < minHeight {
+                var frame = window.frame
+                frame.origin.y -= minHeight - frame.height
+                frame.size.height = minHeight
+                if let visible = window.screen?.visibleFrame {
+                    frame.origin.y = max(frame.origin.y, visible.minY)
+                    frame.size.height = min(frame.height, visible.maxY - frame.origin.y)
+                }
+                window.setFrame(frame, display: true)
+            }
             // titlebarAppearsTransparent must be true unconditionally: on macOS 26 (Liquid Glass)
             // the titlebar material bleeds a frosted-glass overlay into scrolled content when
             // this is false, and no SwiftUI modifier can suppress it. The full-player overlay
             // sets it to true anyway, so keeping it true at all times is consistent.
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = isFullPlayerVisible
+        }
+    }
+}
+
+/// Размер и место главного окна между запусками. SwiftUI хранит рамку под именем, выведенным
+/// из типа содержимого, и оно меняется со сборкой; поэтому своё имя. Ставится, как только вид
+/// попал в окно: сначала прочитать сохранённое, потом начать сохранять, иначе первое же
+/// сохранение затрёт его рамкой по умолчанию.
+struct MainWindowFrameAutosave: NSViewRepresentable {
+    static let name = "CassetteMainWindow"
+
+    func makeNSView(context: Context) -> NSView { Keeper() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class Keeper: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, window.frameAutosaveName != MainWindowFrameAutosave.name else { return }
+            window.setFrameUsingName(MainWindowFrameAutosave.name)
+            window.setFrameAutosaveName(MainWindowFrameAutosave.name)
         }
     }
 }

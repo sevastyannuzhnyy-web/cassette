@@ -69,6 +69,10 @@ nonisolated struct WaveTile: Hashable, Sendable, Identifiable {
     let album: String
     let artist: String
     let center: CGPoint
+
+    func moved(to point: CGPoint) -> WaveTile {
+        WaveTile(albumId: albumId, coverArt: coverArt, album: album, artist: artist, center: point)
+    }
 }
 
 nonisolated enum WaveMapLayout {
@@ -229,6 +233,40 @@ nonisolated enum WaveMapLayout {
     static func litDelay(distance: CGFloat, radius: CGFloat) -> Double {
         guard radius > 0 else { return 0 }
         return min(0.28, Double(distance / radius) * 0.07)
+    }
+
+    // MARK: Помехи
+
+    /// Центр квадрата со стороной `2 * half`, сдвинутый так, чтобы квадрат не заходил под кнопки
+    /// `avoid` (с зазором `gap`) и не вылезал за поле `size`. Сдвиг наименьший: по одной оси, к ближнему краю.
+    static func clear(_ center: CGPoint, half: CGFloat, of avoid: [CGRect], gap: CGFloat = 4, in size: CGSize) -> CGPoint {
+        func inside(_ p: CGPoint) -> CGPoint {
+            CGPoint(x: min(max(p.x, half), max(half, size.width - half)),
+                    y: min(max(p.y, half), max(half, size.height - half)))
+        }
+        func covers(_ r: CGRect, _ p: CGPoint) -> Bool {
+            p.x > r.minX + 0.01 && p.x < r.maxX - 0.01 && p.y > r.minY + 0.01 && p.y < r.maxY - 0.01
+        }
+        let zones = avoid.map { $0.insetBy(dx: -(half + gap), dy: -(half + gap)) }
+        var p = inside(center)
+        // Уход из-под одной кнопки может завести под другую: несколько попыток, не больше числа кнопок.
+        for _ in 0...zones.count {
+            guard let zone = zones.first(where: { covers($0, p) }) else { return p }
+            let options = [
+                CGPoint(x: zone.minX, y: p.y), CGPoint(x: zone.maxX, y: p.y),
+                CGPoint(x: p.x, y: zone.minY), CGPoint(x: p.x, y: zone.maxY),
+            ].map(inside).filter { !covers(zone, $0) }
+            guard let best = options.min(by: { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }) else { return p }
+            p = best
+        }
+        return p
+    }
+
+    /// iPhone: насколько поднять низ экрана Волны над плашкой «Курс», с зазором `gap`. Плашки нет
+    /// или она ниже — 0; больше `limit` не бывает, чтобы неверный замер не съел экран.
+    static func accessoryReserve(contentBottom: CGFloat, accessoryTop: CGFloat?, gap: CGFloat = 8, limit: CGFloat = 120) -> CGFloat {
+        guard let accessoryTop else { return 0 }
+        return min(limit, max(0, contentBottom - accessoryTop + gap))
     }
 }
 

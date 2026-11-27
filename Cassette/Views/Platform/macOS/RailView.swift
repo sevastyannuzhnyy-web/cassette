@@ -164,7 +164,9 @@ struct RailView: View {
                                 labelOpacity: model.labelOpacity,
                                 showsHelp: showsHelp,
                                 onOpen: { onSelect(.pinned(item.id)) },
-                                onUnpin: { unpin(item) }
+                                onUnpin: { unpin(item) },
+                                onMoveUp: step(item, up: true),
+                                onMoveDown: step(item, up: false)
                             )
                             .padding(.leading, L.rowInset)
                             .transition(.scale(scale: 0.86).combined(with: .opacity))
@@ -260,6 +262,13 @@ struct RailView: View {
         container?.pinService.reorder(items: reordered)
     }
 
+    /// «Выше»/«Ниже» для VoiceOver: та же перестановка, что тягой. У крайней строки действия нет.
+    private func step(_ item: PinnedItem, up: Bool) -> (() -> Void)? {
+        guard let source = pins.firstIndex(where: { $0.id == item.id }),
+              let index = RailState.stepIndex(from: source, up: up, count: pins.count) else { return nil }
+        return { movePin(from: source, to: index) }
+    }
+
     private func unpin(_ item: PinnedItem) {
         guard let type = PinnedItemType(rawValue: item.itemType) else { return }
         PinActions.unpin(itemType: type, itemId: item.itemId, container: container)
@@ -332,6 +341,8 @@ private struct RailPinRow: View {
     let showsHelp: Bool
     let onOpen: () -> Void
     let onUnpin: () -> Void
+    let onMoveUp: (() -> Void)?
+    let onMoveDown: (() -> Void)?
 
     private var type: PinnedItemType { PinnedItemType(rawValue: item.itemType) ?? .album }
 
@@ -393,6 +404,11 @@ private struct RailPinRow: View {
         .accessibilityLabel(Text(verbatim: helpText))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onOpen() }
+        .accessibilityActions {
+            Button(PinActions.unpinLabel, action: onUnpin)
+            if let onMoveUp { Button(action: onMoveUp) { Text(verbatim: "Выше") } }
+            if let onMoveDown { Button(action: onMoveDown) { Text(verbatim: "Ниже") } }
+        }
     }
 }
 

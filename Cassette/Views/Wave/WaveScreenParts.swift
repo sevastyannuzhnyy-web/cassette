@@ -56,13 +56,28 @@ struct WaveActions {
     var setCourse: (WavePoint) -> Void = { _ in }
     var setDraft: (WavePoint?) -> Void = { _ in }
     var reset: () -> Void = {}
-    var ask: (String) -> Void = { _ in }
+    /// True, если сервер принял вопрос.
+    var ask: (String) async -> Bool = { _ in false }
     var toggleLike: () -> Void = {}
     var dislike: () -> Void = {}
     var skip: () -> Void = {}
     var previous: () -> Void = {}
     var togglePlay: () -> Void = {}
     var seek: (TimeInterval) -> Void = { _ in }
+}
+
+extension WaveActions {
+    /// Отправляет вопрос из поля «Скажи словами». Поле пустеет после ответа сервера, если текст
+    /// в нём с тех пор не меняли; при ошибке остаётся, чтобы отправить ещё раз.
+    func send(_ text: String, clearing field: Binding<String>) {
+        let ask = ask
+        Task { @MainActor in
+            guard await ask(text) else { return }
+            if field.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines) == text {
+                field.wrappedValue = ""
+            }
+        }
+    }
 }
 
 /// Раскладка экрана: Mac (две колонки) или iPhone (колонка «сейчас играет»).
@@ -79,6 +94,10 @@ struct WaveRenderHints {
 
 extension EnvironmentValues {
     @Entry var waveRenderHints = WaveRenderHints()
+    /// iPhone: открыть лист «Курс волны» (ставит MainTabView). nil — листа нет (превью, снимки).
+    @Entry var openWaveCourse: (() -> Void)? = nil
+    /// iPhone: верх плашки «Курс» в глобальных координатах, чтобы Волна не уходила под неё.
+    @Entry var waveCourseAccessoryTop: CGFloat? = nil
 }
 
 // MARK: - Цвета и размеры

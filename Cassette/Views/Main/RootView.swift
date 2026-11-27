@@ -5,6 +5,22 @@
 
 import SwiftUI
 
+/// Ожидание на запуске. На iOS продолжает экран запуска тем же тёмным фоном: прозрачный
+/// спиннер при светлой теме давал белый кадр между экраном запуска и Волной.
+struct LaunchLoadingView: View {
+    var body: some View {
+        #if os(iOS)
+        ProgressView()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color("LaunchBackground").ignoresSafeArea())
+            .environment(\.colorScheme, .dark)
+        #else
+        ProgressView()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
+    }
+}
+
 struct RootView: View {
     @Environment(\.appContainer) private var container
     @AppStorage("onboardingComplete") private var onboardingComplete = false
@@ -12,8 +28,7 @@ struct RootView: View {
     var body: some View {
         if let serverState = container?.serverState {
             if serverState.isLoadingPersistedState {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LaunchLoadingView()
             } else if serverState.activeServer != nil && onboardingComplete {
                 #if os(macOS)
                 RootViewMacOS()

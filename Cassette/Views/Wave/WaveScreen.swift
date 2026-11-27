@@ -46,7 +46,7 @@ struct WaveWiring {
             },
             setDraft: { p in model.draftCourse = p.map { ($0.x, $0.y) } },
             reset: { Task { await model.reset() } },
-            ask: { text in Task { await model.ask(text) } },
+            ask: { text in await model.ask(text) },
             // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
             toggleLike: {
                 let current = model.current
@@ -237,7 +237,7 @@ private struct WaveWideLayout: View {
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                 WaveSayView(say: say, actions: actions, lineHeight: 24, maxLines: 3,
                             onHoverRef: { hoverRef = $0 },
-                            onSuggestion: { s in askText = s; actions.ask(s) })
+                            onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) })
                     .frame(height: say.suggestions.isEmpty ? 16 + CassetteSpacing.s + 72 : nil, alignment: .top)
                 if say.suggestions.isEmpty, data.isReady, !isDragging, let next = data.upNext.first {
                     WaveNextLine(track: next, onHoverRef: { hoverRef = $0 })
@@ -246,7 +246,7 @@ private struct WaveWideLayout: View {
             .frame(height: WaveMetrics.sayHeight, alignment: .top)
             .padding(.top, CassetteSpacing.xl)
             WaveAskField(text: $askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, onSubmit: actions.ask)
+                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: $askText) })
                 .padding(.top, CassetteSpacing.l)
         }
         .onChange(of: data.state?.isDefault) { _, isDefault in
@@ -315,10 +315,23 @@ private struct WaveNowColumn: View {
 }
 
 /// iPhone: «почему» двумя строками под шапкой; ошибка с красной точкой, подгрузка со спиннером.
+/// Не влезло в две строки — многоточие, тап открывает лист «Курс волны», где текст целиком.
 private struct WavePhoneWhy: View {
     let say: WaveSay
 
+    @Environment(\.openWaveCourse) private var openCourse
+
     var body: some View {
+        if let openCourse {
+            Button(action: openCourse) { content }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(verbatim: "Открыть курс волны"))
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             switch say.mark {
             case .failure:
@@ -328,18 +341,42 @@ private struct WavePhoneWhy: View {
             case .none:
                 EmptyView()
             }
-            if say.words.isEmpty {
-                Text(verbatim: say.steps.first ?? say.label)
-                    .font(.cassetteWaveBody)
-                    .foregroundStyle(WaveColors.label)
-            } else {
-                WaveRichText(words: say.words, font: .cassetteWaveBody, color: WaveColors.secondary,
-                             refColor: WaveColors.label, lineHeight: 20)
-                    .id(say.key)
+            // Место под обложкой рассчитано на две строки: при крупном шрифте их не влезет,
+            // тогда одна, тоже с многоточием.
+            ViewThatFits(in: .vertical) {
+                text.lineLimit(2)
+                text.lineLimit(1)
             }
+            .truncationMode(.tail)
+            .id(say.key)
         }
         .frame(maxWidth: .infinity, maxHeight: 40, alignment: .topLeading)
-        .clipped()
+        .contentShape(Rectangle())
+    }
+
+    /// Один Text: у ViewThatFits каждый вариант должен быть одним видом.
+    private var text: Text {
+        let text = say.words.isEmpty
+            ? Text(verbatim: say.steps.first ?? say.label).foregroundStyle(WaveColors.label)
+            : Text(Self.attributed(say.words)).foregroundStyle(WaveColors.secondary)
+        return text.font(.cassetteWaveBody)
+    }
+
+    /// Слова одной строкой: названия треков жирнее и светлее, как в WaveRichText.
+    static func attributed(_ words: [[WaveText.Piece]]) -> AttributedString {
+        var out = AttributedString()
+        for (i, word) in words.enumerated() {
+            if i > 0 { out += AttributedString(" ") }
+            for piece in word {
+                var part = AttributedString(piece.text)
+                if piece.ref != nil {
+                    part.font = Font.cassetteWaveBody.weight(.semibold)
+                    part.foregroundColor = WaveColors.label
+                }
+                out += part
+            }
+        }
+        return out
     }
 }
 
@@ -349,19 +386,26 @@ private struct WaveCompactLayout: View {
     let player: PlayerState?
     let accent: Color
 
+    @Environment(\.waveCourseAccessoryTop) private var accessoryTop
+
     /// Под обложкой: название, исполнитель, альбом, «почему», прогресс, кнопки.
     private let belowCover: CGFloat = 290
 
     var body: some View {
         GeometryReader { geo in
+            // Плашка «Курс» на iOS 26 висит над таббаром поверх контента, safe area её не учитывает:
+            // низ колонки (кнопки) поднимается над ней.
+            let reserve = WaveMapLayout.accessoryReserve(contentBottom: geo.frame(in: .global).maxY,
+                                                         accessoryTop: accessoryTop)
             let width = geo.size.width - 48
-            let cover = max(160, min(width, geo.size.height - 6 - belowCover))
+            let cover = max(160, min(width, geo.size.height - reserve - 6 - belowCover))
             let why = WaveSay.make(data, isDragging: false, suggesting: false, maxLength: 90)
             WaveNowColumn(data: data, actions: actions, player: player, accent: accent,
                           coverSize: cover, textWidth: width, compact: true, why: why)
                 .frame(width: width)
                 .padding(.horizontal, 24)
                 .padding(.top, 6)
+                .padding(.bottom, reserve)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }

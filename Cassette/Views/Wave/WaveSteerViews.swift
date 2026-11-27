@@ -14,6 +14,8 @@ struct WaveSay {
     var key: String = ""
     var animateWords = false
     var showsReset = false
+    /// Подпись курса у «Как обычно»: отдельно от заголовка текста, чтобы «почему» не выглядело описанием курса.
+    var course: String?
     var showsRetry = false
     var steps: [String] = []
     var suggestions: [String] = []
@@ -52,11 +54,12 @@ struct WaveSay {
             return WaveSay(label: "Например", key: "suggest", suggestions: examples)
         }
         let showsReset = data.state.map { !$0.isDefault } ?? false
+        let course = showsReset ? data.state?.course.label : nil
         if let answer = data.state?.answer, !answer.isEmpty {
             let tracks = (data.state?.answerTrackIds ?? []).compactMap { data.track($0) }
             let refs = WaveText.refs(in: answer, tracks: tracks)
             return WaveSay(label: "Claude", words: WaveText.words(answer, refs: refs), key: "answer:\(answer)",
-                           animateWords: true, showsReset: showsReset)
+                           animateWords: true, showsReset: showsReset, course: course)
         }
         if data.isIdle {
             // Коротко (iPhone): один трек и куда поворачивать.
@@ -82,8 +85,8 @@ struct WaveSay {
             return WaveSay(label: "Волна", words: WaveText.words("Очередь пуста."), key: "empty")
         }
         let why = maxLength.map { WaveText.trimToSentence(current.why, maxLength: $0) } ?? current.why
-        let label = showsReset ? "Курс · \(data.state?.course.label ?? "")" : "Почему этот трек"
-        return WaveSay(label: label, words: WaveText.words(why), key: "why:\(current.id):\(label)", showsReset: showsReset)
+        return WaveSay(label: "Почему этот трек", words: WaveText.words(why), key: "why:\(current.id)",
+                       showsReset: showsReset, course: course)
     }
 }
 
@@ -97,6 +100,16 @@ struct WaveSayView: View {
     var onSuggestion: (String) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var words: some View {
+        ZStack(alignment: .topLeading) {
+            WaveRichText(words: say.words, font: .cassetteWaveBody, lineHeight: lineHeight,
+                         animateWords: say.animateWords, onHoverRef: onHoverRef)
+                .id(say.key)
+                .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)))
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
@@ -115,7 +128,15 @@ struct WaveSayView: View {
                         .foregroundStyle(WaveColors.secondary)
                         .lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                .fixedSize()
+                Spacer(minLength: CassetteSpacing.s)
+                if say.showsReset, let course = say.course, !course.isEmpty {
+                    Text(verbatim: "Курс · \(course)")
+                        .font(.cassetteWaveLabel)
+                        .foregroundStyle(WaveColors.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
                 if say.showsReset {
                     Button(action: actions.reset) {
                         Label { Text(verbatim: "Как обычно") } icon: { Image(systemName: "arrow.counterclockwise") }
@@ -157,14 +178,15 @@ struct WaveSayView: View {
             }
 
             if !say.words.isEmpty {
-                ZStack(alignment: .topLeading) {
-                    WaveRichText(words: say.words, font: .cassetteWaveBody, lineHeight: lineHeight,
-                                 animateWords: say.animateWords, onHoverRef: onHoverRef)
-                        .id(say.key)
-                        .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)))
+                // Текст не режется: влез в `maxLines` строк — стоит как есть, длиннее — прокручивается
+                // в своей зоне, полоса прокрутки мигает на новом тексте, чтобы было видно, что есть ещё.
+                ViewThatFits(in: .vertical) {
+                    words
+                    ScrollView(.vertical) { words }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicatorsFlash(trigger: say.key)
                 }
                 .frame(maxWidth: .infinity, maxHeight: lineHeight * CGFloat(maxLines), alignment: .topLeading)
-                .clipped()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: say.words.map { $0.map(\.text).joined() }.joined(separator: " ")))
             }

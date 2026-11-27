@@ -6,11 +6,18 @@
 import Foundation
 import SwiftData
 import OSLog
+import Observation
 
+/// Наблюдаемый: меню «Закрепить / Открепить» читает `isPinned` и перерисовывается сразу после
+/// закрепления где угодно. Пишет в закреплённые только этот сервис, поэтому `pinnedIds` после
+/// каждой его записи совпадает с хранилищем, которое рейка читает через @Query.
+@Observable
 @MainActor
 final class PinService: PinServiceProtocol {
-    private let modelContext: ModelContext
-    private var widgetSyncService: WidgetSyncService?
+    @ObservationIgnored private let modelContext: ModelContext
+    @ObservationIgnored private var widgetSyncService: WidgetSyncService?
+    /// Составные id закреплённых (`тип:id`), как `PinnedItem.id`.
+    private(set) var pinnedIds: Set<String> = []
 
     init(modelContainer: ModelContainer) {
         // Isolated background context — NOT mainContext. Using mainContext here
@@ -23,6 +30,7 @@ final class PinService: PinServiceProtocol {
         let ctx = ModelContext(modelContainer)
         ctx.autosaveEnabled = false
         self.modelContext = ctx
+        refreshPinnedIds()
     }
 
     func setWidgetSyncService(_ service: WidgetSyncService) {
@@ -32,7 +40,7 @@ final class PinService: PinServiceProtocol {
     // MARK: - Query
 
     func isPinned(itemType: PinnedItemType, itemId: String) -> Bool {
-        fetchItem(compositeId: "\(itemType.rawValue):\(itemId)") != nil
+        pinnedIds.contains("\(itemType.rawValue):\(itemId)")
     }
 
     func currentPinnedCount() -> Int {
@@ -88,6 +96,7 @@ final class PinService: PinServiceProtocol {
         all.insert(item, at: position)
         renumber(all)
         try? modelContext.save()
+        refreshPinnedIds()
         Logger.pin.info("Pinned \(item.itemType, privacy: .public) \(item.itemId, privacy: .public) at position \(position, privacy: .public)")
         syncWidget()
     }
@@ -114,6 +123,7 @@ final class PinService: PinServiceProtocol {
         modelContext.delete(item)
         renumber(all)
         try? modelContext.save()
+        refreshPinnedIds()
         Logger.pin.info("Unpinned \(itemType.rawValue, privacy: .public) \(itemId, privacy: .public)")
         syncWidget()
         return snapshot
@@ -162,6 +172,11 @@ final class PinService: PinServiceProtocol {
     private func fetchAllSorted() -> [PinnedItem] {
         let descriptor = FetchDescriptor<PinnedItem>(sortBy: [SortDescriptor(\PinnedItem.sortOrder)])
         return (try? modelContext.fetch(descriptor)) ?? []
+    }
+
+    private func refreshPinnedIds() {
+        let ids = Set(fetchAllSorted().map(\.id))
+        if ids != pinnedIds { pinnedIds = ids }
     }
 
     private func renumber(_ items: [PinnedItem]) {
