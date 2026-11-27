@@ -42,6 +42,26 @@ enum RailState {
         return Double(min(max(progress * 1.6 - 0.5, 0), 1))
     }
 
+    // MARK: - Высота
+
+    /// Запас под выбор библиотеки в подвале раскрытой рейки.
+    private static let libraryPickerAllowance: CGFloat = 28
+
+    /// Наименьшая высота колонки рейки, при которой видно всё: кнопка, все разделы, одно
+    /// закреплённое и подвал с сервером. Окно ниже этого обрезало бы сервер и сдвигало контент.
+    static func minimumHeight(toggleTop: CGFloat, isExpanded: Bool) -> CGFloat {
+        typealias L = CassetteRailLayout
+        let sections = SidebarSection.allCases
+        let groups = Set(sections.map(\.group)).count
+        let rows = CGFloat(sections.count) * L.rowHeight
+            + CGFloat(max(sections.count - 1, 0)) * L.rowSpacing
+            + CGFloat(max(groups - 1, 0)) * L.groupGap
+        let separator = L.separatorTop + 1
+        let onePin = L.pinsTopPadding + L.pinHeight
+        let footer = L.rowHeight + L.rowInset + (isExpanded ? L.rowSpacing + libraryPickerAllowance : 0)
+        return toggleTop + L.toggleHeight + L.sectionsTop + rows + separator + onePin + footer
+    }
+
     // MARK: - Закреплённые
 
     private static var pinPitch: CGFloat { CassetteRailLayout.pinHeight + CassetteRailLayout.pinSpacing }
@@ -65,6 +85,14 @@ enum RailState {
         var result = items
         result.move(fromOffsets: [source], toOffset: min(max(index, 0), items.count))
         return result
+    }
+
+    /// Шаг на одну строку для действий «Выше»/«Ниже» (VoiceOver): место для `moving`
+    /// или nil, если строка уже с краю.
+    static func stepIndex(from source: Int, up: Bool, count: Int) -> Int? {
+        guard (0..<count).contains(source) else { return nil }
+        if up { return source > 0 ? source - 1 : nil }
+        return source < count - 1 ? source + 2 : nil
     }
 }
 #endif

@@ -9,6 +9,10 @@ import SwiftUI
 
 struct ToastView: View {
     let toast: ToastService.Toast
+    /// Действие тоста («Вернуть»): настоящая кнопка, чтобы её видели VoiceOver и AXPress.
+    var onAction: () -> Void = {}
+    /// Край, от которого тост въезжает: снизу, а на Волне мака сверху.
+    var edge: Edge = .bottom
 
     var body: some View {
         HStack(spacing: CassetteSpacing.s) {
@@ -36,10 +40,14 @@ struct ToastView: View {
                     .foregroundStyle(.secondary)
                     .padding(.leading, CassetteSpacing.s)
             case .restorePin:
-                Text(verbatim: "Вернуть")
-                    .font(.cassetteCaption.weight(.semibold))
-                    .foregroundStyle(Color.cassetteAccent)
-                    .padding(.leading, CassetteSpacing.s)
+                Button(action: onAction) {
+                    Text(verbatim: "Вернуть")
+                        .font(.cassetteCaption.weight(.semibold))
+                        .foregroundStyle(Color.cassetteAccent)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, CassetteSpacing.s)
             case nil:
                 EmptyView()
             }
@@ -52,7 +60,7 @@ struct ToastView: View {
         )
         .shadow(radius: 8, y: 2)
         .padding(.horizontal, CassetteSpacing.l)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(.move(edge: edge).combined(with: .opacity))
     }
 
     /// Leading element: the cover thumbnail (Apple-Music pill) when the toast carries a `coverArtId`,
@@ -72,9 +80,19 @@ struct ToastView: View {
 
 // MARK: - Overlay modifier
 
+/// Экран просит показывать тосты сверху и сообщает высоту полосы тулбара. Так делает Волна мака:
+/// внизу у неё прогресс и поле ввода, а полосы плеера, над которой тост стоит обычно, там нет.
+struct ToastTopBandKey: PreferenceKey {
+    static let defaultValue: CGFloat? = nil
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
+        value = value ?? nextValue()
+    }
+}
+
 struct ToastOverlay: ViewModifier {
     @Environment(ToastService.self) private var toastService
     @Environment(\.appContainer) private var container
+    @State private var topBand: CGFloat?
 
     /// Mirrors MainTabView.hasTrack — true while the mini player bar is on screen.
     private var miniPlayerVisible: Bool {
@@ -97,18 +115,39 @@ struct ToastOverlay: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .onPreferenceChange(ToastTopBandKey.self) { topBand = $0 }
             .overlay(alignment: .bottom) {
-                if let toast = toastService.current {
-                    ToastView(toast: toast)
+                if topBand == nil, let toast = toastService.current {
+                    pill(toast, edge: .bottom)
                         .padding(.bottom, bottomInset)
-                        .id(toast.id)
-                        // Only tappable toasts intercept touches; plain ones stay non-interactive so
-                        // taps pass through to the content underneath (unchanged behaviour).
-                        .allowsHitTesting(toast.action != nil)
-                        .onTapGesture { handleTap(toast) }
+                }
+            }
+            .overlay(alignment: .top) {
+                if let band = topBand, let toast = toastService.current {
+                    // Простой тост встаёт в полосу тулбара, где ничего не закрывает. С действием —
+                    // сразу под ней: клики в полосе тулбара забирает окно, «Вернуть» бы не нажималось.
+                    Group {
+                        if toast.action == nil {
+                            pill(toast, edge: .top).frame(height: band)
+                        } else {
+                            pill(toast, edge: .top).padding(.top, band + CassetteSpacing.xs)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    // Отсчёт от верха окна: полоса тулбара входит в safe area контента.
+                    .ignoresSafeArea(.container, edges: .top)
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: toastService.current)
+    }
+
+    private func pill(_ toast: ToastService.Toast, edge: Edge) -> some View {
+        ToastView(toast: toast, onAction: { handleTap(toast) }, edge: edge)
+            .id(toast.id)
+            // Only tappable toasts intercept touches; plain ones stay non-interactive so
+            // taps pass through to the content underneath (unchanged behaviour).
+            .allowsHitTesting(toast.action != nil)
+            .onTapGesture { handleTap(toast) }
     }
 
     /// Resolves a tappable toast: dismiss it, then navigate via the existing notification pattern

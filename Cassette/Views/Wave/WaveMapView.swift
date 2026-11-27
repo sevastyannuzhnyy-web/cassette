@@ -22,13 +22,13 @@ struct WaveMapMetrics {
         tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 112, ring: 28,
         insets: WaveMapInsets(top: 70, leading: 40, bottom: 70, trailing: 40),
         chipHeight: 36, chipInset: CassetteSpacing.m, corner: 24, tileCorner: CassetteCornerRadius.s,
-        maxTiles: 110, chipWidthVertical: 136, chipWidthHorizontal: 132, showsTooltip: true
+        maxTiles: 110, chipWidthVertical: 142, chipWidthHorizontal: 146, showsTooltip: true
     )
     static let phone = WaveMapMetrics(
         tile: 24, tileSpacing: 3, nowTile: 40, zoneRadius: 52, ring: 20,
         insets: WaveMapInsets(top: 46, leading: 18, bottom: 46, trailing: 18),
         chipHeight: 28, chipInset: CassetteSpacing.s, corner: 22, tileCorner: CassetteCornerRadius.xs,
-        maxTiles: 90, chipWidthVertical: 104, chipWidthHorizontal: 108, showsTooltip: false
+        maxTiles: 90, chipWidthVertical: 114, chipWidthHorizontal: 124, showsTooltip: false
     )
 }
 
@@ -102,15 +102,21 @@ struct WaveMapView: View {
         var priority: [String] = []
         if let current { priority.append(current.albumId) }
         priority += ahead.map(\.albumId) + answerAlbums + stepAlbums[recent...].reversed().compactMap { $0 }
+        let chips = chipRects(size: size)
+        // Приоритетные обложки (текущий, «дальше», ответ) кладутся и под кнопки: их выводит из-под кнопок clear.
         let tiles = WaveMapLayout.visibleTiles(
             albums: albums, geometry: geometry,
             tileSize: metrics.tile, spacing: metrics.tileSpacing, maxCount: metrics.maxTiles,
-            priority: priority, focus: data.course, avoid: chipRects(size: size)
-        )
+            priority: priority, focus: data.course, avoid: chips
+        ).map { tile in
+            tile.moved(to: WaveMapLayout.clear(tile.center, half: metrics.tile / 2, of: chips, in: size))
+        }
         let byId = Dictionary(tiles.map { ($0.albumId, $0) }, uniquingKeysWith: { a, _ in a })
         func place(_ t: WaveTrack) -> CGPoint { byId[t.albumId]?.center ?? geometry.point(x: t.x, y: t.y) }
 
-        let now = current.map(place)
+        // Плитка текущего крупнее обычной и в обводке: её тоже держит в поле и вне кнопок.
+        let nowHalf = metrics.nowTile / 2 + 2.5
+        let now = current.map { WaveMapLayout.clear(place($0), half: nowHalf, of: chips, in: size) }
         var reactions: [String: WaveStep.Reaction] = [:]
         var played: Set<String> = []
         var trail: [CGPoint] = []

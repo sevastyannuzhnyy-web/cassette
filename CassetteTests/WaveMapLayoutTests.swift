@@ -267,4 +267,43 @@ import Foundation
         let blue = WaveRoomPalette(red: 0.1, green: 0.2, blue: 0.9)
         #expect(blue.hue > 0.6 && blue.hue < 0.7)
     }
+
+    // MARK: Помехи
+
+    @Test("Плитка текущего трека уходит из-под кнопки направления и остаётся в поле")
+    func clearMovesTileOffChip() {
+        let size = CGSize(width: 600, height: 400)
+        let top = CGRect(x: 229, y: 16, width: 142, height: 36)
+        let left = CGRect(x: 16, y: 182, width: 146, height: 36)
+        let half: CGFloat = 32.5
+
+        func overlaps(_ p: CGPoint) -> Bool {
+            let tile = CGRect(x: p.x - half, y: p.y - half, width: half * 2, height: half * 2)
+            return [top, left].contains { $0.intersects(tile) }
+        }
+        func inField(_ p: CGPoint) -> Bool {
+            p.x >= half && p.y >= half && p.x <= size.width - half && p.y <= size.height - half
+        }
+
+        // Под верхней кнопкой: уходит вниз, ближе всего.
+        let underTop = WaveMapLayout.clear(CGPoint(x: 300, y: 30), half: half, of: [top, left], in: size)
+        #expect(!overlaps(underTop) && inField(underTop))
+        #expect(underTop.x == 300 && underTop.y > 52)
+        // У самого края под левой кнопкой: выход за поле не годится, уходит по вертикали.
+        let underLeft = WaveMapLayout.clear(CGPoint(x: 10, y: 200), half: half, of: [top, left], in: size)
+        #expect(!overlaps(underLeft) && inField(underLeft))
+        // Свободная точка не двигается.
+        #expect(WaveMapLayout.clear(CGPoint(x: 300, y: 200), half: half, of: [top, left], in: size)
+                == CGPoint(x: 300, y: 200))
+    }
+
+    @Test("Экран Волны на iPhone поднимает низ над плашкой «Курс», без плашки не трогает")
+    func accessoryReserveLiftsAboveCourseAccessory() {
+        #expect(WaveMapLayout.accessoryReserve(contentBottom: 790, accessoryTop: nil) == 0)
+        #expect(WaveMapLayout.accessoryReserve(contentBottom: 790, accessoryTop: 742) == 56)
+        // Плашка ниже контента (iOS 18 кладёт её в safe area): запас только на зазор, не меньше нуля.
+        #expect(WaveMapLayout.accessoryReserve(contentBottom: 700, accessoryTop: 742) == 0)
+        // Неверный замер не съедает экран.
+        #expect(WaveMapLayout.accessoryReserve(contentBottom: 800, accessoryTop: 100) == 120)
+    }
 }

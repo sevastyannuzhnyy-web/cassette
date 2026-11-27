@@ -6,6 +6,7 @@
 import Testing
 import Foundation
 import SwiftData
+import Observation
 @testable import Cassette
 
 @MainActor
@@ -99,4 +100,42 @@ struct PinServiceTests {
         let (service, _) = try makeService()
         #expect(service.unpin(itemType: .playlist, itemId: "nope") == nil)
     }
+
+    @Test("Меню видит закрепление сразу: isPinned наблюдаем и меняется на pin, unpin и «Вернуть»")
+    func isPinnedIsObservable() throws {
+        let (service, _) = try makeService()
+        /// Сработал ли наблюдатель, подписанный на `isPinned` так же, как тело пункта меню.
+        func changes(after action: () throws -> Void) rethrows -> Bool {
+            let fired = ObservationFlag()
+            _ = withObservationTracking {
+                service.isPinned(itemType: .album, itemId: "a")
+            } onChange: {
+                fired.value = true
+            }
+            try action()
+            return fired.value
+        }
+
+        #expect(try changes { try pinAlbum(service, "a") })
+        #expect(service.isPinned(itemType: .album, itemId: "a"))
+
+        var snapshot: PinSnapshot?
+        #expect(changes { snapshot = service.unpin(itemType: .album, itemId: "a") })
+        #expect(!service.isPinned(itemType: .album, itemId: "a"))
+
+        let restore = try #require(snapshot)
+        #expect(try changes { try service.restore(restore) })
+        #expect(service.isPinned(itemType: .album, itemId: "a"))
+    }
+
+    @Test("Новый сервис на том же хранилище знает, что уже закреплено")
+    func isPinnedLoadsStoredPins() throws {
+        let container = try ModelContainer.cassette(inMemory: true)
+        try pinAlbum(PinService(modelContainer: container), "a")
+        #expect(PinService(modelContainer: container).isPinned(itemType: .album, itemId: "a"))
+    }
+}
+
+nonisolated private final class ObservationFlag: @unchecked Sendable {
+    var value = false
 }

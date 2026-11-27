@@ -404,6 +404,20 @@ struct WaveModelTests {
         #expect(h.model.state?.answer == "Понял: что-то злое")
     }
 
+    @Test("ask reports success only when the server answered: the field clears on true, keeps the text on false")
+    func askReportsServerAnswer() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        #expect(await h.model.ask("что-то злое"))
+        #expect(await h.model.ask("   ") == false)
+
+        h.server.setOffline(true)
+        #expect(await h.model.ask("тише") == false)
+        #expect(!h.model.isAsking)
+    }
+
     @Test("nudge updates the state and the tail, the playing track stays")
     func nudgeKeepsPlayingTrack() async {
         let h = makeHarness()

@@ -90,6 +90,29 @@ struct RailStateTests {
         #expect(RailState.moving(items, from: 1, to: 1) == items)
         #expect(RailState.moving(items, from: 9, to: 0) == items)
     }
+
+    @Test("Минимальная высота рейки вмещает кнопку, все разделы, одно закреплённое и сервер")
+    func minimumHeightFitsEverything() {
+        let collapsed = RailState.minimumHeight(toggleTop: 44, isExpanded: false)
+        // 44 + 32 + 6 + (11 × 44 + 10 × 4 + 2 × 14) + 13 + 56 + 55
+        #expect(collapsed == 758)
+        #expect(RailState.minimumHeight(toggleTop: 44, isExpanded: true) > collapsed)
+    }
+
+    @Test("«Выше» и «Ниже» двигают закреплённое на одну строку, у края действия нет")
+    func stepMovesOneRow() {
+        let items = ["a", "b", "c"]
+        func step(_ source: Int, up: Bool) -> [String]? {
+            RailState.stepIndex(from: source, up: up, count: items.count).map {
+                RailState.moving(items, from: source, to: $0)
+            }
+        }
+        #expect(step(1, up: true) == ["b", "a", "c"])
+        #expect(step(1, up: false) == ["a", "c", "b"])
+        #expect(step(0, up: true) == nil)
+        #expect(step(2, up: false) == nil)
+        #expect(RailState.stepIndex(from: 5, up: true, count: 3) == nil)
+    }
 }
 
 @MainActor

@@ -106,7 +106,7 @@ struct CassetteApp: App {
                         .modelContainer(container.modelContainer)
                         .environment(container.toastService)
                 } else {
-                    ProgressView()
+                    LaunchLoadingView()
                 }
             }
             .tint(CassetteColors.accent)
@@ -133,6 +133,7 @@ struct CassetteApp: App {
             }
             #if os(macOS)
             .frame(minHeight: 580)
+            .background(MainWindowFrameAutosave().frame(width: 0, height: 0))
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                 guard let c = container else { return }
                 // Stop AVAudioEngine synchronously — prevents HALC frame accumulation during teardown.

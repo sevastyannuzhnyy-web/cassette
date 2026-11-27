@@ -158,13 +158,15 @@ final class WaveModel {
         await perform { try await $0.reset() }
     }
 
-    /// Поле «Скажи словами».
-    func ask(_ text: String) async {
+    /// Поле «Скажи словами». True, если сервер принял вопрос: тогда поле можно очистить,
+    /// при ошибке текст остаётся, чтобы отправить ещё раз.
+    @discardableResult
+    func ask(_ text: String) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !isAsking, !text.isEmpty else { return }
+        guard !isAsking, !text.isEmpty else { return false }
         isAsking = true
         defer { isAsking = false }
-        await perform { try await $0.ask(text) }
+        return await perform { try await $0.ask(text) }
     }
 
     /// Лайк/снятие лайка текущего (звезда Navidrome + событие). True, если и звезда, и событие прошли;
@@ -302,16 +304,20 @@ final class WaveModel {
         ticket.epoch == epoch && ticket.action == actionSeq && (ticket.isAction || ticket.event == eventSeq)
     }
 
-    private func perform(_ request: (WaveClient) async throws -> WaveState) async {
-        guard let client else { return }
+    /// True, если сервер ответил (даже если ответ уже перекрыт более новым действием).
+    @discardableResult
+    private func perform(_ request: (WaveClient) async throws -> WaveState) async -> Bool {
+        guard let client else { return false }
         actionSeq += 1
         let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: true)
         do {
             let fresh = try await request(client)
-            guard isCurrent(ticket) else { return }
+            guard isCurrent(ticket) else { return true }
             await apply(fresh)
+            return true
         } catch {
             handle(error, ticket: ticket)
+            return false
         }
     }
 
