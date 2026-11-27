@@ -26,7 +26,7 @@ struct WaveWiring {
         WaveScreenData(
             phase: model.phase, map: model.map, state: model.state, isAsking: model.isAsking,
             draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
-            isPlayingWave: model.isPlayingWave
+            isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked
         )
     }
 
@@ -49,7 +49,7 @@ struct WaveWiring {
             ask: { text in Task { await model.ask(text) } },
             toggleLike: {
                 let current = model.current
-                let wasLiked = WaveScreenData(state: model.state).isCurrentLiked
+                let wasLiked = model.isCurrentLiked
                 let offline: Bool = { if case .failed = model.phase { return true } else { return false } }()
                 Task { await model.toggleLike() }
                 let text = offline ? "Лайк отправлю, когда сервер ответит"
@@ -87,6 +87,7 @@ private struct WaveScreenWired: View {
         let data = wiring.data
         WaveScreenContent(data: data, actions: wiring.actions, player: container.playerState, palette: palette, style: style)
             .task(id: data.current?.coverId) { await loadPalette(for: data.current?.coverId) }
+            .task { await model.prepare() }
             #if os(macOS)
             .navigationTitle(Text(verbatim: "Волна"))
             .navigationSubtitle(Text(verbatim: subtitle(data)))
@@ -304,7 +305,7 @@ private struct WaveNowColumn: View {
                                 fallbackDuration: TimeInterval(data.current?.duration ?? 0),
                                 accent: accent, enabled: data.isReady, onSeek: actions.seek)
                     .padding(.top, compact ? 6 : CassetteSpacing.xl)
-                WaveTransport(data: data, actions: actions, player: player, accent: accent, compact: compact)
+                WaveTransportControls(data: data, actions: actions, player: player, accent: accent, compact: compact)
                     .padding(.top, compact ? 0 : 6)
             }
         }

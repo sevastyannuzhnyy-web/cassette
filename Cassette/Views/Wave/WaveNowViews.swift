@@ -156,7 +156,7 @@ struct WaveProgressRow: View {
 }
 
 /// Строка управления: не нравится, назад, play, дальше, лайк. Стоит на одном месте в любом состоянии.
-struct WaveTransport: View {
+struct WaveTransportControls: View {
     let data: WaveScreenData
     let actions: WaveActions
     let player: PlayerState?

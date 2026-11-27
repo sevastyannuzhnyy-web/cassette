@@ -161,12 +161,12 @@ final class WaveServerStub {
     func handle(_ request: URLRequest) async throws -> WaveStubTransport.Reply {
         let path = request.url!.lastPathComponent
         if let gate = lock.withLock({ gates[path] }) { await gate.pass() }
-        let body = WaveFixtures.bodyJSON(request)
+        let body = WaveAPIFixtures.bodyJSON(request)
         return try lock.withLock {
             if isOffline { throw URLError(.notConnectedToInternet) }
             if let failure { return failure }
             switch path {
-            case "map": return WaveFixtures.ok(WaveFixtures.map)
+            case "map": return WaveAPIFixtures.ok(WaveAPIFixtures.map)
             case "nudge": courseY += 0.15
             case "course": courseY = Double(body["y"] ?? "") ?? courseY
             case "reset": courseY = 0.5
@@ -181,8 +181,8 @@ final class WaveServerStub {
                 }
             default: break
             }
-            let state = WaveFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
-            return WaveFixtures.ok(state)
+            let state = WaveAPIFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
+            return WaveAPIFixtures.ok(state)
         }
     }
 }
@@ -204,7 +204,7 @@ struct WaveModelTests {
     private func makeHarness() -> Harness {
         let server = WaveServerStub()
         let transport = WaveStubTransport { try await server.handle($0) }
-        let client = WaveClient(transport: transport, cacheDirectory: nil, endpoint: { WaveFixtures.endpoint })
+        let client = WaveClient(transport: transport, cacheDirectory: nil, endpoint: { WaveAPIFixtures.endpoint })
         let player = WaveFakePlayer()
         let favorites = WaveFakeFavorites()
         let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: ToastService())
@@ -230,14 +230,14 @@ struct WaveModelTests {
         #expect(h.player.state.currentTrack?.id == "t1")
         #expect(h.player.suspendCalls == [true])
         #expect(h.server.events == ["started:t1"])
-        #expect(h.model.map == WaveFixtures.map)
+        #expect(h.model.map == WaveAPIFixtures.map)
         #expect(h.model.current?.id == "t1")
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
     }
 
     @Test("WaveTrack becomes a playable song with cover fallback to the album")
     func displayableSong() {
-        let song = WaveFixtures.track("x", duration: 123).displayableSong
+        let song = WaveAPIFixtures.track("x", duration: 123).displayableSong
         #expect(song.id == "x")
         #expect(song.albumId == "al-x")
         #expect(song.albumName == "Album")
@@ -277,7 +277,7 @@ struct WaveModelTests {
 
         let nudge = Task { await h.model.nudge(.up) }
         await gate.arrived()
-        let album = (1...3).map { WaveFixtures.track("album\($0)").displayableSong }
+        let album = (1...3).map { WaveAPIFixtures.track("album\($0)").displayableSong }
         try await h.player.play(tracks: album, startIndex: 0)
         await settle(h)
         #expect(!h.model.isPlayingWave)
@@ -432,10 +432,28 @@ struct WaveModelTests {
         let h = makeHarness()
         await h.model.start()
         await settle(h)
+        #expect(!h.model.isCurrentLiked)
         await h.model.toggleLike()
+        #expect(h.model.isCurrentLiked)
         await h.model.toggleLike()
+        #expect(!h.model.isCurrentLiked)
         #expect(h.favorites.calls == ["star:t1", "unstar:t1"])
         #expect(h.server.events == ["started:t1", "liked:t1", "unliked:t1"])
+    }
+
+    @Test("prepare shows map and state in idle without playing")
+    func prepareDoesNotPlay() async {
+        let h = makeHarness()
+        await h.model.prepare()
+        #expect(h.model.phase == .idle)
+        #expect(h.model.map == WaveAPIFixtures.map)
+        #expect(h.model.current?.id == "t1")
+        #expect(h.player.playCalls.isEmpty)
+        #expect(h.server.events.isEmpty)
+        await h.model.start()
+        await settle(h)
+        #expect(h.model.phase == .ready)
+        #expect(h.player.playCalls.count == 1)
     }
 
     @Test("suspended auto-extend never fires")
