@@ -5,17 +5,8 @@
     <key>method</key>
     <string>developer-id</string>
     <key>teamID</key>
-    <string>LK2358MPL8</string>
+    <string>GTNU4L95CH</string>
     <key>signingStyle</key>
-    <string>manual</string>
-    <key>signingCertificate</key>
-    <string>Developer ID Application</string>
-    <key>provisioningProfiles</key>
-    <dict>
-        <key>fr.mathieu-dubart.Cassette</key>
-        <string>Cassette Developer ID</string>
-        <key>fr.mathieu-dubart.Cassette.widgets</key>
-        <string>Cassette Widgets Developer ID</string>
-    </dict>
+    <string>automatic</string>
 </dict>
 </plist>
