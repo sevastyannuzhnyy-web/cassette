@@ -8,7 +8,7 @@ import SwiftUI
 /// Rebrand playlist cover thumbnail for the library surfaces (iOS). A user-picked GRADIENT cover renders LIVE
 /// (the static `PlaylistGradientView` + the title drawn on the gradient — the `PlaylistCoverCarousel` look) so
 /// it matches the editor and follows re-picks/derivation; a PHOTO or server cover stays RASTER (`CoverArtView`,
-/// no title). 12pt continuous corners.
+/// no title). 12pt continuous corners by default.
 ///
 /// The gradient choice is re-read in a `.task` keyed on the shared cover-version bump (`coverArtUploadVersion`)
 /// — the SAME signal every cover change already emits via `PlaylistCoverManager` — so a re-pick / first-track
@@ -25,6 +25,8 @@ struct PlaylistCoverThumbnail: View {
     let coverArtId: String
     let title: String
     let size: CGFloat
+    /// Small thumbnails nested in a rounded container pass a tighter radius to stay concentric with it.
+    var cornerRadius: CGFloat = CassetteCornerRadius.large
 
     #if os(iOS)
     @Environment(\.appContainer) private var container
@@ -54,7 +56,7 @@ struct PlaylistCoverThumbnail: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.large, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .task(id: "\(playlistId):\(serverId?.uuidString ?? "-"):\(coverArtUploadVersion)") {
             spec = resolveSpec()
         }

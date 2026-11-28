@@ -138,16 +138,20 @@ struct MainTabView: View {
                 Label { Text(verbatim: "Волна") } icon: { Image(systemName: "waveform") }
             }
 
-            Tab("Home", systemImage: "house.fill", value: AppTab.home) {
+            Tab(value: AppTab.home) {
                 NavigationStack(path: $homePath) {
                     HomeView()
                 }
+            } label: {
+                Label { Text(verbatim: "Главная") } icon: { Image(systemName: "house.fill") }
             }
 
-            Tab("Discover", systemImage: "sparkles", value: AppTab.discover) {
+            Tab(value: AppTab.discover) {
                 NavigationStack {
                     DiscoverView()
                 }
+            } label: {
+                Label { Text(verbatim: "Обзор") } icon: { Image(systemName: "sparkles") }
             }
 
             #if os(iOS)
@@ -155,25 +159,39 @@ struct MainTabView: View {
             // turns the compact tab bar into a hybrid of the two layouts — the iPhone keeps its
             // plain tab bar and reaches the library from Home, as it did before iPad support.
             if Self.usesSidebarLayout {
-                TabSection("Library") {
-                    Tab("Playlists", systemImage: "music.note.list", value: AppTab.playlists) {
+                TabSection {
+                    Tab(value: AppTab.playlists) {
                         LibraryNavigationView(destination: .libraryPlaylists)
+                    } label: {
+                        Label { Text(verbatim: "Плейлисты") } icon: { Image(systemName: "music.note.list") }
                     }
-                    Tab("Albums", systemImage: "square.stack", value: AppTab.albums) {
+                    Tab(value: AppTab.albums) {
                         LibraryNavigationView(destination: .libraryAlbums)
+                    } label: {
+                        Label { Text(verbatim: "Альбомы") } icon: { Image(systemName: "square.stack") }
                     }
-                    Tab("Artists", systemImage: "music.mic", value: AppTab.artists) {
+                    Tab(value: AppTab.artists) {
                         LibraryNavigationView(destination: .libraryArtists)
+                    } label: {
+                        Label { Text(verbatim: "Исполнители") } icon: { Image(systemName: "music.mic") }
                     }
-                    Tab("Songs", systemImage: "music.note", value: AppTab.songs) {
+                    Tab(value: AppTab.songs) {
                         LibraryNavigationView(destination: .librarySongs)
+                    } label: {
+                        Label { Text(verbatim: "Песни") } icon: { Image(systemName: "music.note") }
                     }
-                    Tab("Favorites", systemImage: "star.fill", value: AppTab.favorites) {
+                    Tab(value: AppTab.favorites) {
                         LibraryNavigationView(destination: .libraryFavorites)
+                    } label: {
+                        Label { Text(verbatim: "Любимое") } icon: { Image(systemName: "star.fill") }
                     }
-                    Tab("Downloads", systemImage: "arrow.down.circle.fill", value: AppTab.downloads) {
+                    Tab(value: AppTab.downloads) {
                         LibraryNavigationView(destination: .libraryDownloads)
+                    } label: {
+                        Label { Text(verbatim: "Загрузки") } icon: { Image(systemName: "arrow.down.circle.fill") }
                     }
+                } header: {
+                    Text(verbatim: "Медиатека")
                 }
                 .defaultVisibility(.hidden, for: .tabBar)
             }
