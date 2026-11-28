@@ -26,7 +26,7 @@ struct WaveWiring {
         WaveScreenData(
             phase: model.phase, map: model.map, state: model.state, isAsking: model.isAsking,
             draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
-            isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked
+            isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing
         )
     }
 
@@ -262,6 +262,7 @@ private struct WaveNowColumn: View {
     let actions: WaveActions
     let player: PlayerState?
     let accent: Color
+    /// Mac: размер обложки. На iPhone его считает WavePhoneStack от высоты экрана.
     let coverSize: CGFloat
     /// Ширина текста: на Mac равна обложке, на iPhone во всю колонку.
     let textWidth: CGFloat
@@ -269,48 +270,97 @@ private struct WaveNowColumn: View {
     /// iPhone: строка «почему» между шапкой и прогрессом.
     let why: WaveSay?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         let head = WaveHeadline(data)
-        let coverId = data.current?.coverId
+        Group {
+            if compact {
+                WavePhoneStack {
+                    phoneCover
+                    info(head)
+                    controls
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    WaveHeroCover(coverId: data.current?.coverId, size: coverSize,
+                                  cornerRadius: WaveMetrics.macCoverRadius, dim: dim)
+                        .frame(maxWidth: .infinity)
+                    info(head)
+                        .padding(.top, 26)
+                    Spacer(minLength: 0)
+                    controls
+                }
+            }
+        }
+        .animation(WaveMotion.leave, value: data.isIdle)
+    }
+
+    private var dim: WaveHeroCover.Dim {
+        data.failure != nil ? .failed : data.isLoading ? .loading : .none
+    }
+
+    /// iPhone: обложку листают пальцем; размер приходит от WavePhoneStack.
+    private var phoneCover: some View {
+        GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            if data.current != nil {
+                WaveSwipeCover(data: data, actions: actions, player: player, size: size,
+                               column: textWidth, margin: WaveCompactLayout.margin)
+            } else {
+                WaveHeroCover(coverId: nil, size: size, cornerRadius: WaveMetrics.phoneCoverRadius, dim: dim)
+            }
+        }
+    }
+
+    private func info(_ head: WaveHeadline) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            WaveHeroCover(coverId: coverId, size: coverSize,
-                          cornerRadius: compact ? WaveMetrics.phoneCoverRadius : WaveMetrics.macCoverRadius,
-                          dim: data.failure != nil ? .failed : data.isLoading ? .loading : .none)
-                .frame(maxWidth: .infinity)
             WaveTitleBlock(title: head.title, key: head.titleId, width: textWidth,
                            sizes: compact ? WaveMetrics.phoneTitleSizes : WaveMetrics.macTitleSizes,
                            maxHeight: compact ? WaveMetrics.phoneTitleMaxHeight : WaveMetrics.macTitleMaxHeight,
                            showsTail: head.showsTail)
-                .padding(.top, compact ? 18 : 26)
-            Text(verbatim: head.artist)
-                .font(.cassetteWaveArtist)
-                .foregroundStyle(WaveColors.label)
-                .lineLimit(compact ? 1 : 2)
-                .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
-            if !head.meta.isEmpty || head.isNew {
-                Text(verbatim: ([head.meta] + (head.isNew ? ["новое, скачано для волны"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.cassetteWaveMeta)
-                    .foregroundStyle(WaveColors.secondary)
-                    .lineLimit(1)
-                    .padding(.top, compact ? 1 : CassetteSpacing.xs)
+            // Исполнитель и альбом сменяются тем же наплывом, что и название, а не раньше него.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: head.artist)
+                    .font(.cassetteWaveArtist)
+                    .foregroundStyle(WaveColors.label)
+                    .lineLimit(compact ? 1 : 2)
+                    .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
+                if !head.meta.isEmpty || head.isNew {
+                    Text(verbatim: ([head.meta] + (head.isNew ? ["новое, скачано для волны"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.cassetteWaveMeta)
+                        .foregroundStyle(WaveColors.secondary)
+                        .lineLimit(1)
+                        .padding(.top, compact ? 1 : CassetteSpacing.xs)
+                }
             }
+            .id(head.titleId)
+            .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : WaveMotion.leave))
             if let why {
                 WavePhoneWhy(say: why)
                     .padding(.top, CassetteSpacing.s)
             }
-            Spacer(minLength: 0)
-            if data.isIdle {
-                WaveStartButton(enabled: true, action: actions.start)
-            } else {
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        if data.isIdle {
+            WaveStartButton(enabled: true, action: actions.start)
+        } else if data.isReady, !data.isPlayingWave {
+            // Плеер играет не волну (альбом, поиск): листать волну нечем, вместо серых кнопок — вернуться в неё.
+            WaveStartButton(title: "Продолжить волну", enabled: true, action: actions.start)
+        } else {
+            VStack(spacing: 0) {
                 WaveProgressRow(player: player, isLive: data.isPlayingWave,
                                 fallbackDuration: TimeInterval(data.current?.duration ?? 0),
                                 accent: accent, enabled: data.isReady, onSeek: actions.seek)
-                    .padding(.top, compact ? 6 : CassetteSpacing.xl)
+                    .padding(.top, compact ? 0 : CassetteSpacing.xl)
                 WaveTransportControls(data: data, actions: actions, player: player, accent: accent, compact: compact)
                     .padding(.top, compact ? 0 : 6)
             }
         }
-        .animation(WaveMotion.leave, value: data.isIdle)
     }
 }
 
@@ -386,22 +436,21 @@ private struct WaveCompactLayout: View {
     let player: PlayerState?
     let accent: Color
 
-    /// Под обложкой: название, исполнитель, альбом, «почему», прогресс, кнопки.
-    private let belowCover: CGFloat = 290
+    /// Поля колонки до краёв экрана.
+    static let margin: CGFloat = 24
 
     var body: some View {
+        // Низ safe area уже над плашкой «Курс» (tabViewBottomAccessory на iOS 26, safeAreaInset на 18).
+        // Плашку не мерить: UIKit держит её копии в разных хостах, их рамки в .global разные (737 и 2),
+        // и запись замера в состояние гоняла раскладку по кругу до падения AttributeGraph.
+        // Высоту делит WavePhoneStack: обложка забирает всё, что не заняли текст и кнопки.
         GeometryReader { geo in
-            // Низ safe area уже над плашкой «Курс» (tabViewBottomAccessory на iOS 26, safeAreaInset на 18).
-            // Плашку не мерить: UIKit держит её копии в разных хостах, их рамки в .global разные (737 и 2),
-            // и запись замера в состояние гоняла раскладку по кругу до падения AttributeGraph.
-            let width = geo.size.width - 48
-            let cover = max(160, min(width, geo.size.height - 6 - belowCover))
+            let width = geo.size.width - 2 * Self.margin
             let why = WaveSay.make(data, isDragging: false, suggesting: false, maxLength: 90)
             WaveNowColumn(data: data, actions: actions, player: player, accent: accent,
-                          coverSize: cover, textWidth: width, compact: true, why: why)
+                          coverSize: 0, textWidth: width, compact: true, why: why)
                 .frame(width: width)
-                .padding(.horizontal, 24)
-                .padding(.top, 6)
+                .padding(.horizontal, Self.margin)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }

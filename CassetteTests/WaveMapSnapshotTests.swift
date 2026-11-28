@@ -14,7 +14,8 @@ nonisolated private let waveCoversDir = "/tmp/music-wave-design/wave-pack/covers
     && FileManager.default.fileExists(atPath: waveCoversDir)))
 struct WaveMapSnapshotTests {
     static let coversDir = waveCoversDir
-    static let outDir = "/tmp/cassette-wave-screen"
+    /// Песочница тест-хоста может не пускать в /tmp: тогда WAVE_SNAPSHOTS_OUT внутри контейнера.
+    static let outDir = ProcessInfo.processInfo.environment["WAVE_SNAPSHOTS_OUT"] ?? "/tmp/cassette-wave-screen"
 
     /// Обложки фикстур по albumId (альбом назван id своего первого трека).
     private func hints() -> WaveRenderHints {
@@ -74,21 +75,28 @@ struct WaveMapSnapshotTests {
             ("start", WaveFixtures.start), ("loading", WaveFixtures.loading),
             ("playing", WaveFixtures.playing), ("error", WaveFixtures.failed),
         ]
-        for (name, data) in states {
-            let player = data.isPlayingWave ? WaveFixtures.player(playing: data.failure == nil) : nil
-            let room = palette(data)
-            // Статус-бар 54 pt сверху; снизу плашка «Курс» (52 pt, на 108 pt от низа) и таббар.
-            let view = ZStack(alignment: .bottom) {
-                WaveScreenContent(data: data, actions: WaveActions(), player: player, palette: room, style: .compact)
-                    .safeAreaPadding(EdgeInsets(top: 54, leading: 0, bottom: 172, trailing: 0))
-                WaveCourseAccessory(data: data, actions: WaveActions(), onOpen: {})
-                    .frame(height: 52)
-                    .background(Color.white.opacity(0.1), in: Capsule())
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 108)
+        // Экран, статус-бар сверху и низ под плашкой «Курс» (52 pt) с таббаром: SE без полосы «домой».
+        let phones: [(String, CGSize, CGFloat, CGFloat)] = [
+            ("", CGSize(width: 402, height: 874), 54, 172),
+            ("se-", CGSize(width: 375, height: 667), 20, 138),
+            ("promax-", CGSize(width: 440, height: 956), 62, 172),
+        ]
+        for (phone, size, top, bottom) in phones {
+            for (name, data) in states {
+                let player = data.isPlayingWave ? WaveFixtures.player(playing: data.failure == nil) : nil
+                let room = palette(data)
+                let view = ZStack(alignment: .bottom) {
+                    WaveScreenContent(data: data, actions: WaveActions(), player: player, palette: room, style: .compact)
+                        .safeAreaPadding(EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0))
+                    WaveCourseAccessory(data: data, actions: WaveActions(), onOpen: {})
+                        .frame(height: 52)
+                        .background(Color.white.opacity(0.1), in: Capsule())
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, bottom - 64)
+                }
+                .environment(\.waveRenderHints, hints)
+                try render(view, size: size, name: "phone-\(phone)\(name)")
             }
-            .environment(\.waveRenderHints, hints)
-            try render(view, size: CGSize(width: 402, height: 874), name: "phone-\(name)")
         }
     }
 

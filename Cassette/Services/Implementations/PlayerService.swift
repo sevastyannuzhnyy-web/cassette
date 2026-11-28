@@ -108,6 +108,8 @@ actor PlayerService: PlayerServiceProtocol {
     /// Task that prefetches the next queued track into cache ahead of the crossfade window.
     /// Cancelled on every track transition via cancelPendingPrefetch().
     private var prefetchTask: Task<Void, Never>?
+    /// Bumped by every play(); a play whose number is no longer current does not start audio.
+    private var playRequest = 0
     private var prefetchScheduled = false
     private let prefetchSession: URLSession
     /// Fade-out task running during the crossfade window at the end of the current track.
@@ -248,6 +250,10 @@ actor PlayerService: PlayerServiceProtocol {
 
     private func play(tracks: [DisplayableSong], startIndex: Int, markShuffled: Bool) async throws {
         guard tracks.indices.contains(startIndex) else { return }
+        // Newest play wins: a request overtaken by a later one (fast taps on next/previous) stops
+        // before it starts audio, so the sound always matches the last tap.
+        playRequest &+= 1
+        let request = playRequest
 
         // Resolve the target server BEFORE mutating any queue/shuffle state, so an early failure
         // leaves the current session fully intact (no half-applied shuffle/smart-shuffle flags).
@@ -297,10 +303,15 @@ actor PlayerService: PlayerServiceProtocol {
             throw error
         }
 
-        await startPlayback(song: song, source: source, serverId: serverId)
+        guard request == playRequest else {
+            Logger.player.info("[TRANSITION] play of '\(song.id, privacy: .public)' superseded before start")
+            return
+        }
+        await startPlayback(song: song, source: source, serverId: serverId, request: request)
     }
 
-    private func startPlayback(song: DisplayableSong, source: MediaSource, serverId: UUID) async {
+    /// `request`: the play() call this start belongs to; nil for starts that are not play() requests.
+    private func startPlayback(song: DisplayableSong, source: MediaSource, serverId: UUID, request: Int? = nil) async {
         // Record the previous track before transitioning (state.currentTrack still holds it here).
         await recordCurrentTrackPlayback(trigger: wasTrackCompletedNaturally ? "track_completed" : "user_skipped")
         wasTrackCompletedNaturally = false
@@ -416,6 +427,11 @@ actor PlayerService: PlayerServiceProtocol {
             // Reassert the saved volume right before play() — the one reliably-effective moment. Without
             // it, a cold-launched player (default 1.0) plays the first track loud, ignoring a low slider.
             audioPlayer.volume = restoredVolume
+        }
+        // The awaits above let a newer play() in; it owns the audio now.
+        if let request, request != playRequest {
+            Logger.player.info("[TRANSITION] start of '\(song.id, privacy: .public)' superseded")
+            return
         }
         enqueuePlaybackReport(.starting, track: song, position: startingPosition)
         audioPlayer.play(url: source.url, headers: source.customHeaders)
@@ -1246,43 +1262,70 @@ actor PlayerService: PlayerServiceProtocol {
 
     // MARK: - Skip
 
+    /// Where a skip lands. Pure, so the rules are testable without an audio engine.
+    enum SkipStep: Equatable {
+        case play(Int)
+        case restart
+        case endOfQueue
+    }
+
+    nonisolated static func nextStep(index: Int, count: Int, repeatAll: Bool) -> SkipStep {
+        if index + 1 < count { return .play(index + 1) }
+        return repeatAll && count > 0 ? .play(0) : .endOfQueue
+    }
+
+    /// < 3 s into the track: go back; at track 0 or after 3 s: restart current.
+    nonisolated static func previousStep(index: Int, position: TimeInterval) -> SkipStep {
+        position >= 3 || index == 0 ? .restart : .play(index - 1)
+    }
+
     func skipToNext() async throws {
-        guard await MainActor.run(body: { !state.isLiveStream }) else {
+        // Read and claim the target index in one MainActor hop: a second tap arriving while this one
+        // is still resolving then steps on from the claimed index instead of replaying the same one.
+        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep)? in
+            guard !state.isLiveStream else { return nil }
+            let step = Self.nextStep(index: state.currentIndex, count: state.queue.count,
+                                     repeatAll: state.repeatMode == .all)
+            if case .play(let index) = step {
+                state.currentIndex = index
+                state.position = 0
+            }
+            return (state.queue, step)
+        }
+        guard let claim else {
             Logger.player.debug("skipToNext ignored — live stream mode")
             return
         }
-        let (queue, currentIndex, repeatMode) = await MainActor.run {
-            (state.queue, state.currentIndex, state.repeatMode)
-        }
-        let nextIndex = currentIndex + 1
-        Logger.player.info("[TRANSITION] skipToNext: currentIndex=\(currentIndex) nextIndex=\(nextIndex) queueCount=\(queue.count)")
-
-        if nextIndex < queue.count {
-            let next = queue[nextIndex]
-            Logger.player.info("[TRANSITION] skipToNext → track id=\(next.id, privacy: .public) title=\(next.title, privacy: .public)")
-            try await play(tracks: queue, startIndex: nextIndex)
-        } else if repeatMode == .all {
-            Logger.player.info("[TRANSITION] skipToNext → wrap-around (repeatAll), restarting queue from index 0")
-            try await play(tracks: queue, startIndex: 0)
-        } else {
+        switch claim.step {
+        case .play(let index):
+            let next = claim.queue[index]
+            Logger.player.info("[TRANSITION] skipToNext → index=\(index) id=\(next.id, privacy: .public) title=\(next.title, privacy: .public)")
+            try await play(tracks: claim.queue, startIndex: index)
+        case .restart, .endOfQueue:
             await pauseAtEndOfQueue()
         }
     }
 
     func skipToPrevious() async throws {
-        guard await MainActor.run(body: { !state.isLiveStream }) else {
+        // Claimed like skipToNext; the position resets with the index so a quick second tap goes back
+        // one more track instead of reading the old track's position and restarting.
+        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep)? in
+            guard !state.isLiveStream else { return nil }
+            let step = Self.previousStep(index: state.currentIndex, position: state.position)
+            if case .play(let index) = step {
+                state.currentIndex = index
+                state.position = 0
+            }
+            return (state.queue, step)
+        }
+        guard let claim else {
             Logger.player.debug("skipToPrevious ignored — live stream mode")
             return
         }
-        let (queue, currentIndex, position) = await MainActor.run {
-            (state.queue, state.currentIndex, state.position)
-        }
-
-        // < 3 s into the track: go back; at track 0 or after 3 s: restart current.
-        if position >= 3 || currentIndex == 0 {
-            await seek(to: 0)
+        if case .play(let index) = claim.step {
+            try await play(tracks: claim.queue, startIndex: index)
         } else {
-            try await play(tracks: queue, startIndex: currentIndex - 1)
+            await seek(to: 0)
         }
     }
 

@@ -18,7 +18,8 @@ final class WaveModel {
     private(set) var phase: Phase = .idle
     /// Карта библиотеки по альбомам; кэшируется, обновляется по ETag.
     private(set) var map: WaveMap?
-    /// Последний ответ сервера. queue[0] = играет сейчас.
+    /// Последний ответ сервера. queue[0] = с чего волна начнёт или что сервер считает текущим;
+    /// пока волна играет, текущий на экране — `playing`.
     private(set) var state: WaveState?
     /// Идёт /ask: поле словами показывает ожидание, повторная отправка заблокирована.
     private(set) var isAsking = false
@@ -27,8 +28,28 @@ final class WaveModel {
     /// True, когда текущее воспроизведение запущено волной (а не альбомом/плейлистом).
     private(set) var isPlayingWave = false
 
-    var current: WaveTrack? { state?.queue.first }
-    var upNext: [WaveTrack] { Array((state?.queue ?? []).dropFirst()) }
+    /// Трек, на котором стоит плеер, пока волна у него. Меняется, как только плеер сдвинул индекс
+    /// (до загрузки звука и до ответа сервера), поэтому экран меняется по нажатию и не откатывается.
+    private(set) var playing: WaveTrack?
+
+    /// Что играет: пока волна у плеера — его трек, иначе голова очереди сервера («Начнёт с»).
+    var current: WaveTrack? { Self.current(queue: state?.queue ?? [], playing: isPlayingWave ? playing : nil) }
+    var upNext: [WaveTrack] { Self.upNext(queue: state?.queue ?? [], after: current) }
+
+    /// Играющий трек в свежей версии из очереди сервера, если он там есть.
+    nonisolated static func current(queue: [WaveTrack], playing: WaveTrack?) -> WaveTrack? {
+        guard let playing else { return queue.first }
+        return queue.first { $0.id == playing.id } ?? playing
+    }
+
+    /// После играющего: хвост очереди за ним; если его в очереди нет (вернулись назад, сервер его уже
+    /// выкинул) — вся очередь, её же replaceTail ставит плееру следом.
+    nonisolated static func upNext(queue: [WaveTrack], after current: WaveTrack?) -> [WaveTrack] {
+        guard let current, let index = queue.firstIndex(where: { $0.id == current.id }) else {
+            return current == nil ? Array(queue.dropFirst()) : queue
+        }
+        return Array(queue[(index + 1)...])
+    }
 
     /// Лайк текущего трека = звезда Navidrome. FavoritesService не observable: likeRevision меняется
     /// после toggleLike и на каждое .cassetteFavoriteDidChange, чтобы экран перечитал.
@@ -70,6 +91,8 @@ final class WaveModel {
     /// Трек, ушедший по «Не нравится»: skipped за него не шлётся.
     @ObservationIgnored private var dislikedId: String?
     @ObservationIgnored private var isObserving = false
+    /// Все треки волны, что приходили в очереди: «Назад» уводит на трек, которого в очереди уже нет.
+    @ObservationIgnored private var knownTracks: [String: WaveTrack] = [:]
     /// Звезда играющего трека волны, какой её видели последний раз: звезду поставили в другом месте
     /// (⌘L, полоса плеера) → сравнение с ней даёт liked/unliked.
     @ObservationIgnored private var knownLike: (id: String, liked: Bool)?
@@ -131,7 +154,7 @@ final class WaveModel {
     func prepare() async {
         guard let client, phase == .idle, state == nil else { return }
         if map == nil { map = await client.cachedMap() }
-        if let fresh = try? await client.state(), phase == .idle, state == nil { state = fresh }
+        if let fresh = try? await client.state(), phase == .idle, state == nil { setState(fresh) }
         if let fresh = try? await client.map(), map != fresh { map = fresh }
     }
 
@@ -239,7 +262,7 @@ final class WaveModel {
                 if phase == .loading { phase = state == nil ? .idle : .ready }
                 return
             }
-            state = fresh
+            setState(fresh)
             if continuePlaying, isPlayingWave, playerIsOnWaveTrack {
                 await syncTail()
             } else {
@@ -281,6 +304,7 @@ final class WaveModel {
         }
         isPlayingWave = true
         let ps = player.state
+        updatePlaying(ps)
         lastTrackId = ps.currentTrack?.id
         lastIndex = ps.currentIndex
         lastPosition = ps.position
@@ -345,8 +369,13 @@ final class WaveModel {
         return task
     }
 
-    private func apply(_ fresh: WaveState) async {
+    private func setState(_ fresh: WaveState) {
+        for track in fresh.queue { knownTracks[track.id] = track }
         state = fresh
+    }
+
+    private func apply(_ fresh: WaveState) async {
+        setState(fresh)
         if phase != .ready, isPlayingWave { phase = .ready }
         await syncTail()
     }
@@ -448,6 +477,7 @@ final class WaveModel {
             leaveWave()
             return
         }
+        updatePlaying(ps)
         if track.id == lastTrackId {
             // Промежуток посреди смены трека: индекс уже новый, позиция и трек ещё старые. Сдвинуть тут
             // lastIndex значит потерять finished/skipped, когда сменится currentTrack.
@@ -474,10 +504,20 @@ final class WaveModel {
         enqueueEvent(.started, trackId: track.id, isAction: false)
     }
 
+    /// Экран за плеером: трек под currentIndex, а не currentTrack, который плеер ставит только после
+    /// загрузки звука. Так нажатие «Дальше» или «Назад» меняет экран сразу.
+    private func updatePlaying(_ ps: PlayerState) {
+        guard ps.queue.indices.contains(ps.currentIndex) else { return }
+        let song = ps.queue[ps.currentIndex]
+        guard playing?.id != song.id else { return }
+        playing = knownTracks[song.id] ?? WaveTrack(song: song)
+    }
+
     /// Очередь плеера заменили не волной (альбом, плейлист, радио): дальше не наша.
     private func leaveWave() {
         Logger.wave.info("Wave left: player queue replaced")
         isPlayingWave = false
+        playing = nil
         epoch += 1
         anchorId = nil
         lastTrackId = nil
@@ -529,6 +569,13 @@ final class WaveModel {
 }
 
 extension WaveTrack {
+    /// Песня плеера как трек волны, когда её нет среди пришедших с сервера: без координат и «почему».
+    init(song: DisplayableSong) {
+        self.init(id: song.id, title: song.title, artist: song.artist ?? "", album: song.albumName ?? "",
+                  albumId: song.albumId ?? "", coverArt: song.coverArtId, duration: Int(song.duration),
+                  x: 0, y: 0, energySource: .audiomuse, isNew: false, why: "")
+    }
+
     /// Трек волны как песня плеера; поля, которых нет в API, пустые.
     var displayableSong: DisplayableSong {
         DisplayableSong(

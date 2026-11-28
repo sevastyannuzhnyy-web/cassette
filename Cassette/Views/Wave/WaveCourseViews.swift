@@ -2,7 +2,8 @@ import SwiftUI
 
 // iPhone: плашка «Курс» над таббаром на вкладке «Волна» и лист «Курс волны» с картой.
 
-/// Плашка «Курс»: мини-карта с точкой, подпись курса, ↑ и ↓. Тап открывает лист с картой.
+/// Плашка «Курс»: мини-карта с точкой, подпись курса и чипы «Энергичнее» / «Спокойнее».
+/// Тап по карте и подписи открывает лист с картой.
 struct WaveCourseAccessory: View {
     let data: WaveScreenData
     let actions: WaveActions
@@ -11,9 +12,21 @@ struct WaveCourseAccessory: View {
     let onOpen: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
+        if isInline {
+            row(chips: nil)
+        } else {
+            // Ширина плашки своя у каждой копии в хостах UIKit: решаем по ней на месте, ничего не записывая.
+            GeometryReader { geo in
+                row(chips: WaveCourseChips.titles(width: geo.size.width - 12, measure: WaveCourseChips.measure))
+                    .frame(maxHeight: .infinity)
+            }
+        }
+    }
+
+    private func row(chips: WaveCourseChips.Titles?) -> some View {
+        HStack(spacing: WaveCourseChips.spacing) {
             Button(action: onOpen) {
-                HStack(spacing: 11) {
+                HStack(spacing: WaveCourseChips.mapSpacing) {
                     WaveMiniMap(data: data)
                         .frame(width: WaveMetrics.accessoryButton, height: WaveMetrics.accessoryButton)
                     VStack(alignment: .leading, spacing: 0) {
@@ -35,9 +48,9 @@ struct WaveCourseAccessory: View {
             .accessibilityLabel(Text(verbatim: "Курс: \(label)"))
             .accessibilityHint(Text(verbatim: "Открыть карту волны"))
 
-            if !isInline {
-                nudgeButton(.up, symbol: "arrow.up", label: "Энергичнее")
-                nudgeButton(.down, symbol: "arrow.down", label: "Спокойнее")
+            if let chips {
+                chip(.up, symbol: "arrow.up", title: chips.up, label: "Энергичнее")
+                chip(.down, symbol: "arrow.down", title: chips.down, label: "Спокойнее")
             }
         }
         .padding(.horizontal, 6)
@@ -49,20 +62,75 @@ struct WaveCourseAccessory: View {
         return data.state?.course.label ?? "как обычно"
     }
 
-    private func nudgeButton(_ dir: WaveNudge, symbol: String, label: String) -> some View {
+    /// Чип как на карте Mac: стрелка и слово; при нехватке места слово короче или только стрелка.
+    /// Видимая капсула ниже плашки, касание на всю её высоту (44 pt).
+    private func chip(_ dir: WaveNudge, symbol: String, title: String?, label: String) -> some View {
         let enabled = data.canNudge(dir)
         return Button { actions.nudge(dir) } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(WaveColors.label)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.1)))
-                .contentShape(Circle())
+            HStack(spacing: WaveCourseChips.iconSpacing) {
+                Image(systemName: symbol)
+                if let title { Text(verbatim: title).fixedSize() }
+            }
+            .font(.cassetteWaveChip)
+            .foregroundStyle(WaveColors.label)
+            .padding(.horizontal, title == nil ? 0 : WaveCourseChips.padding)
+            .frame(minWidth: WaveCourseChips.height, minHeight: WaveCourseChips.height)
+            .background(Capsule().fill(Color.white.opacity(0.12)))
+            .frame(height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(WavePressStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(Text(verbatim: label))
+        .accessibilityHint(Text(verbatim: "Сдвинуть курс волны"))
+    }
+}
+
+/// Подписи чипов плашки «Курс» по ширине: полные слова, короткие или только стрелки.
+/// Слова не режутся многоточием; подписи курса остаётся не меньше `labelRoom`.
+enum WaveCourseChips {
+    struct Titles: Equatable {
+        var up: String?
+        var down: String?
+    }
+
+    static let full = Titles(up: "Энергичнее", down: "Спокойнее")
+    static let short = Titles(up: "Бодрее", down: "Спокойнее")
+    static let iconsOnly = Titles(up: nil, down: nil)
+
+    static let spacing: CGFloat = 6
+    static let mapSpacing: CGFloat = 8
+    static let iconSpacing: CGFloat = 4
+    static let padding: CGFloat = 9
+    static let height: CGFloat = 34
+    static let icon: CGFloat = 12
+    /// Мини-карта с отступом слева и до подписи.
+    static let mapRoom: CGFloat = CassetteSpacing.xs + WaveMetrics.accessoryButton + mapSpacing
+    /// Место подписи курса: полным словам нужно больше, иначе подпись почти вся уходит в многоточие.
+    static let labelRoomFull: CGFloat = 100
+    static let labelRoom: CGFloat = 76
+
+    static func titles(width: CGFloat, measure: (String) -> CGFloat) -> Titles {
+        for titles in [full, short] {
+            let labelRoom = titles == full ? labelRoomFull : labelRoom
+            let chips = [titles.up, titles.down].compactMap { $0 }
+                .map { measure($0) + icon + iconSpacing + 2 * padding }
+                .reduce(0, +)
+            if mapRoom + labelRoom + 2 * spacing + chips <= width { return titles }
+        }
+        return iconsOnly
+    }
+
+    /// Ширина слова шрифтом чипа (cassetteWaveChip) с учётом Dynamic Type.
+    static func measure(_ text: String) -> CGFloat {
+        #if os(macOS)
+        let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
+        #else
+        let size = UIFontMetrics(forTextStyle: .caption1).scaledValue(for: 12)
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        #endif
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
     }
 }
 

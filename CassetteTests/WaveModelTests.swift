@@ -66,7 +66,14 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     func resume() async {}
     func pause() async {}
     func stop() async {}
-    func skipToPrevious() async throws {}
+    /// Как PlayerService.skipToPrevious: до трёх секунд на предыдущий трек, после — сначала.
+    func skipToPrevious() async throws {
+        if case .play(let index) = PlayerService.previousStep(index: state.currentIndex, position: state.position) {
+            move(to: index)
+        } else {
+            state.position = 0
+        }
+    }
     func seek(to position: TimeInterval) async {}
     func setRepeatMode(_ mode: RepeatMode) async {}
     func toggleShuffle() async {}
@@ -172,6 +179,9 @@ final class WaveServerStub {
     private var isOffline = false
     /// Ответ на /ask ставит новую голову очереди (сервер собрал её под новый курс).
     var askHead: Int?
+    /// started трека, который сервер уже выкинул из очереди, возвращает его в голову (так сервер
+    /// работает с починки «Назад»); false — прежний сервер, голова остаётся.
+    var startedMovesBack = true
 
     var events: [String] { lock.withLock { log } }
     var queueIds: [String] { lock.withLock { Array(catalog[head..<(head + 10)]) } }
@@ -202,7 +212,7 @@ final class WaveServerStub {
             case "event":
                 let id = body["id"] ?? "", type = body["type"] ?? ""
                 log.append("\(type):\(id)")
-                if type == "started", let index = catalog.firstIndex(of: id) {
+                if type == "started", let index = catalog.firstIndex(of: id), startedMovesBack || index >= head {
                     head = index
                 } else if ["finished", "skipped", "disliked"].contains(type), catalog[head] == id {
                     head += 1
@@ -574,5 +584,124 @@ struct WaveModelTests {
         #expect(!PlayerService.shouldAutoExtend(
             isEnabled: true, repeatMode: .off, hasRadio: false, isBuildingInstantMix: false, isSuspended: true, remaining: 0
         ))
+    }
+
+    @Test("«Назад»: экран показывает звучащий трек, даже если сервер не вернул его в голову очереди")
+    func previousShowsWhatPlays() async throws {
+        let h = makeHarness()
+        h.server.startedMovesBack = false
+        await h.model.start()
+        await settle(h)
+        try await h.player.skipToNext()
+        await settle(h)
+        #expect(h.model.current?.id == "t2")
+
+        h.player.state.position = 1
+        try await h.player.skipToPrevious()
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.server.queueIds.first == "t2")
+        #expect(h.model.current?.id == "t1")
+        #expect(h.model.current?.title == "Title t1")
+        #expect(h.model.upNext.first?.id == "t2")
+        #expect(h.player.upcomingIds.first == "t2")
+        // Назад не пропуск: skipped за t2 не уходит, started за t1 уходит.
+        #expect(h.server.events == ["started:t1", "skipped:t1", "started:t2", "started:t1"])
+    }
+
+    @Test("«Назад» после трёх секунд начинает тот же трек, экран не меняется")
+    func previousAfterThreeSecondsRestarts() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        try await h.player.skipToNext()
+        await settle(h)
+        h.player.state.position = 40
+        await settle(h)
+        try await h.player.skipToPrevious()
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.player.state.position == 0)
+        #expect(h.model.current?.id == "t2")
+        #expect(h.server.events == ["started:t1", "skipped:t1", "started:t2"])
+    }
+
+    @Test("быстрые «дальше, дальше, назад»: экран сразу за индексом плеера, события только за сыгранное")
+    func rapidSkipsFollowThePlayer() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        // Плеер сдвигает индекс сразу, звук и currentTrack приходят позже.
+        h.player.beginMove(to: 1)
+        h.model.playerStateDidChange()
+        #expect(h.model.current?.id == "t2")
+        h.player.beginMove(to: 2)
+        h.model.playerStateDidChange()
+        #expect(h.model.current?.id == "t3")
+        #expect(h.model.upNext.first?.id == "t4")
+        h.player.beginMove(to: 1)
+        h.model.playerStateDidChange()
+        #expect(h.model.current?.id == "t2")
+
+        h.player.finishMove()
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.model.current?.id == "t2")
+        #expect(h.server.events == ["started:t1", "skipped:t1", "started:t2"])
+    }
+
+    @Test("ответ сервера с другой головой не перебивает то, что играет")
+    func serverHeadDoesNotOverrideThePlayer() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let gate = h.server.gate("nudge")
+        let nudge = Task { await h.model.nudge(.up) }
+        await gate.arrived()
+        try await h.player.skipToNext()
+        h.model.playerStateDidChange()
+        #expect(h.model.current?.id == "t2")
+        gate.open()
+        await nudge.value
+        await settle(h)
+        #expect(h.model.current?.id == "t2")
+        #expect(h.player.state.currentTrack?.id == "t2")
+    }
+
+    @Test("ушли из волны: экран снова показывает, с чего волна продолжит")
+    func leavingTheWaveShowsTheServerHead() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let album = (1...2).map { WaveAPIFixtures.track("album\($0)").displayableSong }
+        try await h.player.play(tracks: album, startIndex: 0)
+        await settle(h)
+        #expect(!h.model.isPlayingWave)
+        #expect(h.model.playing == nil)
+        #expect(h.model.current?.id == h.server.queueIds.first)
+    }
+
+    @Test("скип: дальше по очереди, в конце пауза или по кругу; назад до трёх секунд, потом сначала")
+    func skipSteps() {
+        #expect(PlayerService.nextStep(index: 0, count: 3, repeatAll: false) == .play(1))
+        #expect(PlayerService.nextStep(index: 2, count: 3, repeatAll: false) == .endOfQueue)
+        #expect(PlayerService.nextStep(index: 2, count: 3, repeatAll: true) == .play(0))
+        #expect(PlayerService.previousStep(index: 2, position: 2.9) == .play(1))
+        #expect(PlayerService.previousStep(index: 2, position: 3) == .restart)
+        #expect(PlayerService.previousStep(index: 0, position: 0) == .restart)
+    }
+
+    @Test("текущий и следующие: играющий из очереди, а если его там нет — вся очередь следом")
+    func currentAndUpNext() {
+        let queue = ["t2", "t3", "t4"].map { WaveAPIFixtures.track($0) }
+        #expect(WaveModel.current(queue: queue, playing: nil)?.id == "t2")
+        #expect(WaveModel.upNext(queue: queue, after: queue[0]).map(\.id) == ["t3", "t4"])
+        #expect(WaveModel.upNext(queue: queue, after: queue[1]).map(\.id) == ["t4"])
+        let back = WaveAPIFixtures.track("t1")
+        #expect(WaveModel.current(queue: queue, playing: back)?.id == "t1")
+        #expect(WaveModel.upNext(queue: queue, after: back).map(\.id) == ["t2", "t3", "t4"])
+        #expect(WaveModel.upNext(queue: [], after: nil).isEmpty)
     }
 }

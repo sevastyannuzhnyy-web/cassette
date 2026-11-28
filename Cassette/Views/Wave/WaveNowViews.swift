@@ -257,6 +257,7 @@ struct WaveTransportControls: View {
 
 /// «Включить волну» на месте строки управления: то же место, та же высота.
 struct WaveStartButton: View {
+    var title = "Включить волну"
     let enabled: Bool
     let action: () -> Void
 
@@ -265,7 +266,7 @@ struct WaveStartButton: View {
             HStack(spacing: CassetteSpacing.s) {
                 Image(systemName: "play.fill")
                     .font(.system(size: 17, weight: .semibold))
-                Text(verbatim: "Включить волну")
+                Text(verbatim: title)
                     .font(.system(size: 17, weight: .semibold))
             }
             .foregroundStyle(WaveColors.onLabel)
