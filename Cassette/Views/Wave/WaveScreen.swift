@@ -194,14 +194,14 @@ struct WaveHeadline {
             artist = "Музыка под курс из твоей библиотеки"
         }
         let count = data.state?.queue.count ?? 0
-        meta = count > 0 ? "В очереди \(count) \(Self.tracks(count))" : ""
+        meta = count > 0 ? "В очереди \(count) \(Self.songs(count))" : ""
     }
 
-    static func tracks(_ n: Int) -> String {
+    static func songs(_ n: Int) -> String {
         let n10 = n % 10, n100 = n % 100
-        if n10 == 1 && n100 != 11 { return "трек" }
-        if (2...4).contains(n10) && !(12...14).contains(n100) { return "трека" }
-        return "треков"
+        if n10 == 1 && n100 != 11 { return "песня" }
+        if (2...4).contains(n10) && !(12...14).contains(n100) { return "песни" }
+        return "песен"
     }
 }
 

@@ -93,7 +93,7 @@ struct WaveSay {
             return WaveSay(label: "Волна", words: WaveText.words("Очередь пуста."), key: "empty")
         }
         let why = maxLength.map { WaveText.trimToSentence(current.why, maxLength: $0) } ?? current.why
-        return WaveSay(label: "Почему этот трек", words: WaveText.words(why), key: "why:\(current.id)",
+        return WaveSay(label: "Почему эта песня", words: WaveText.words(why), key: "why:\(current.id)",
                        showsReset: showsReset, course: course)
     }
 }

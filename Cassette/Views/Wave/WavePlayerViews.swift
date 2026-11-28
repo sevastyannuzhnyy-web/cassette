@@ -101,12 +101,12 @@ struct PhonePlayerView: View {
             },
             skip: {
                 Task {
-                    do { try await service.skipToNext() } catch { toasts.showError("Не удалось переключить трек") }
+                    do { try await service.skipToNext() } catch { toasts.showError("Не удалось переключить песню") }
                 }
             },
             previous: {
                 Task {
-                    do { try await service.skipToPrevious() } catch { toasts.showError("Не удалось переключить трек") }
+                    do { try await service.skipToPrevious() } catch { toasts.showError("Не удалось переключить песню") }
                 }
             },
             togglePlay: { Task { await service.togglePlayPause() } },

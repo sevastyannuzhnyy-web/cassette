@@ -1035,7 +1035,7 @@ struct PlayerTrackMenu<MenuLabel: View>: View {
                 Button {
                     whyThisTrack()
                 } label: {
-                    Label { Text(verbatim: "Почему этот трек") } icon: { Image(systemName: "questionmark.bubble") }
+                    Label { Text(verbatim: "Почему эта песня") } icon: { Image(systemName: "questionmark.bubble") }
                 }
                 Divider()
             }
