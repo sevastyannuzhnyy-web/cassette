@@ -60,7 +60,7 @@ struct MainTabView: View {
         if #available(iOS 26.0, *) {
             tabs
                 .tabBarMinimizeBehavior(.onScrollDown)
-                .tabViewBottomAccessory {
+                .bottomAccessory(isEnabled: showsCoursePlaque || hasTrack) {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }
                     } else if hasTrack {
@@ -229,6 +229,20 @@ private struct SidebarAdaptableTabStyle: ViewModifier {
                 .defaultAdaptableTabBarPlacement(.sidebar)
         } else {
             content
+        }
+    }
+}
+
+@available(iOS 26.0, *)
+private extension View {
+    /// Пустой tabViewBottomAccessory всё равно рисует стеклянную капсулу над таб-баром;
+    /// с iOS 26.1 её можно убрать, когда показывать нечего.
+    @ViewBuilder
+    func bottomAccessory<Accessory: View>(isEnabled: Bool, @ViewBuilder content: () -> Accessory) -> some View {
+        if #available(iOS 26.1, *) {
+            tabViewBottomAccessory(isEnabled: isEnabled, content: content)
+        } else {
+            tabViewBottomAccessory(content: content)
         }
     }
 }
