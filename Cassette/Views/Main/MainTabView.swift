@@ -43,6 +43,18 @@ struct MainTabView: View {
     }
     #endif
 
+    #if os(iOS)
+    /// iPhone: плеер в виде волны для любого источника; радио и iPad — прежний FullPlayerView.
+    @ViewBuilder
+    private var fullPlayer: some View {
+        if !Self.usesSidebarLayout, container?.playerState.isLiveStream != true {
+            PhonePlayerView()
+        } else {
+            FullPlayerView()
+        }
+    }
+    #endif
+
     var body: some View {
         #if os(iOS)
         if #available(iOS 26.0, *) {
@@ -61,7 +73,7 @@ struct MainTabView: View {
                     WaveCourseSheetHost()
                 }
                 .fullScreenCover(isPresented: $showingFullPlayer) {
-                    FullPlayerView()
+                    fullPlayer
                         .cassetteZoomTransition(sourceID: fullPlayerZoomID, in: playerZoom)
                 }
         } else {
@@ -97,7 +109,7 @@ struct MainTabView: View {
                     }
                 }
                 .fullScreenCover(isPresented: $showingFullPlayer) {
-                    FullPlayerView()
+                    fullPlayer
                         .cassetteZoomTransition(sourceID: fullPlayerZoomID, in: playerZoom)
                 }
                 .sheet(isPresented: $showingCourseSheet) {
