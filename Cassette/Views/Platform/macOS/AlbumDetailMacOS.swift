@@ -150,6 +150,7 @@ struct AlbumDetailMacOS: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Back")
+                .accessibilityLabel("Back")
             }
             .cassetteSharedBackgroundVisibility(.hidden)
         }
@@ -166,6 +167,7 @@ struct AlbumDetailMacOS: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Cancel Download")
+                .accessibilityLabel("Cancel Download")
             } else {
                 // Same three states as the playlist screen. The album screen used to offer "download"
                 // whatever was already here, so a part-downloaded album re-fetched every track.
@@ -181,6 +183,7 @@ struct AlbumDetailMacOS: View {
                     .buttonStyle(.borderless)
                     .disabled(true)
                     .help("Album Downloaded")
+                    .accessibilityLabel("Album Downloaded")
                 case .partial:
                     Button {
                         Task { await vm?.downloadMissingTracks() }
@@ -193,6 +196,7 @@ struct AlbumDetailMacOS: View {
                     .buttonStyle(.borderless)
                     .disabled(vm?.isOffline == true || container?.serverState.isOnline != true)
                     .help("Download Missing Tracks")
+                    .accessibilityLabel("Download Missing Tracks")
                 case .none:
                     Button {
                         Task { await vm?.downloadAlbum() }
@@ -205,6 +209,7 @@ struct AlbumDetailMacOS: View {
                     .buttonStyle(.borderless)
                     .disabled(vm?.isOffline == true || container?.serverState.isOnline != true)
                     .help("Download Album")
+                    .accessibilityLabel("Download Album")
                 }
             }
         }

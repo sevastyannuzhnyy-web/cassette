@@ -451,7 +451,7 @@ private struct AddMusicPlaylistList: View {
                 ForEach(playlists) { playlist in
                     NavigationLink(value: AddMusicRoute.playlistSongs(id: playlist.id, name: playlist.name)) {
                         AddMusicCoverRow(coverArtId: playlist.coverArt ?? playlist.id,
-                                         title: playlist.name,
+                                         title: PlaylistDisplayName.of(playlist.name),
                                          subtitle: String(localized: "\(playlist.songCount) songs"))
                     }
                 }

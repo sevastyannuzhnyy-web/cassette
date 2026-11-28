@@ -873,7 +873,7 @@ struct PlaylistDetailView: View {
         ) {
             VStack(spacing: CassetteSpacing.l) {
                 VStack(spacing: 0) {
-                    Text(vm?.name ?? initialName)
+                    Text(PlaylistDisplayName.of(vm?.name ?? initialName))
                     .font(.cassetteDetailTitle)
                     .foregroundStyle(headerTextColor)
                     .multilineTextAlignment(.center)
@@ -915,6 +915,7 @@ struct PlaylistDetailView: View {
                     }
                     .disabled(resolvedSongs(vm).isEmpty)
                     .opacity(vm == nil ? 0.4 : 1)
+                    .accessibilityLabel("Shuffle")
 
                     PlayButton(action: {
                         Task {

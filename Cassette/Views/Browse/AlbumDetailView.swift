@@ -301,6 +301,7 @@ struct AlbumDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!isOnline)
+                .accessibilityLabel(isAlbumFavorite ? "Remove from Favorites" : "Add to Favorites")
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -517,6 +518,7 @@ struct AlbumDetailView: View {
                 }
                 .disabled(songs.isEmpty)
                 .opacity(vm == nil ? 0.4 : 1)
+                .accessibilityLabel("Shuffle")
 
                 PlayButton(action: {
                     Task {

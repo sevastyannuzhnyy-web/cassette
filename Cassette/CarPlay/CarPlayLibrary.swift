@@ -203,7 +203,7 @@ final class CarPlayLibrary {
     // MARK: - Detail screens
 
     private func openPlaylist(_ playlist: Playlist) async {
-        await push(title: playlist.name, loading: {
+        await push(title: PlaylistDisplayName.of(playlist.name), loading: {
             let tracks = (try await self.container.libraryService.playlist(id: playlist.id).entry ?? [])
                 .map { DisplayableSong(from: $0) }
             return self.playAllHeader(tracks) + self.songItems(Array(tracks.prefix(self.itemLimit)))
@@ -262,7 +262,7 @@ final class CarPlayLibrary {
     // MARK: - Building blocks
 
     func playlistItem(_ playlist: Playlist) -> CPListItem {
-        item(title: playlist.name, subtitle: trackCount(playlist.songCount), coverArtId: playlist.coverArt) { [weak self] in
+        item(title: PlaylistDisplayName.of(playlist.name), subtitle: trackCount(playlist.songCount), coverArtId: playlist.coverArt) { [weak self] in
             await self?.openPlaylist(playlist)
         }
     }

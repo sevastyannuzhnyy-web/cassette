@@ -108,7 +108,7 @@ private struct DownloadedContent: View {
                                 HStack(spacing: CassetteSpacing.m) {
                                     CoverArtCard(id: playlist.coverArtId ?? playlist.playlistId, size: 56)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(playlist.name)
+                                        Text(PlaylistDisplayName.of(playlist.name))
                                             .font(.cassetteCellTitle)
                                             .lineLimit(1)
                                         Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (не полностью)")")
@@ -167,7 +167,7 @@ private struct DownloadedContent: View {
                                 HStack(spacing: CassetteSpacing.m) {
                                     CoverArtCard(id: playlist.coverArtId ?? playlist.playlistId, size: 56)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(playlist.name)
+                                        Text(PlaylistDisplayName.of(playlist.name))
                                             .font(.cassetteCellTitle)
                                             .lineLimit(1)
                                         Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (не полностью)")")

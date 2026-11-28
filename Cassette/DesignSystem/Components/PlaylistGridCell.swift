@@ -46,7 +46,7 @@ struct PlaylistGridCell: View {
             .aspectRatio(1, contentMode: .fit)
             .cassetteMatchedTransitionSource(id: playlist.id, in: zoomNamespace)
 
-            Text(playlist.name)
+            Text(PlaylistDisplayName.of(playlist.name))
                 .font(.cassetteCellTitle)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -115,3 +115,21 @@ nonisolated struct PlaylistClassifier: Sendable {
         return Int(name.dropFirst(prefix.count)) != nil
     }
 }
+
+// MARK: - Display name
+
+/// Имя плейлиста для показа. Плейлисты, которые Cassette сама ведёт на сервере, называются
+/// по-английски: по этому имени их находят синхронизация и ``PlaylistClassifier``, поэтому
+/// на сервере оно не меняется, а переводится только при показе.
+nonisolated enum PlaylistDisplayName {
+    static func of(_ name: String) -> String {
+        if let mood = Mood.allCases.first(where: { $0.playlistName == name }) {
+            return Mood.playlistPrefix + String(localized: mood.title)
+        }
+        let prefix = WrappedPlaylistService.wrappedPlaylistNamePrefix
+        if name.hasPrefix(prefix), let year = Int(name.dropFirst(prefix.count)) {
+            return String(localized: "Cassette Wrapped \(String(year))")
+        }
+        return name
+    }
+}
