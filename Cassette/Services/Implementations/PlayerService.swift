@@ -1884,8 +1884,12 @@ actor PlayerService: PlayerServiceProtocol {
     nonisolated static let earlyPrefetchDelay: Double = 5
 
     /// `plannedSongId`: the track already prefetched or being prefetched for the current one (nil after a track change).
+    /// `isSwitchingTrack`: the queue index already points at a new track that has not started yet
+    /// (position still belongs to the old one); that start resets the plan anyway.
     nonisolated static func prefetchStep(position: Double, remaining: Double, crossfadeDuration: Double,
-                                         nextSongId: String?, plannedSongId: String?) -> PrefetchStep {
+                                         nextSongId: String?, plannedSongId: String?,
+                                         isSwitchingTrack: Bool = false) -> PrefetchStep {
+        if isSwitchingTrack { return .wait }
         guard let nextSongId else { return plannedSongId == nil ? .wait : .cancel }
         if nextSongId == plannedSongId { return .wait }
         // Queue changed under a planned prefetch (the wave reshuffled what comes next): switch right away.
@@ -1903,16 +1907,19 @@ actor PlayerService: PlayerServiceProtocol {
     private func checkPrefetchThreshold() async {
         // Snapshot only scalars and the next id each tick — never copy the whole `state.queue` array
         // (it can be large and this runs every 500ms).
-        let (currentIndex, duration, position, nextSongId) = await MainActor.run {
-            let next = state.currentIndex + 1
-            return (state.currentIndex, state.duration, state.position,
-                    state.queue.indices.contains(next) ? state.queue[next].id : nil)
+        let (currentIndex, duration, position, nextSongId, switching) = await MainActor.run {
+            let index = state.currentIndex, next = index + 1
+            // skip moves the index before the new track starts and resets position.
+            let switching = !state.queue.indices.contains(index) || state.queue[index].id != state.currentTrack?.id
+            return (index, state.duration, state.position,
+                    state.queue.indices.contains(next) ? state.queue[next].id : nil, switching)
         }
         guard duration > 0 else { return }
         let remaining = duration - position
         switch PlayerService.prefetchStep(position: position, remaining: remaining,
                                           crossfadeDuration: crossfadeConfig.duration,
-                                          nextSongId: nextSongId, plannedSongId: prefetchPlannedSongId) {
+                                          nextSongId: nextSongId, plannedSongId: prefetchPlannedSongId,
+                                          isSwitchingTrack: switching) {
         case .wait:
             return
         case .cancel:
