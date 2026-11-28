@@ -106,7 +106,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CassetteSpacing.xxxl) {
                 #if os(iOS)
-                // Вход в медиатеку стоит первым и низким, чтобы первый экран отдать музыке.
+                // Вход в медиатеку стоит первым и компактным, чтобы первый экран отдать музыке.
                 if horizontalSizeClass != .regular {
                     librarySection
                 }
@@ -172,6 +172,9 @@ struct HomeView: View {
             if viewModel == nil { viewModel = HomeViewModel(libraryService: svc) }
             guard container?.serverState.isOnline == true else { return }
             await viewModel?.load()
+            #if os(iOS)
+            if horizontalSizeClass != .regular { await viewModel?.loadLibraryArtwork() }
+            #endif
         }
     }
 
@@ -307,23 +310,24 @@ struct HomeView: View {
     // MARK: - Library section
 
     #if os(iOS)
-    /// Шесть разделов двумя рядами: частые (Альбомы, Любимое, Плейлисты) сверху и крупнее,
-    /// остальные ниже. Не влезает ряд по три (крупный текст, узкий экран) → по два, затем столбцом.
+    /// Шесть разделов сеткой 2×3, все плитки одного размера, частые идут первыми по порядку.
+    /// Самая длинная подпись не влезает в пол-ширины (крупный текст) → один столбец.
     private var librarySection: some View {
-        ViewThatFits(in: .horizontal) {
+        let entries = HomeLibraryEntry.all
+        let artwork = libraryArtwork
+        return ViewThatFits(in: .horizontal) {
             VStack(spacing: CassetteSpacing.s) {
-                libraryRow(HomeLibraryEntry.frequent, prominent: true)
-                libraryRow(HomeLibraryEntry.other, prominent: false)
-            }
-            VStack(spacing: CassetteSpacing.s) {
-                let all = HomeLibraryEntry.frequent + HomeLibraryEntry.other
-                ForEach(0..<all.count / 2, id: \.self) { row in
-                    libraryRow(Array(all[row * 2...row * 2 + 1]), prominent: true)
+                ForEach(0..<entries.count / 2, id: \.self) { row in
+                    EqualWidthRow(spacing: CassetteSpacing.s) {
+                        ForEach(Array(entries[row * 2..<row * 2 + 2])) { entry in
+                            HomeLibraryTile(entry: entry, artwork: artwork[entry.destination])
+                        }
+                    }
                 }
             }
             VStack(spacing: CassetteSpacing.s) {
-                ForEach(HomeLibraryEntry.frequent + HomeLibraryEntry.other) { entry in
-                    HomeLibraryTile(entry: entry, prominent: true)
+                ForEach(entries) { entry in
+                    HomeLibraryTile(entry: entry, artwork: artwork[entry.destination])
                 }
             }
         }
@@ -331,12 +335,23 @@ struct HomeView: View {
         .accessibilityLabel(Text(verbatim: "Медиатека"))
     }
 
-    private func libraryRow(_ entries: [HomeLibraryEntry], prominent: Bool) -> some View {
-        EqualWidthRow(spacing: CassetteSpacing.s) {
-            ForEach(entries) { entry in
-                HomeLibraryTile(entry: entry, prominent: prominent)
-            }
+    /// Обложка в плитку берётся из самого раздела; одна обложка не повторяется в двух плитках.
+    private var libraryArtwork: [HomeDestination: HomeLibraryArtwork] {
+        var used = Set<String>()
+        func pick(_ candidates: [String?]) -> HomeLibraryArtwork? {
+            guard let id = candidates.lazy.compactMap({ $0 }).first(where: { !used.contains($0) }) else { return nil }
+            used.insert(id)
+            return .cover(id)
         }
+        let vm = viewModel
+        var artwork: [HomeDestination: HomeLibraryArtwork] = [:]
+        artwork[.libraryFavorites] = pick([vm?.latestFavoriteCoverArtId])
+        artwork[.libraryAlbums] = pick((vm?.recentAlbums ?? []).map { $0.coverArt ?? $0.id })
+        artwork[.librarySongs] = pick(((vm?.recentlyPlayed ?? []) + (vm?.mostPlayed ?? [])).map { $0.coverArt ?? $0.id })
+        artwork[.libraryDownloads] = pick(recentDownloadedItems.map { $0.coverArtId ?? $0.itemId })
+        artwork[.libraryArtists] = pick([vm?.topArtistCoverArtId])
+        if let playlist = vm?.firstPlaylist { artwork[.libraryPlaylists] = .playlist(playlist) }
+        return artwork
     }
     #endif
 
@@ -500,17 +515,12 @@ private struct HomeLibraryEntry: Identifiable {
     let destination: HomeDestination
     var id: String { title }
 
-    /// Чаще всего открывают эти три: верхний ряд, крупнее.
-    static var frequent: [HomeLibraryEntry] {
+    /// Порядок = частота: Альбомы, Любимое, Плейлисты первыми.
+    static var all: [HomeLibraryEntry] {
         [
             HomeLibraryEntry(title: "Альбомы", destination: .libraryAlbums),
             HomeLibraryEntry(title: "Любимое", destination: .libraryFavorites),
             HomeLibraryEntry(title: "Плейлисты", destination: .libraryPlaylists),
-        ]
-    }
-
-    static var other: [HomeLibraryEntry] {
-        [
             HomeLibraryEntry(title: "Исполнители", destination: .libraryArtists),
             HomeLibraryEntry(title: "Песни", destination: .librarySongs),
             HomeLibraryEntry(title: "Загрузки", destination: .libraryDownloads),
@@ -518,23 +528,62 @@ private struct HomeLibraryEntry: Identifiable {
     }
 }
 
-/// Плитка раздела: только слово на тихой системной подложке, без иконки.
+private enum HomeLibraryArtwork {
+    case cover(String)
+    case playlist(Playlist)
+}
+
+/// Плитка раздела: настоящая обложка из раздела слева, подпись влево.
 private struct HomeLibraryTile: View {
     let entry: HomeLibraryEntry
-    let prominent: Bool
+    let artwork: HomeLibraryArtwork?
 
     var body: some View {
         NavigationLink(value: entry.destination) {
-            Text(verbatim: entry.title)
-                .font(prominent ? .body.weight(.semibold) : .subheadline.weight(.medium))
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, CassetteSpacing.s)
-                .padding(.vertical, CassetteSpacing.m)
-                .frame(maxWidth: .infinity, minHeight: prominent ? 56 : 44)
+            HStack(spacing: CassetteSpacing.m) {
+                HomeLibraryThumbnail(artwork: artwork, circular: entry.destination == .libraryArtists)
+                Text(verbatim: entry.title)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+            }
+            .padding(HomeLibraryThumbnail.inset)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(HomeLibraryTileStyle())
+    }
+}
+
+/// Обложка 44 pt с отступом 6 от края плитки: радиус 12 − 6 = 6, углы концентричны плитке.
+/// У исполнителя фото круглое, как в списке исполнителей. Пока обложки нет, тихий квадрат без значка.
+private struct HomeLibraryThumbnail: View {
+    static let inset: CGFloat = 6
+    private static let size: CGFloat = 44
+    let artwork: HomeLibraryArtwork?
+    let circular: Bool
+
+    var body: some View {
+        let radius = CassetteCornerRadius.large - Self.inset
+        Group {
+            switch artwork {
+            case .cover(let id):
+                CoverArtView(id: id, size: Int(Self.size * 2), placeholderSystemImage: circular ? "person.fill" : "music.note")
+            case .playlist(let playlist):
+                PlaylistCoverThumbnail(
+                    playlistId: playlist.id,
+                    serverId: nil,
+                    coverArtId: playlist.coverArt ?? playlist.id,
+                    title: playlist.name,
+                    size: Self.size,
+                    cornerRadius: radius
+                )
+            case nil:
+                Color(uiColor: .tertiarySystemFill)
+            }
+        }
+        .frame(width: Self.size, height: Self.size)
+        .clipShape(circular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: radius, style: .continuous)))
+        .accessibilityHidden(true)
     }
 }
 
