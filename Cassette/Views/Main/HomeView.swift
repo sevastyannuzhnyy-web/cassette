@@ -104,15 +104,14 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CassetteSpacing.xl) {
+            VStack(alignment: .leading, spacing: CassetteSpacing.xxxl) {
                 #if os(iOS)
-                if !visiblePinnedItems.isEmpty {
-                    pinnedSection
-                }
-                #endif
-                #if os(iOS)
+                // Вход в медиатеку стоит первым и низким, чтобы первый экран отдать музыке.
                 if horizontalSizeClass != .regular {
                     librarySection
+                }
+                if !visiblePinnedItems.isEmpty {
+                    pinnedSection
                 }
                 #endif
                 #if os(macOS)
@@ -126,7 +125,7 @@ struct HomeView: View {
             .padding(.bottom, CassetteSpacing.xl)
         }
         .miniPlayerBottomMargin()
-        .navigationTitle("Home")
+        .navigationTitle(Text(verbatim: "Главная"))
         .toolbar {
             #if !os(macOS)
             // Renders nothing unless the server exposes more than one library.
@@ -136,11 +135,11 @@ struct HomeView: View {
             ToolbarItem(placement: .automatic) {
                 Menu {
                     Button { showCreatePlaylist = true } label: {
-                        Label("New Playlist", systemImage: "plus")
+                        Label { Text(verbatim: "Новый плейлист") } icon: { Image(systemName: "plus") }
                     }
                     .disabled(!isOnline)
                     Button { navigateToSettings = true } label: {
-                        Label("Settings", systemImage: "gear")
+                        Label { Text(verbatim: "Настройки") } icon: { Image(systemName: "gear") }
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -274,9 +273,9 @@ struct HomeView: View {
     // MARK: - Pinned section
 
     private var pinnedSection: some View {
-        VStack(alignment: .leading, spacing: CassetteSpacing.s) {
-            Text("Pinned")
-                .font(.cassetteSectionTitle)
+        VStack(alignment: .leading, spacing: CassetteSpacing.m) {
+            Text(verbatim: "Закреплённые")
+                .font(.cassetteHomeSectionTitle)
             LazyVGrid(columns: pinnedColumns, spacing: CassetteSpacing.m) {
                 ForEach(visiblePinnedItems) { item in
                     HomePinnedCard(item: item, namespace: pinnedZoomNamespace)
@@ -307,43 +306,39 @@ struct HomeView: View {
 
     // MARK: - Library section
 
+    #if os(iOS)
+    /// Шесть разделов двумя рядами: частые (Альбомы, Любимое, Плейлисты) сверху и крупнее,
+    /// остальные ниже. Не влезает ряд по три (крупный текст, узкий экран) → по два, затем столбцом.
     private var librarySection: some View {
-        VStack(alignment: .leading, spacing: CassetteSpacing.s) {
-            Text("Library")
-                .font(.cassetteSectionTitle)
-            VStack(spacing: 0) {
-                NavigationLink(value: HomeDestination.libraryPlaylists) {
-                    HomeLibraryRowLabel(title: "Playlists", systemImage: "music.note.list")
+        ViewThatFits(in: .horizontal) {
+            VStack(spacing: CassetteSpacing.s) {
+                libraryRow(HomeLibraryEntry.frequent, prominent: true)
+                libraryRow(HomeLibraryEntry.other, prominent: false)
+            }
+            VStack(spacing: CassetteSpacing.s) {
+                let all = HomeLibraryEntry.frequent + HomeLibraryEntry.other
+                ForEach(0..<all.count / 2, id: \.self) { row in
+                    libraryRow(Array(all[row * 2...row * 2 + 1]), prominent: true)
                 }
-                .buttonStyle(.plain)
-                Divider().padding(.leading, 52)
-                NavigationLink(value: HomeDestination.libraryAlbums) {
-                    HomeLibraryRowLabel(title: "Albums", systemImage: "square.stack")
+            }
+            VStack(spacing: CassetteSpacing.s) {
+                ForEach(HomeLibraryEntry.frequent + HomeLibraryEntry.other) { entry in
+                    HomeLibraryTile(entry: entry, prominent: true)
                 }
-                .buttonStyle(.plain)
-                Divider().padding(.leading, 52)
-                NavigationLink(value: HomeDestination.libraryArtists) {
-                    HomeLibraryRowLabel(title: "Artists", systemImage: "music.mic")
-                }
-                .buttonStyle(.plain)
-                Divider().padding(.leading, 52)
-                NavigationLink(value: HomeDestination.librarySongs) {
-                    HomeLibraryRowLabel(title: "Songs", systemImage: "music.note")
-                }
-                .buttonStyle(.plain)
-                Divider().padding(.leading, 52)
-                NavigationLink(value: HomeDestination.libraryFavorites) {
-                    HomeLibraryRowLabel(title: "Favorites", systemImage: "star.fill")
-                }
-                .buttonStyle(.plain)
-                Divider().padding(.leading, 52)
-                NavigationLink(value: HomeDestination.libraryDownloads) {
-                    HomeLibraryRowLabel(title: "Downloads", systemImage: "arrow.down.circle.fill")
-                }
-                .buttonStyle(.plain)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: "Медиатека"))
+    }
+
+    private func libraryRow(_ entries: [HomeLibraryEntry], prominent: Bool) -> some View {
+        EqualWidthRow(spacing: CassetteSpacing.s) {
+            ForEach(entries) { entry in
+                HomeLibraryTile(entry: entry, prominent: prominent)
             }
         }
     }
+    #endif
 
     // MARK: - Recently section (online = Recently Added, offline = Recently Downloaded)
 
@@ -351,9 +346,9 @@ struct HomeView: View {
     private var recentlySection: some View {
         if isOnline {
             if let vm = viewModel, !vm.recentAlbums.isEmpty || vm.isLoading {
-                VStack(alignment: .leading, spacing: CassetteSpacing.s) {
-                    Text("Recently Added")
-                        .font(.cassetteSectionTitle)
+                VStack(alignment: .leading, spacing: CassetteSpacing.m) {
+                    Text(verbatim: "Недавно добавленные")
+                        .font(.cassetteHomeSectionTitle)
                     if vm.isLoading && vm.recentAlbums.isEmpty {
                         LazyVGrid(columns: recentColumns, spacing: CassetteSpacing.m) {
                             ForEach(0..<6, id: \.self) { _ in SkeletonAlbumCard() }
@@ -371,14 +366,14 @@ struct HomeView: View {
                 }
             }
         } else {
-            VStack(alignment: .leading, spacing: CassetteSpacing.s) {
-                Text("Recently Downloaded")
-                    .font(.cassetteSectionTitle)
+            VStack(alignment: .leading, spacing: CassetteSpacing.m) {
+                Text(verbatim: "Недавно загруженные")
+                    .font(.cassetteHomeSectionTitle)
                 if recentDownloadedItems.isEmpty {
                     EmptyStateView(
                         systemImage: "arrow.down.circle",
-                        title: "No downloads yet",
-                        subtitle: "Albums and playlists you download will appear here"
+                        title: "Загрузок пока нет",
+                        subtitle: "Здесь появятся альбомы и плейлисты, которые вы скачаете"
                     )
                 } else {
                     LazyVGrid(columns: recentColumns, spacing: CassetteSpacing.m) {
@@ -497,36 +492,96 @@ private struct HomePinnedCard: View {
     }
 }
 
-// MARK: - HomeLibraryRowLabel
+// MARK: - Library entry
 
-private struct HomeLibraryRowLabel: View {
-    let title: LocalizedStringKey
-    let systemImage: String
+#if os(iOS)
+private struct HomeLibraryEntry: Identifiable {
+    let title: String
+    let destination: HomeDestination
+    var id: String { title }
+
+    /// Чаще всего открывают эти три: верхний ряд, крупнее.
+    static var frequent: [HomeLibraryEntry] {
+        [
+            HomeLibraryEntry(title: "Альбомы", destination: .libraryAlbums),
+            HomeLibraryEntry(title: "Любимое", destination: .libraryFavorites),
+            HomeLibraryEntry(title: "Плейлисты", destination: .libraryPlaylists),
+        ]
+    }
+
+    static var other: [HomeLibraryEntry] {
+        [
+            HomeLibraryEntry(title: "Исполнители", destination: .libraryArtists),
+            HomeLibraryEntry(title: "Песни", destination: .librarySongs),
+            HomeLibraryEntry(title: "Загрузки", destination: .libraryDownloads),
+        ]
+    }
+}
+
+/// Плитка раздела: только слово на тихой системной подложке, без иконки.
+private struct HomeLibraryTile: View {
+    let entry: HomeLibraryEntry
+    let prominent: Bool
 
     var body: some View {
-        HStack(spacing: CassetteSpacing.m) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.cassetteAccent)
-                    .frame(width: 30, height: 30)
-                Image(systemName: systemImage)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white)
-            }
-            Text(title)
-                .font(.cassetteCellTitle)
+        NavigationLink(value: entry.destination) {
+            Text(verbatim: entry.title)
+                .font(prominent ? .body.weight(.semibold) : .subheadline.weight(.medium))
                 .foregroundStyle(.primary)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .fontWeight(.semibold)
-                .foregroundStyle(.tertiary)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, CassetteSpacing.s)
+                .padding(.vertical, CassetteSpacing.m)
+                .frame(maxWidth: .infinity, minHeight: prominent ? 56 : 44)
         }
-        .padding(.horizontal, CassetteSpacing.m)
-        .padding(.vertical, CassetteSpacing.m)
-        .contentShape(Rectangle())
+        .buttonStyle(HomeLibraryTileStyle())
     }
+}
+
+/// Нажатое как у системной ячейки: подложка сразу на ступень светлее, отпускание гаснет.
+private struct HomeLibraryTileStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CassetteCornerRadius.large, style: .continuous)
+        configuration.label
+            .background(
+                configuration.isPressed ? Color(uiColor: .systemGray4) : Color(uiColor: .secondarySystemBackground),
+                in: shape
+            )
+            .contentShape(shape)
+            .animation(configuration.isPressed ? nil : .easeOut(duration: 0.2), value: configuration.isPressed)
+    }
+}
+
+/// Ряд ячеек одной ширины. Идеальная ширина = самая широкая ячейка × число ячеек, поэтому
+/// ViewThatFits уходит на запасную раскладку, как только самая длинная подпись перестаёт влезать.
+private struct EqualWidthRow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let gaps = spacing * CGFloat(subviews.count - 1)
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        let width = proposal.width ?? widest * CGFloat(subviews.count) + gaps
+        let cell = (width - gaps) / CGFloat(subviews.count)
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: cell, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let gaps = spacing * CGFloat(subviews.count - 1)
+        let cell = (bounds.width - gaps) / CGFloat(subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            let x = bounds.minX + CGFloat(index) * (cell + spacing)
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: cell, height: bounds.height))
+        }
+    }
+}
+#endif
+
+private extension Font {
+    /// Заголовки музыки на Главной крупнее подписей разделов: экран про обложки, не про навигацию.
+    static let cassetteHomeSectionTitle = Font.system(.title3, design: .rounded, weight: .bold)
 }
 
 // MARK: - HomeDownloadedItemCard
