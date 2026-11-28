@@ -187,7 +187,7 @@ private struct AddToPlaylistRow: View {
         HStack(spacing: CassetteSpacing.m) {
             PlaylistCoverThumbnail(playlistId: playlist.id, serverId: nil, coverArtId: playlist.coverArt ?? playlist.id, title: playlist.name, size: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(playlist.name)
+                Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
                     .lineLimit(1)

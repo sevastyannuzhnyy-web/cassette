@@ -336,6 +336,7 @@ struct ArtistDetailMacOS: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Back")
+                .accessibilityLabel("Back")
             }
             .cassetteSharedBackgroundVisibility(.hidden)
         }

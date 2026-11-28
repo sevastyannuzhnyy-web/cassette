@@ -366,6 +366,7 @@ struct ArtistDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!isOnline)
+                .accessibilityLabel(isArtistFavorite ? "Remove from Favorites" : "Add to Favorites")
             }
         }
         // Cross-fade the skeleton into the bio (and grow the hero) smoothly when it resolves.

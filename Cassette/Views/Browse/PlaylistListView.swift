@@ -294,7 +294,7 @@ private struct OnlinePlaylistRow: View {
             PlaylistCoverThumbnail(playlistId: playlist.id, serverId: nil, coverArtId: playlist.coverArt ?? playlist.id, title: playlist.name, size: 56)
                 .cassetteMatchedTransitionSource(id: playlist.id, in: namespace)
             VStack(alignment: .leading, spacing: 2) {
-                Text(playlist.name)
+                Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
                     .lineLimit(1)
                 Text("\(playlist.songCount) tracks")
@@ -442,7 +442,7 @@ private struct OfflinePlaylistRow: View {
         HStack(spacing: CassetteSpacing.m) {
             PlaylistCoverThumbnail(playlistId: playlist.playlistId, serverId: nil, coverArtId: playlist.coverArtId ?? playlist.playlistId, title: playlist.name, size: 56)
             VStack(alignment: .leading, spacing: 2) {
-                Text(playlist.name)
+                Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
                     .lineLimit(1)
                 Text("\(playlist.tracksCount) tracks")
