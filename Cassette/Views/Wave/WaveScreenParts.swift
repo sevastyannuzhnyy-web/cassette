@@ -164,6 +164,8 @@ enum WaveMetrics {
     static let badge: CGFloat = 18
     static let accessoryCover: CGFloat = 36
     static let accessoryButton: CGFloat = 40
+    /// iPhone: громкость и ряд инструментов под кнопками (WavePlayerTools): отступ 4, громкость 32, 8, ряд 44.
+    static let phoneToolsHeight: CGFloat = 88
 }
 
 // MARK: - Обложка
@@ -216,6 +218,23 @@ extension View {
         } else {
             background(.ultraThinMaterial, in: Circle())
         }
+    }
+}
+
+/// Маленький спиннер рядом с текстом. На iOS системный спиннер не меньше 20 pt и не сжимается
+/// до `.mini`: здесь он вписан в квадрат `size`, чтобы не вылезать за колонку и строку.
+struct WaveSpinner: View {
+    var size: CGFloat = 16
+
+    var body: some View {
+        #if os(iOS)
+        ProgressView()
+            .tint(WaveColors.label)
+            .scaleEffect(size / 20)
+            .frame(width: size, height: size)
+        #else
+        ProgressView().controlSize(.mini).tint(WaveColors.label)
+        #endif
     }
 }
 

@@ -94,28 +94,12 @@ struct WaveSwipeTests {
     }
 }
 
-@Suite("Wave course chips")
-struct WaveCourseChipsTests {
-    /// Ширины слов как у caption semibold 12 pt.
-    func measure(_ text: String) -> CGFloat {
-        ["Энергичнее": 74, "Спокойнее": 67, "Бодрее": 45][text] ?? 100
-    }
-
-    @Test("широкая плашка (Pro Max): полные слова")
-    func wide() {
-        #expect(WaveCourseChips.titles(width: 388, measure: measure) == WaveCourseChips.full)
-    }
-
-    @Test("узкая плашка (SE, mini, обычный iPhone): «Бодрее» вместо «Энергичнее», слова не режутся")
-    func narrow() {
-        for width: CGFloat in [323, 341, 350] {
-            #expect(WaveCourseChips.titles(width: width, measure: measure) == WaveCourseChips.short)
-        }
-    }
-
-    @Test("крупный шрифт: только стрелки")
-    func huge() {
-        #expect(WaveCourseChips.titles(width: 323, measure: { measure($0) * 2 }) == WaveCourseChips.iconsOnly)
+@Suite("Wave course label")
+struct WaveCourseTextTests {
+    @Test("подпись курса с заглавной; без ответа сервера — что он не отвечает")
+    func label() {
+        #expect(WaveCourseText.label(WaveFixtures.start) == "Как обычно")
+        #expect(WaveCourseText.label(WaveFixtures.failed) == "Сервер не отвечает")
     }
 }
 
