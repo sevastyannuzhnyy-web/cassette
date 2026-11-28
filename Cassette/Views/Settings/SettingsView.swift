@@ -287,7 +287,7 @@ struct CacheSectionView: View {
 
     private func usageDescription(maxTracks: Int) -> String {
         let bytesString = ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .file)
-        return "\(bytesString) · \(trackCount)/\(maxTracks) tracks"
+        return "\(bytesString) · \(trackCount) из \(maxTracks) песен"
     }
 
     private func refreshUsage() async {
@@ -399,7 +399,7 @@ struct DownloadsSectionView: View {
                         HStack(spacing: CassetteSpacing.m) {
                             CoverArtCard(id: playlist.playlistId, size: 40)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(playlist.name)
+                                Text(PlaylistDisplayName.of(playlist.name))
                                     .font(.subheadline)
                                     .lineLimit(1)
                                 Text("\(playlist.tracksCount)/\(playlist.totalTracksCount) tracks")

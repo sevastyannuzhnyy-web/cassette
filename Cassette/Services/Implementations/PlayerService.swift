@@ -503,7 +503,7 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.warning("[RADIO-CODEC] rejected stream, content-type=\(contentType, privacy: .public)")
             await MainActor.run {
                 toastService.show(
-                    "This radio uses an unsupported audio format. Cassette can play MP3 and AAC live streams currently.",
+                    String(localized: "This radio uses an unsupported audio format. Cassette can play MP3 and AAC live streams currently."),
                     style: .error,
                     duration: 5.0
                 )
@@ -558,7 +558,7 @@ actor PlayerService: PlayerServiceProtocol {
         }
         await nowPlayingService?.update(with: NowPlayingSnapshot(
             title: station.name,
-            artist: "Live Radio",
+            artist: String(localized: "Live Radio"),
             album: nil,
             duration: 0,
             position: 0,
@@ -635,7 +635,7 @@ actor PlayerService: PlayerServiceProtocol {
             state.currentRadio = nil
             state.playbackState = .idle
             toastService.show(
-                "Stream unavailable. The radio may be down or use an unsupported format.",
+                String(localized: "Stream unavailable. The radio may be down or use an unsupported format."),
                 style: .error,
                 duration: 5.0
             )
@@ -845,7 +845,7 @@ actor PlayerService: PlayerServiceProtocol {
                 Logger.player.info("[INSTANT-MIX] no similarity data for seed — continuing with the library-based endless queue")
                 await setAutoExtendEnabled(true)
                 await MainActor.run {
-                    toastService.show("No Instant Mix data for this track — continuing from your library.", style: .info, duration: 4.0)
+                    toastService.show(String(localized: "No Instant Mix data for this track — continuing from your library."), style: .info, duration: 4.0)
                 }
                 return
             }
@@ -858,7 +858,7 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.info("[INSTANT-MIX] appended \(fresh.count, privacy: .public) tracks behind the seed (auto-extend on)")
         } catch {
             Logger.player.error("[INSTANT-MIX] background build failed: \(error, privacy: .public)")
-            await MainActor.run { toastService.showError("Couldn't build the Instant Mix.") }
+            await MainActor.run { toastService.showError("Не удалось собрать мгновенный микс.") }
         }
     }
 

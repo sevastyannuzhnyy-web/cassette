@@ -41,20 +41,20 @@ final class CarPlayLibrary {
         self.container = container
         self.interfaceController = interfaceController
 
-        homeTemplate = CPListTemplate(title: "Home", sections: [])
-        homeTemplate.tabTitle = "Home"
+        homeTemplate = CPListTemplate(title: "Главная", sections: [])
+        homeTemplate.tabTitle = "Главная"
         homeTemplate.tabImage = UIImage(systemName: "house")
 
-        recentsTemplate = CPListTemplate(title: "Recents", sections: [])
-        recentsTemplate.tabTitle = "Recents"
+        recentsTemplate = CPListTemplate(title: "Недавние", sections: [])
+        recentsTemplate.tabTitle = "Недавние"
         recentsTemplate.tabImage = UIImage(systemName: "clock")
 
-        libraryTemplate = CPListTemplate(title: "Library", sections: [])
-        libraryTemplate.tabTitle = "Library"
+        libraryTemplate = CPListTemplate(title: "Медиатека", sections: [])
+        libraryTemplate.tabTitle = "Медиатека"
         libraryTemplate.tabImage = UIImage(systemName: "music.note.house")
 
-        searchTabTemplate = CPListTemplate(title: "Search", sections: [])
-        searchTabTemplate.tabTitle = "Search"
+        searchTabTemplate = CPListTemplate(title: "Поиск", sections: [])
+        searchTabTemplate.tabTitle = "Поиск"
         searchTabTemplate.tabImage = UIImage(systemName: "magnifyingglass")
     }
 
@@ -83,7 +83,7 @@ final class CarPlayLibrary {
 
         buildLibraryMenu()
         for template in [homeTemplate, recentsTemplate] {
-            template.updateSections([CPListSection(items: [CPListItem(text: "Loading…", detailText: nil)])])
+            template.updateSections([CPListSection(items: [CPListItem(text: "Загрузка…", detailText: nil)])])
         }
 
         Task { await loadHome() }
@@ -97,18 +97,18 @@ final class CarPlayLibrary {
             let recent = Array(try await container.libraryService.recentlyAddedAlbums(size: itemLimit)
                 .prefix(itemLimit))
             guard !recent.isEmpty else {
-                fill(homeTemplate, with: [], emptyMessage: "Nothing here yet")
+                fill(homeTemplate, with: [], emptyMessage: "Пока пусто")
                 return
             }
 
             // The list goes up with no covers at all, then the covers land on it. Waiting for the
             // artwork would leave a driver looking at a spinner over a mobile connection.
             let items = recent.map(albumItem)
-            homeTemplate.updateSections([section(items, header: "Recently added")])
+            homeTemplate.updateSections([section(items, header: "Недавно добавленные")])
 
             let heads = Array(recent.prefix(imageRowCount))
-            if let row = await coverRow(for: heads, title: "Jump back in") {
-                homeTemplate.updateSections([CPListSection(items: [row]), section(items, header: "Recently added")])
+            if let row = await coverRow(for: heads, title: "Продолжить") {
+                homeTemplate.updateSections([CPListSection(items: [row]), section(items, header: "Недавно добавленные")])
             }
         } catch {
             fail(homeTemplate, error, what: "home")
@@ -119,7 +119,7 @@ final class CarPlayLibrary {
         do {
             let albums = Array(try await container.libraryService.recentlyPlayedAlbums(size: itemLimit)
                 .prefix(itemLimit))
-            fill(recentsTemplate, with: albums.map(albumItem), emptyMessage: "Nothing played yet")
+            fill(recentsTemplate, with: albums.map(albumItem), emptyMessage: "Ещё ничего не играло")
         } catch {
             fail(recentsTemplate, error, what: "recents")
         }
@@ -128,13 +128,13 @@ final class CarPlayLibrary {
     private func buildSearchTab() {
         guard limits?.isKeyboardAvailable ?? true else {
             // Saying why beats a row that looks tappable and opens nothing.
-            let blocked = CPListItem(text: "Search is unavailable while driving", detailText: "Ask Siri, or search once you have stopped")
+            let blocked = CPListItem(text: "Поиск за рулём недоступен", detailText: "Спроси Siri или поищи на остановке")
             blocked.setImage(UIImage(systemName: "hand.raised"))
             searchTabTemplate.updateSections([CPListSection(items: [blocked])])
             return
         }
 
-        let item = CPListItem(text: "Search your library", detailText: nil)
+        let item = CPListItem(text: "Поиск по медиатеке", detailText: nil)
         item.setImage(UIImage(systemName: "magnifyingglass"))
         item.handler = { [weak self] _, completion in
             guard let self else { completion(); return }
@@ -152,10 +152,10 @@ final class CarPlayLibrary {
 
     private func buildLibraryMenu() {
         let entries: [(String, String, @MainActor () async -> Void)] = [
-            ("Playlists", "music.note.list", { [weak self] in await self?.showPlaylists() }),
-            ("Albums", "square.stack", { [weak self] in await self?.showAlbums() }),
-            ("Artists", "person", { [weak self] in await self?.showArtists() }),
-            ("Favourites", "heart", { [weak self] in await self?.showFavourites() }),
+            ("Плейлисты", "music.note.list", { [weak self] in await self?.showPlaylists() }),
+            ("Альбомы", "square.stack", { [weak self] in await self?.showAlbums() }),
+            ("Исполнители", "person", { [weak self] in await self?.showArtists() }),
+            ("Любимое", "heart", { [weak self] in await self?.showFavourites() }),
         ]
         let items = entries.map { title, symbol, action -> CPListItem in
             let item = CPListItem(text: title, detailText: nil)
@@ -172,28 +172,28 @@ final class CarPlayLibrary {
     }
 
     private func showPlaylists() async {
-        await push(title: "Playlists", loading: {
+        await push(title: "Плейлисты", loading: {
             let playlists = try await self.container.libraryService.playlists()
             return playlists.prefix(self.itemLimit).map(self.playlistItem)
         })
     }
 
     private func showAlbums() async {
-        await push(title: "Albums", loading: {
+        await push(title: "Альбомы", loading: {
             let albums = try await self.container.libraryService.allAlbums()
             return albums.prefix(self.itemLimit).map(self.albumItem)
         })
     }
 
     private func showArtists() async {
-        await push(title: "Artists", loading: {
+        await push(title: "Исполнители", loading: {
             let artists = try await self.container.libraryService.artists().flatMap(\.artist)
             return artists.prefix(self.itemLimit).map(self.artistItem)
         })
     }
 
     private func showFavourites() async {
-        await push(title: "Favourites", loading: {
+        await push(title: "Любимое", loading: {
             let tracks = (try await self.container.libraryService.getStarred2().song ?? [])
                 .map { DisplayableSong(from: $0) }
             return self.songItems(Array(tracks.prefix(self.itemLimit)))
@@ -203,7 +203,7 @@ final class CarPlayLibrary {
     // MARK: - Detail screens
 
     private func openPlaylist(_ playlist: Playlist) async {
-        await push(title: playlist.name, loading: {
+        await push(title: PlaylistDisplayName.of(playlist.name), loading: {
             let tracks = (try await self.container.libraryService.playlist(id: playlist.id).entry ?? [])
                 .map { DisplayableSong(from: $0) }
             return self.playAllHeader(tracks) + self.songItems(Array(tracks.prefix(self.itemLimit)))
@@ -228,7 +228,7 @@ final class CarPlayLibrary {
     /// A driver should not have to pick a first track to start a record. This is always the top row.
     private func playAllHeader(_ tracks: [DisplayableSong]) -> [CPListItem] {
         guard !tracks.isEmpty else { return [] }
-        let item = CPListItem(text: "Play all", detailText: trackCount(tracks.count))
+        let item = CPListItem(text: "Слушать все", detailText: trackCount(tracks.count))
         item.setImage(UIImage(systemName: "play.fill"))
         item.handler = { [weak self] _, completion in
             Task { @MainActor in
@@ -262,7 +262,7 @@ final class CarPlayLibrary {
     // MARK: - Building blocks
 
     func playlistItem(_ playlist: Playlist) -> CPListItem {
-        item(title: playlist.name, subtitle: trackCount(playlist.songCount), coverArtId: playlist.coverArt) { [weak self] in
+        item(title: PlaylistDisplayName.of(playlist.name), subtitle: trackCount(playlist.songCount), coverArtId: playlist.coverArt) { [weak self] in
             await self?.openPlaylist(playlist)
         }
     }
@@ -336,7 +336,7 @@ final class CarPlayLibrary {
     /// Pushes a screen that is already on display while its contents load, so a tap never looks lost.
     private func push(title: String, loading: @escaping @MainActor () async throws -> [CPListItem]) async {
         let template = CPListTemplate(title: title, sections: [
-            CPListSection(items: [CPListItem(text: "Loading…", detailText: nil)]),
+            CPListSection(items: [CPListItem(text: "Загрузка…", detailText: nil)]),
         ])
         interfaceController.pushTemplate(template, animated: true) { _, error in
             if let error {
@@ -345,7 +345,7 @@ final class CarPlayLibrary {
         }
         do {
             let items = try await loading()
-            fill(template, with: items, emptyMessage: "Nothing here")
+            fill(template, with: items, emptyMessage: "Пусто")
         } catch {
             fail(template, error, what: title)
         }
@@ -367,7 +367,7 @@ final class CarPlayLibrary {
 
     private func fail(_ template: CPListTemplate, _ error: Error, what: String) {
         log(error, what: what)
-        template.updateSections([CPListSection(items: [CPListItem(text: "Unavailable", detailText: nil)])])
+        template.updateSections([CPListSection(items: [CPListItem(text: "Недоступно", detailText: nil)])])
     }
 
     /// Logs the error type only. A description could carry the server URL or a credential, and
@@ -378,7 +378,7 @@ final class CarPlayLibrary {
 
     func trackCount(_ count: Int?) -> String? {
         guard let count else { return nil }
-        return count == 1 ? "1 track" : "\(count) tracks"
+        return String(localized: "\(count) tracks")
     }
 }
 #endif

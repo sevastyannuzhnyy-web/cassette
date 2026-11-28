@@ -148,6 +148,7 @@ struct HomeView: View {
                         .frame(width: 36, height: 36)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("More")
             }
             #endif
         }

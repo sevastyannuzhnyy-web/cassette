@@ -25,7 +25,7 @@ nonisolated enum DownloadFormat: String, CaseIterable, Identifiable, Sendable {
     /// Display label for the Settings picker.
     var displayName: String {
         switch self {
-        case .original:  return "Original"
+        case .original:  return "Оригинал"
         case .mp3_320:   return "MP3 320 kbps"
         case .mp3_192:   return "MP3 192 kbps"
         case .opus_128:  return "Opus 128 kbps"

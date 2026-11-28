@@ -20,7 +20,7 @@ nonisolated enum CacheFormat: String, CaseIterable, Identifiable, Sendable {
     /// Display label for Settings UI.
     var displayName: String {
         switch self {
-        case .matchStream:  return "Match stream format"
+        case .matchStream:  return "Как при прослушивании"
         case .flacOriginal: return "FLAC"
         case .mp3_320:      return "MP3 320 kbps"
         case .mp3_192:      return "MP3 192 kbps"

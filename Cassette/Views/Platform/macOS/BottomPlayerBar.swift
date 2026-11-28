@@ -254,6 +254,7 @@ struct BottomPlayerBar: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(noTrack)
+        .accessibilityLabel("More")
     }
 
     // MARK: - Playback Controls
@@ -269,6 +270,7 @@ struct BottomPlayerBar: View {
                         .foregroundStyle(playerState?.isShuffled == true ? Color.cassetteAccent : .secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Shuffle")
                 .disabled(noTrack)
             }
 
@@ -280,6 +282,7 @@ struct BottomPlayerBar: View {
                     .foregroundStyle(!hasContent ? .quaternary : .primary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Previous Track")
             .disabled(!hasContent)
 
             playPauseButton
@@ -292,6 +295,7 @@ struct BottomPlayerBar: View {
                     .foregroundStyle(!hasContent ? .quaternary : .primary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Next Track")
             .disabled(!hasContent)
 
             if !isNarrow {
@@ -307,6 +311,7 @@ struct BottomPlayerBar: View {
                         .foregroundStyle(playerState?.repeatMode != .off ? Color.cassetteAccent : .secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Repeat")
                 .disabled(noTrack)
             }
         }
@@ -336,6 +341,7 @@ struct BottomPlayerBar: View {
             }
             .buttonStyle(.plain)
             .disabled(!hasContent)
+            .accessibilityLabel(isPlaying ? "Pause" : "Play")
         }
     }
 
@@ -410,6 +416,7 @@ struct BottomPlayerBar: View {
                     .frame(width: 16, height: 16)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Volume")
         }
     }
 
@@ -428,6 +435,7 @@ struct BottomPlayerBar: View {
             .buttonStyle(.plain)
             .disabled(noTrack || container?.serverState.isOnline != true)
             .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
+            .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Add to Favorites")
 
             Button {
                 UserDefaults.standard.set(true, forKey: "cassette.fullPlayerLastPanel")
@@ -438,6 +446,7 @@ struct BottomPlayerBar: View {
                     .foregroundStyle(.primary.opacity(0.8))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Lyrics")
             .disabled(noTrack)
 
             Button {
@@ -448,6 +457,7 @@ struct BottomPlayerBar: View {
                     .foregroundStyle(showQueue ? Color.cassetteAccent : .primary.opacity(0.8))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Queue")
             .popover(isPresented: $showQueue, arrowEdge: .top) {
                 QueueView()
                     .frame(width: 400, height: 600)

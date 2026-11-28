@@ -90,7 +90,7 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
         for album in result.album ?? [] {
             rows.append(row(
                 title: album.name,
-                subtitle: album.artist ?? "Album",
+                subtitle: album.artist ?? "Альбом",
                 coverArtId: album.coverArt,
                 library: library
             ) { [weak library] in
@@ -101,7 +101,7 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
         for artist in result.artist ?? [] {
             rows.append(row(
                 title: artist.name,
-                subtitle: "Artist",
+                subtitle: "Исполнитель",
                 coverArtId: artist.coverArt,
                 library: library
             ) { [weak library] in

@@ -153,6 +153,7 @@ struct FullPlayerExpandedView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Close")
+                .accessibilityLabel("Close")
 
                 Button {
                     withAnimation(.easeInOut(duration: 0.3)) { isPresented = false }
@@ -163,6 +164,7 @@ struct FullPlayerExpandedView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Mini Player")
+                .accessibilityLabel("Mini Player")
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
@@ -191,6 +193,7 @@ struct FullPlayerExpandedView: View {
                         .frame(width: 16, height: 16)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Volume")
 
                 if showVolumeSlider {
                     Slider(value: Binding(
@@ -426,6 +429,7 @@ struct FullPlayerExpandedView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(noTrack)
+                .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Add to Favorites")
 
                 trackOptionsMenu
             }
@@ -461,6 +465,7 @@ struct FullPlayerExpandedView: View {
         .tint(Color.white)
         .fixedSize()
         .disabled(noTrack)
+        .accessibilityLabel("More")
     }
 
     private var scrubber: some View {
@@ -516,6 +521,7 @@ struct FullPlayerExpandedView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel("Shuffle")
 
             Button {
                 Task { try? await container?.playerService.skipToPrevious() }
@@ -525,6 +531,7 @@ struct FullPlayerExpandedView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel("Previous Track")
 
             expandedPlayPauseButton
 
@@ -536,6 +543,7 @@ struct FullPlayerExpandedView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel("Next Track")
 
             Button {
                 Task {
@@ -549,6 +557,7 @@ struct FullPlayerExpandedView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel("Repeat")
         }
         .font(.title2)
     }
@@ -576,6 +585,7 @@ struct FullPlayerExpandedView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel(isPlaying ? "Pause" : "Play")
         }
     }
 
@@ -640,6 +650,7 @@ struct FullPlayerExpandedView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(noTrack || isLiveStream)
+                .accessibilityLabel("Lyrics")
 
                 Button {
                     withAnimation(.smooth(duration: 0.3)) { selectedPanel = .queue }
@@ -651,6 +662,7 @@ struct FullPlayerExpandedView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Queue")
             }
             .font(.system(size: 14))
             .padding(16)

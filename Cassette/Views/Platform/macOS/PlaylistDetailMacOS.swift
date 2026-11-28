@@ -111,7 +111,7 @@ struct PlaylistDetailMacOS: View {
         return VStack(spacing: 0) {
             DetailHeroView(
                 coverArtId: vm.coverArtId ?? coverArtId,
-                title: vm.name.isEmpty ? name : vm.name,
+                title: PlaylistDisplayName.of(vm.name.isEmpty ? name : vm.name),
                 primaryLine: vm.owner,
                 secondaryLine: songs.isEmpty ? nil : String(localized: "\(songs.count) tracks"),
                 primaryAction: {
@@ -193,7 +193,7 @@ struct PlaylistDetailMacOS: View {
                 vm?.name = trimmedName
             } catch {
                 Logger.playlist.warning("PlaylistDetailMacOS: rename failed: \(error)")
-                c.toastService.showError("Failed to rename playlist")
+                c.toastService.showError(String(localized: "Failed to rename playlist"))
             }
         }
 
@@ -202,7 +202,7 @@ struct PlaylistDetailMacOS: View {
                 try await c.playlistService.updateDescription(id: playlistId, description: trimmedDesc)
             } catch {
                 Logger.playlist.warning("PlaylistDetailMacOS: description update failed: \(error)")
-                c.toastService.showError("Failed to update description")
+                c.toastService.showError(String(localized: "Failed to update description"))
             }
         }
 
@@ -217,7 +217,7 @@ struct PlaylistDetailMacOS: View {
             dismiss()
         } catch {
             Logger.playlist.error("PlaylistDetailMacOS: delete failed: \(error, privacy: .public)")
-            c.toastService.showError("Failed to delete playlist")
+            c.toastService.showError(String(localized: "Failed to delete playlist"))
         }
     }
 
@@ -265,6 +265,7 @@ struct PlaylistDetailMacOS: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Back")
+                .accessibilityLabel("Back")
             }
             .cassetteSharedBackgroundVisibility(.hidden)
         }
@@ -286,6 +287,7 @@ struct PlaylistDetailMacOS: View {
             .buttonStyle(.borderless)
             .disabled(vm?.isOffline == true || container?.serverState.isOnline != true || vm?.playlistDetail == nil)
             .help("Add Music")
+            .accessibilityLabel("Add Music")
         }
         .cassetteSharedBackgroundVisibility(.hidden)
 
@@ -301,6 +303,7 @@ struct PlaylistDetailMacOS: View {
             .buttonStyle(.borderless)
             .disabled(vm?.isOffline == true || container?.serverState.isOnline != true || vm?.playlistDetail == nil)
             .help("Edit Playlist")
+            .accessibilityLabel("Edit Playlist")
         }
         .cassetteSharedBackgroundVisibility(.hidden)
 
@@ -316,6 +319,7 @@ struct PlaylistDetailMacOS: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Cancel Download")
+                .accessibilityLabel("Cancel Download")
             } else if LocalCopyState(songs: vm?.songs ?? []) == .complete {
                 // Downloaded → this button manages the LOCAL copy (free space) — distinct from the trash, which
                 // deletes the playlist itself. Reuses the existing "Remove downloaded playlist?" confirmation.
@@ -329,6 +333,7 @@ struct PlaylistDetailMacOS: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Remove Download")
+                .accessibilityLabel("Remove Download")
             } else if case .partial = LocalCopyState(songs: vm?.songs ?? []) {
                 // Some tracks are here and some are not: the only useful action is to fetch the rest.
                 // Before this state existed, one downloaded track turned the button into "remove".
@@ -343,6 +348,7 @@ struct PlaylistDetailMacOS: View {
                 .buttonStyle(.borderless)
                 .disabled(vm?.isOffline == true || container?.serverState.isOnline != true)
                 .help("Download Missing Tracks")
+                .accessibilityLabel("Download Missing Tracks")
             } else {
                 Button {
                     Task { await vm?.downloadPlaylist() }
@@ -355,6 +361,7 @@ struct PlaylistDetailMacOS: View {
                 .buttonStyle(.borderless)
                 .disabled(vm?.isOffline == true || container?.serverState.isOnline != true)
                 .help("Download Playlist")
+                .accessibilityLabel("Download Playlist")
             }
         }
         .cassetteSharedBackgroundVisibility(.hidden)
@@ -370,6 +377,7 @@ struct PlaylistDetailMacOS: View {
             }
             .buttonStyle(.borderless)
             .help("Delete Playlist")
+            .accessibilityLabel("Delete Playlist")
         }
         .cassetteSharedBackgroundVisibility(.hidden)
     }

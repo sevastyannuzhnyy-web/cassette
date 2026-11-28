@@ -18,7 +18,7 @@ nonisolated struct NowPlayingEntry: TimelineEntry {
     static var placeholder: NowPlayingEntry {
         NowPlayingEntry(
             date: Date(),
-            track: SharedTrackInfo(id: "preview", title: "Track Title", artist: "Artist Name", albumID: nil, coverArtFilename: nil),
+            track: SharedTrackInfo(id: "preview", title: "Название песни", artist: "Исполнитель", albumID: nil, coverArtFilename: nil),
             isPlaying: true,
             coverImage: nil,
             dominantColor: Color("CassetteAccent")

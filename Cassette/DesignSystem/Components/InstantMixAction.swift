@@ -20,13 +20,13 @@ func runInstantMix(from seed: InstantMixSeed, using container: AppContainer?, st
         try await container.playerService.playInstantMix(from: seed, startingWith: seedTrack)
     } catch CassetteError.instantMixEmpty {
         container.toastService.show(
-            "No similar tracks found for an Instant Mix yet.",
+            String(localized: "No similar tracks found for an Instant Mix yet."),
             style: .info,
             duration: 4.0
         )
     } catch {
         Logger.player.error("[INSTANT-MIX] failed: \(error, privacy: .public)")
-        container.toastService.showError("Couldn't start Instant Mix.")
+        container.toastService.showError(String(localized: "Couldn't start Instant Mix."))
     }
 }
 

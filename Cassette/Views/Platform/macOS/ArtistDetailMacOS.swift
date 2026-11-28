@@ -315,9 +315,9 @@ struct ArtistDetailMacOS: View {
                 try await c.playerService.play(tracks: tracks, startIndex: 0)
             }
         } catch CassetteError.artistTracksUnavailable {
-            c.toastService.showError("Unable to load artist tracks. Please check your connection and try again.")
+            c.toastService.showError(String(localized: "Unable to load artist tracks. Please check your connection and try again."))
         } catch {
-            c.toastService.showError("Playback failed. Please try again.")
+            c.toastService.showError(String(localized: "Playback failed. Please try again."))
         }
     }
 
@@ -336,6 +336,7 @@ struct ArtistDetailMacOS: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Back")
+                .accessibilityLabel("Back")
             }
             .cassetteSharedBackgroundVisibility(.hidden)
         }

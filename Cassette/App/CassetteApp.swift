@@ -124,7 +124,8 @@ struct CassetteApp: App {
             .onAppear {
                 #if os(macOS)
                 NSApplication.shared.windows
-                    .first { $0.title == "Mini Player" }?
+                    // Заголовок окна переведён: сравнивать с той же строкой каталога, что у Window ниже.
+                    .first { $0.title == String(localized: "Mini Player") }?
                     .close()
                 #endif
             }

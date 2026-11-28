@@ -107,13 +107,13 @@ struct WrappedYearCard: View {
     }
 
     private var accessibilityLabel: String {
-        var label = "Cassette Wrapped \(yearString)"
+        var label = String(localized: "Cassette Wrapped \(yearString)")
         if let first = firstTrack, let last = lastTrack, first.trackId != last.trackId {
-            label += ". Started with \(first.title), ended with \(last.title)"
+            label += ". " + String(localized: "Started with \(first.title) · Ended with \(last.title)")
         } else if let first = firstTrack {
-            label += ". Your year started with \(first.title)"
+            label += ". " + String(localized: "Your year started with \(first.title)")
         }
-        label += playlistId != nil ? ". Tap to open playlist." : "."
+        label += playlistId != nil ? ". Открыть плейлист." : "."
         return label
     }
 }
