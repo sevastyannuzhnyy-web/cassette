@@ -123,6 +123,7 @@ struct MiniPlayerWindowView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel("Previous Track")
 
             playPauseButton
 
@@ -135,6 +136,7 @@ struct MiniPlayerWindowView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel("Next Track")
         }
     }
 
@@ -162,6 +164,7 @@ struct MiniPlayerWindowView: View {
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
+            .accessibilityLabel(isPlaying ? "Pause" : "Play")
         }
     }
 

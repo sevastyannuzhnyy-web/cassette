@@ -143,7 +143,7 @@ struct PlaylistDetailView: View {
     private func metadataLine(count: Int, updated: Date?) -> String {
         var parts = [String(localized: "\(count) songs")]
         if let updated {
-            parts.append("Updated \(updated.formatted(.relative(presentation: .named)))")
+            parts.append("обновлён \(updated.formatted(.relative(presentation: .named)))")
         }
         return parts.joined(separator: " · ")
     }
@@ -838,7 +838,7 @@ struct PlaylistDetailView: View {
             dismiss()
         } catch {
             Logger.playlist.error("PlaylistDetailView: in-place delete failed: \(error, privacy: .public)")
-            c.toastService.showError("Failed to delete playlist")
+            c.toastService.showError(String(localized: "Failed to delete playlist"))
         }
     }
 
@@ -873,7 +873,7 @@ struct PlaylistDetailView: View {
         ) {
             VStack(spacing: CassetteSpacing.l) {
                 VStack(spacing: 0) {
-                    Text(vm?.name ?? initialName)
+                    Text(PlaylistDisplayName.of(vm?.name ?? initialName))
                     .font(.cassetteDetailTitle)
                     .foregroundStyle(headerTextColor)
                     .multilineTextAlignment(.center)
@@ -915,6 +915,7 @@ struct PlaylistDetailView: View {
                     }
                     .disabled(resolvedSongs(vm).isEmpty)
                     .opacity(vm == nil ? 0.4 : 1)
+                    .accessibilityLabel("Shuffle")
 
                     PlayButton(action: {
                         Task {

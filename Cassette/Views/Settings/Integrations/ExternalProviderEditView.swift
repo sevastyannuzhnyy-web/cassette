@@ -13,8 +13,8 @@ struct ExternalProviderEditView: View {
 
         var title: String {
             switch self {
-            case .new:  return "New Provider"
-            case .edit: return "Edit Provider"
+            case .new:  return "Новый сервис"
+            case .edit: return "Изменить сервис"
             }
         }
 
@@ -56,10 +56,10 @@ struct ExternalProviderEditView: View {
 
     private var urlErrorMessage: String? {
         switch urlValidation {
-        case .missingPlaceholder:  return "URL must contain a %s placeholder"
-        case .multiplePlaceholders: return "Only one %s placeholder is allowed"
-        case .invalidScheme:       return "URL must start with http:// or https://"
-        case .malformed:           return "URL is malformed"
+        case .missingPlaceholder:  return "В адресе нужен %s"
+        case .multiplePlaceholders: return "%s можно поставить только один раз"
+        case .invalidScheme:       return "Адрес должен начинаться с http:// или https://"
+        case .malformed:           return "Адрес записан с ошибкой"
         case .valid, nil:          return nil
         }
     }

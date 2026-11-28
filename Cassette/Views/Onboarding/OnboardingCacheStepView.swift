@@ -242,7 +242,7 @@ struct OnboardingCacheStepView: View {
 
     private func formatShortName(_ format: CacheFormat) -> String {
         switch format {
-        case .matchStream:  return "Auto"
+        case .matchStream:  return "Авто"
         case .flacOriginal: return "FLAC"
         case .mp3_320:      return "MP3 320"
         case .mp3_192:      return "MP3 192"

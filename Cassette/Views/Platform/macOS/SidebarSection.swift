@@ -31,9 +31,9 @@ nonisolated enum SidebarSection: String, Hashable, Identifiable, CaseIterable {
         case .wrapped:       return "Итоги"
         case .albums:        return "Альбомы"
         case .artists:       return "Исполнители"
-        case .songs:         return "Треки"
+        case .songs:         return "Песни"
         case .playlists:     return "Плейлисты"
-        case .favorites:     return "Избранное"
+        case .favorites:     return "Любимое"
         case .downloads:     return "Загрузки"
         }
     }

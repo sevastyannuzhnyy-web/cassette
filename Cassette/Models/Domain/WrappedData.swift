@@ -50,7 +50,7 @@ nonisolated enum WrappedPeriod: Sendable, Hashable, Codable {
             components.month = month
             let date = Calendar.current.date(from: components) ?? Date()
             let formatter = DateFormatter()
-            formatter.dateFormat = "MMMM yyyy"
+            formatter.dateFormat = "LLLL yyyy"
             return formatter.string(from: date)
         case let .year(year):
             return "\(year)"

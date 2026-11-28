@@ -57,6 +57,6 @@ struct CrossfadeSettingsSection: View {
     }
 
     private func crossfadeDurationLabel(_ seconds: Double) -> String {
-        seconds == 0 ? "Off" : "\(String(format: "%.1f", seconds)) s"
+        seconds == 0 ? "Выкл." : "\(String(format: "%.1f", seconds)) с"
     }
 }

@@ -37,9 +37,9 @@ struct WrappedDiscoveriesSlide: View {
                 Spacer(minLength: CassetteSpacing.xl)
 
                 VStack(alignment: .leading, spacing: CassetteSpacing.m) {
-                    discoveryRow(count: data.totalUniqueTracks, label: "different songs")
-                    discoveryRow(count: data.totalUniqueArtists, label: "different artists")
-                    discoveryRow(count: data.totalUniqueAlbums, label: "different albums")
+                    discoveryRow(count: data.totalUniqueTracks, label: data.totalUniqueTracks.ruForm("разная песня", "разные песни", "разных песен"))
+                    discoveryRow(count: data.totalUniqueArtists, label: data.totalUniqueArtists.ruForm("разный исполнитель", "разных исполнителя", "разных исполнителей"))
+                    discoveryRow(count: data.totalUniqueAlbums, label: data.totalUniqueAlbums.ruForm("разный альбом", "разных альбома", "разных альбомов"))
                 }
 
                 Spacer()
@@ -50,7 +50,7 @@ struct WrappedDiscoveriesSlide: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func discoveryRow(count: Int, label: LocalizedStringKey) -> some View {
+    private func discoveryRow(count: Int, label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: CassetteSpacing.s) {
             Text("\(count)")
                 .font(.system(size: 48, weight: .black, design: .rounded))

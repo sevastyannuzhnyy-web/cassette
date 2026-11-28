@@ -26,7 +26,7 @@ final class CarPlayNowPlaying: NSObject, CPNowPlayingTemplateObserver {
         let template = CPNowPlayingTemplate.shared
         template.add(self)
         template.isUpNextButtonEnabled = true
-        template.upNextTitle = "Queue"
+        template.upNextTitle = "Очередь"
         refreshButtons()
     }
 
@@ -75,7 +75,7 @@ final class CarPlayNowPlaying: NSObject, CPNowPlayingTemplateObserver {
             Logger.carPlay.notice("Up Next tapped with nothing queued")
             return
         }
-        let template = CPListTemplate(title: "Queue", sections: [
+        let template = CPListTemplate(title: "Очередь", sections: [
             CPListSection(items: library.songItems(upcoming)),
         ])
         library.interfaceController.pushTemplate(template, animated: true, completion: nil)

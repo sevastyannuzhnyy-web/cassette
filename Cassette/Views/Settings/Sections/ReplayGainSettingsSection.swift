@@ -102,6 +102,6 @@ struct ReplayGainSettingsSection: View {
 
     private func preAmpLabel(_ dB: Double) -> String {
         let sign = dB > 0 ? "+" : ""
-        return "\(sign)\(String(format: "%.1f", dB)) dB"
+        return "\(sign)\(String(format: "%.1f", dB)) дБ"
     }
 }
