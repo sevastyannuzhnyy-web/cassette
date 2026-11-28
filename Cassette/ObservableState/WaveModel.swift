@@ -60,6 +60,12 @@ final class WaveModel {
     }
     private var likeRevision = 0
 
+    /// Звезда любой песни, с той же перерисовкой, что и isCurrentLiked (плеер, когда играет не волна).
+    func isLiked(songId: String) -> Bool {
+        _ = likeRevision
+        return favorites?.isFavorite(itemType: .song, itemId: songId) ?? false
+    }
+
     nonisolated static let authFailedMessage = "Сервер не принял вход. Проверь логин и пароль сервера в настройках."
     nonisolated static let unavailableMessage = "Сервер волны недоступен. Проверь подключение и попробуй ещё раз."
 
@@ -572,7 +578,7 @@ extension WaveTrack {
     /// Песня плеера как трек волны, когда её нет среди пришедших с сервера: без координат и «почему».
     init(song: DisplayableSong) {
         self.init(id: song.id, title: song.title, artist: song.artist ?? "", album: song.albumName ?? "",
-                  albumId: song.albumId ?? "", coverArt: song.coverArtId, duration: Int(song.duration),
+                  albumId: song.albumId ?? "", coverArt: song.coverArtId ?? song.albumId ?? song.id, duration: Int(song.duration),
                   x: 0, y: 0, energySource: .audiomuse, isNew: false, why: "")
     }
 

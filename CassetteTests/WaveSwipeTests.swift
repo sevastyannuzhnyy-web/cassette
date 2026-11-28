@@ -118,3 +118,54 @@ struct WaveCourseChipsTests {
         #expect(WaveCourseChips.titles(width: 323, measure: { measure($0) * 2 }) == WaveCourseChips.iconsOnly)
     }
 }
+
+@Suite("Phone player for any source")
+struct PhonePlayerDataTests {
+    let album = (1...4).map { WaveAPIFixtures.track("t\($0)").displayableSong }
+
+    @Test("играет не волна: трек под индексом плеера, дальше всё после него, кнопки и свайп живые")
+    func followsPlayerIndex() {
+        let data = WaveScreenData.player(queue: album, currentIndex: 1, liked: true)
+        #expect(!data.isWave)
+        #expect(data.current?.id == "t2")
+        #expect(data.upNext.map(\.id) == ["t3", "t4"])
+        #expect(data.isReady && data.isPlayingWave && data.isCurrentLiked)
+        #expect(data.failure == nil && !data.canNudge(.up))
+        #expect(WaveHeadline(data).title == "Title t2")
+    }
+
+    @Test("волна остаётся волной: курс и «Не нравится» на месте")
+    func waveIsWave() {
+        #expect(WaveFixtures.playing.isWave)
+    }
+
+    @Test("пустая очередь или индекс за краем: трека нет, листать нечего")
+    func emptyQueue() {
+        for (queue, index) in [([DisplayableSong](), 0), (album, 4), (album, -1)] {
+            let data = WaveScreenData.player(queue: queue, currentIndex: index, liked: false)
+            #expect(data.current == nil && data.upNext.isEmpty && !data.isPlayingWave)
+        }
+    }
+
+    @Test("обложка песни без coverArt — альбомная, без альбома — сама песня")
+    func coverFallback() {
+        func song(albumId: String?) -> DisplayableSong {
+            DisplayableSong(id: "t1", title: "T", artist: "A", albumId: albumId, albumName: nil, artistId: nil,
+                            genre: nil, duration: 100, trackNumber: nil, isDownloaded: false, coverArtId: nil,
+                            audioFormat: nil, replayGainTrackGain: nil, replayGainTrackPeak: nil,
+                            replayGainAlbumGain: nil, replayGainAlbumPeak: nil, replayGainBaseGain: nil,
+                            replayGainFallbackGain: nil)
+        }
+        #expect(WaveTrack(song: song(albumId: "al-t1")).coverId == "al-t1")
+        #expect(WaveTrack(song: song(albumId: nil)).coverId == "t1")
+    }
+
+    @Test("под шапкой iPhone только ошибка и подгрузка, «почему» не занимает места")
+    func statusOnly() {
+        #expect(WaveSay.phoneStatus(WaveFixtures.playing) == nil)
+        #expect(WaveSay.phoneStatus(WaveFixtures.start) == nil)
+        #expect(WaveSay.phoneStatus(WaveFixtures.failed)?.mark == .failure)
+        #expect(WaveSay.phoneStatus(WaveFixtures.loading)?.mark == .spinner)
+        #expect(WaveSay.phoneStatus(.player(queue: album, currentIndex: 0, liked: false)) == nil)
+    }
+}

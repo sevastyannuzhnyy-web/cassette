@@ -15,9 +15,20 @@ struct WaveScreenData {
     var likedCurrent: Bool?
     /// Трек, на котором стоит плеер, пока волна у него (WaveModel.playing); nil — голова очереди сервера.
     var playing: WaveTrack?
+    /// Плеер играет не волну (альбом, поиск): его трек и следующие за ним. nil — экран волны.
+    var playerQueue: [WaveTrack]?
 
-    var current: WaveTrack? { WaveModel.current(queue: state?.queue ?? [], playing: isPlayingWave ? playing : nil) }
-    var upNext: [WaveTrack] { WaveModel.upNext(queue: state?.queue ?? [], after: current) }
+    /// Экран волны: курс, «Не нравится», «почему». Иначе тот же плеер для любого источника.
+    var isWave: Bool { playerQueue == nil }
+
+    var current: WaveTrack? {
+        if let playerQueue { return playerQueue.first }
+        return WaveModel.current(queue: state?.queue ?? [], playing: isPlayingWave ? playing : nil)
+    }
+    var upNext: [WaveTrack] {
+        if let playerQueue { return Array(playerQueue.dropFirst()) }
+        return WaveModel.upNext(queue: state?.queue ?? [], after: current)
+    }
 
     var isIdle: Bool { phase == .idle }
     var isLoading: Bool { phase == .loading }
@@ -49,6 +60,16 @@ struct WaveScreenData {
     /// Трек очереди по id (для ответов Claude и подсветки на карте).
     func track(_ id: String) -> WaveTrack? {
         state?.queue.first { $0.id == id } ?? (current?.id == id ? current : nil)
+    }
+}
+
+extension WaveScreenData {
+    /// Плеер, когда играет не волна: трек под индексом плеера и всё после него. Транспорт работает
+    /// как у волны (isPlayingWave: плеер стоит на показанном треке), курса и «Не нравится» нет.
+    static func player(queue: [DisplayableSong], currentIndex: Int, liked: Bool) -> WaveScreenData {
+        let tracks = queue.indices.contains(currentIndex) ? queue[currentIndex...].map(WaveTrack.init(song:)) : []
+        return WaveScreenData(phase: .ready, isPlayingWave: !tracks.isEmpty, likedCurrent: liked,
+                              playing: tracks.first, playerQueue: tracks)
     }
 }
 

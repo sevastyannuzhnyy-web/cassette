@@ -111,8 +111,17 @@ private struct WaveScreenWired: View {
         return label.prefix(1).uppercased() + label.dropFirst()
     }
 
-    /// Цвет комнаты из обложки текущего трека. Не извлёкся: комната остаётся прежней.
     private func loadPalette(for coverId: String?) async {
+        await WaveRoomPalette.follow(coverId, palette: $palette, colorExtractor: colorExtractor,
+                                     artworkCache: artworkCache, reduceMotion: reduceMotion)
+    }
+}
+
+extension WaveRoomPalette {
+    /// Цвет комнаты из обложки текущего трека, наплывом. Не извлёкся: комната остаётся прежней.
+    @MainActor
+    static func follow(_ coverId: String?, palette: Binding<WaveRoomPalette>, colorExtractor: DominantColorExtractor,
+                       artworkCache: ArtworkImageCache, reduceMotion: Bool) async {
         guard let coverId else { return }
         var color = colorExtractor.cachedColor(for: coverId)
         if color == nil {
@@ -122,8 +131,8 @@ private struct WaveScreenWired: View {
         }
         guard let color else { return }
         let next = WaveRoomPalette(color: color)
-        guard !next.isNeutral || palette.isNeutral, next != palette else { return }
-        withAnimation(WaveMotion.pick(WaveMotion.room, reduceMotion: reduceMotion)) { palette = next }
+        guard !next.isNeutral || palette.wrappedValue.isNeutral, next != palette.wrappedValue else { return }
+        withAnimation(WaveMotion.pick(WaveMotion.room, reduceMotion: reduceMotion)) { palette.wrappedValue = next }
     }
 }
 
@@ -256,8 +265,8 @@ private struct WaveWideLayout: View {
     }
 }
 
-/// Левая колонка Mac и весь экран iPhone.
-private struct WaveNowColumn: View {
+/// Левая колонка Mac и весь экран iPhone; на iPhone она же полный плеер для любого источника.
+struct WaveNowColumn: View {
     let data: WaveScreenData
     let actions: WaveActions
     let player: PlayerState?
@@ -267,7 +276,7 @@ private struct WaveNowColumn: View {
     /// Ширина текста: на Mac равна обложке, на iPhone во всю колонку.
     let textWidth: CGFloat
     let compact: Bool
-    /// iPhone: строка «почему» между шапкой и прогрессом.
+    /// iPhone: ошибка или подгрузка между шапкой и прогрессом (WaveSay.phoneStatus).
     let why: WaveSay?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -359,13 +368,19 @@ private struct WaveNowColumn: View {
                     .padding(.top, compact ? 0 : CassetteSpacing.xl)
                 WaveTransportControls(data: data, actions: actions, player: player, accent: accent, compact: compact)
                     .padding(.top, compact ? 0 : 6)
+                #if os(iOS)
+                if compact, data.isPlayingWave, let player {
+                    WavePlayerTools(data: data, player: player)
+                        .padding(.top, CassetteSpacing.xs)
+                }
+                #endif
             }
         }
     }
 }
 
-/// iPhone: «почему» двумя строками под шапкой; ошибка с красной точкой, подгрузка со спиннером.
-/// Не влезло в две строки — многоточие, тап открывает лист «Курс волны», где текст целиком.
+/// iPhone: ошибка с красной точкой или подгрузка со спиннером под шапкой, до двух строк.
+/// Не влезло — многоточие, тап открывает лист «Курс волны», где текст целиком.
 private struct WavePhoneWhy: View {
     let say: WaveSay
 
@@ -430,7 +445,8 @@ private struct WavePhoneWhy: View {
     }
 }
 
-private struct WaveCompactLayout: View {
+/// iPhone: колонка «сейчас играет» во весь экран. Ей же рисуется полный плеер (PhonePlayerView).
+struct WaveCompactLayout: View {
     let data: WaveScreenData
     let actions: WaveActions
     let player: PlayerState?
@@ -446,7 +462,7 @@ private struct WaveCompactLayout: View {
         // Высоту делит WavePhoneStack: обложка забирает всё, что не заняли текст и кнопки.
         GeometryReader { geo in
             let width = geo.size.width - 2 * Self.margin
-            let why = WaveSay.make(data, isDragging: false, suggesting: false, maxLength: 90)
+            let why = WaveSay.phoneStatus(data)
             WaveNowColumn(data: data, actions: actions, player: player, accent: accent,
                           coverSize: 0, textWidth: width, compact: true, why: why)
                 .frame(width: width)

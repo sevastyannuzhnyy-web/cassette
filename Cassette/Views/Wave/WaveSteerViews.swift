@@ -22,6 +22,12 @@ struct WaveSay {
 
     static let examples = ["что-то злое для зала", "спокойнее, под учёбу", "в духе Pete Rock, но новое"]
 
+    /// iPhone: под шапкой только ошибка и подгрузка. «Почему этот трек» по пункту меню «…», места не занимает.
+    static func phoneStatus(_ data: WaveScreenData) -> WaveSay? {
+        let say = make(data, isDragging: false, suggesting: false, maxLength: 90)
+        return say.mark == .none ? nil : say
+    }
+
     static func make(_ data: WaveScreenData, isDragging: Bool, suggesting: Bool, maxLength: Int? = nil) -> WaveSay {
         if let failure = data.failure {
             return WaveSay(label: "Сервер не отвечает", mark: .failure,

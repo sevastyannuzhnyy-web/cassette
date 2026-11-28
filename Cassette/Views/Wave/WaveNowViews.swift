@@ -155,7 +155,7 @@ struct WaveProgressRow: View {
     }
 }
 
-/// Строка управления: не нравится, назад, play, дальше, лайк. Стоит на одном месте в любом состоянии.
+/// Строка управления: не нравится (только у волны), назад, play, дальше, лайк. Стоит на одном месте в любом состоянии.
 struct WaveTransportControls: View {
     let data: WaveScreenData
     let actions: WaveActions
@@ -169,7 +169,13 @@ struct WaveTransportControls: View {
         let failed = data.failure != nil
         let ready = data.isReady && data.current != nil
         HStack {
-            iconButton("nosign", label: "Не нравится", enabled: ready, action: actions.dislike)
+            if data.isWave {
+                iconButton("nosign", label: "Не нравится", enabled: ready, action: actions.dislike)
+            } else {
+                // Не волна: «Не нравится» некуда слать, место остаётся, чтобы play стоял по центру.
+                Color.clear.frame(width: WaveMetrics.buttonSize, height: WaveMetrics.buttonSize)
+                    .accessibilityHidden(true)
+            }
             Spacer()
             iconButton("backward.fill", label: "Назад", enabled: ready && data.isPlayingWave, size: 22,
                        hint: notPlayingHint, action: actions.previous)

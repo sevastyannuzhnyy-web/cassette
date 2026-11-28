@@ -832,9 +832,6 @@ private struct TrackInfoSection: View {
     var trackSwipe: TrackSwipeInteraction? = nil
 
     @Query private var favoriteMatches: [FavoriteRecord]
-    @Environment(ArtworkImageCache.self) private var artworkImageCache
-    @State private var songToAddToPlaylist: DisplayableSong?
-    @State private var showAlbumSheet = false
 
     init(
         playerState: PlayerState,
@@ -877,7 +874,7 @@ private struct TrackInfoSection: View {
                             }
                         }
                     } label: {
-                        Image(systemName: isFavorite ? "star.fill" : "star")
+                        Image(systemName: isFavorite ? "heart.fill" : "heart")
                             .font(.title3)
                             .foregroundStyle(contentColor)
                             .cassetteHeroButton(size: 44)
@@ -887,68 +884,13 @@ private struct TrackInfoSection: View {
                     .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Add to Favorites")
                 }
 
-                Menu {
-                    if !playerState.isLiveStream {
-                        Button("Go to Album", systemImage: "square.stack") {
-                            guard playerState.currentTrack?.albumId != nil else { return }
-                            showAlbumSheet = true
-                        }
-                        .disabled(playerState.currentTrack?.albumId == nil || !isOnline)
-                        Button("Go to Artist", systemImage: "music.mic") {
-                            goToArtist()
-                        }
-                        .disabled(playerState.currentTrack?.artist == nil || !isOnline)
-                        Divider()
-                        Button("Add to Playlist...", systemImage: "music.note.list") {
-                            songToAddToPlaylist = playerState.currentTrack
-                        }
-                        .disabled(!isOnline || playerState.currentTrack == nil)
-                        Divider()
-                        if let track = playerState.currentTrack {
-                            SongShareButton(song: track)
-                            Divider()
-                        }
-                        Button("Instant Mix", systemImage: instantMixSymbol) {
-                            guard let track = playerState.currentTrack else { return }
-                            startInstantMix(from: .song(id: track.id), using: container, startingWith: track)
-                        }
-                        .disabled(!isOnline || playerState.currentTrack == nil)
-                        Divider()
-                    }
-                    Button {
-                        Task { await SmartShuffleControl.toggle(container) }
-                    } label: {
-                        // The exit the mode never had: reachable from the player itself rather
-                        // than only by starting something else from the library.
-                        Label(playerState.isSmartShuffleActive ? "Exit Smart Shuffle" : "Smart Shuffle",
-                              systemImage: playerState.isSmartShuffleActive ? "sparkles" : "shuffle.circle")
-                    }
-                } label: {
+                PlayerTrackMenu(playerState: playerState, container: container) {
                     Image(systemName: "ellipsis")
                         .font(.title3)
                         .foregroundStyle(contentColor)
                         .cassetteHeroButton(size: 44)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("More options")
             }
-        }
-        .sheet(isPresented: $showAlbumSheet) {
-            if let track = playerState.currentTrack,
-               let albumId = track.albumId,
-               let albumName = track.albumName {
-                #if os(macOS)
-                AlbumDetailMacOS(albumId: albumId, albumName: albumName, coverArtId: track.coverArtId)
-                #else
-                NavigationStack {
-                    AlbumDetailView(albumId: albumId, albumName: albumName, coverArtId: track.coverArtId)
-                }
-                #endif
-            }
-        }
-        .sheet(item: $songToAddToPlaylist) { song in
-            AddToPlaylistSheet(song: song)
-                .environment(artworkImageCache)
         }
     }
 
@@ -1050,20 +992,111 @@ private struct TrackInfoSection: View {
     /// `.cassetteNavigateToArtist`), mirroring macOS. Prefers the track's own `artistId`;
     /// falls back to a name search only when the track has no artistId (incomplete metadata).
     private func goToArtist() {
-        guard let track = playerState.currentTrack else { return }
-        if track.artistId != nil {
-            postNavigateToArtist(track: track)
-            return
-        }
-        guard let name = track.artist else { return }
-        Task {
-            guard let c = container,
-                  let result = try? await c.libraryService.search(name),
-                  let found = result.artist?.first else { return }
-            postNavigateToArtist(artistId: found.id, artistName: found.name, coverArtId: found.coverArt)
-        }
+        goToPlayingArtist(playerState: playerState, container: container)
     }
 
+}
+
+@MainActor
+private func goToPlayingArtist(playerState: PlayerState, container: AppContainer?) {
+    guard let track = playerState.currentTrack else { return }
+    if track.artistId != nil {
+        postNavigateToArtist(track: track)
+        return
+    }
+    guard let name = track.artist else { return }
+    Task {
+        guard let c = container,
+              let result = try? await c.libraryService.search(name),
+              let found = result.artist?.first else { return }
+        postNavigateToArtist(artistId: found.id, artistName: found.name, coverArtId: found.coverArt)
+    }
+}
+
+// MARK: - «…» menu of the playing track
+
+/// The player's «…» menu: album, artist, playlist, share, instant mix, smart shuffle. Shared by the
+/// full player and the iPhone wave-style player; `whyThisTrack` adds the wave's explanation item.
+struct PlayerTrackMenu<MenuLabel: View>: View {
+    let playerState: PlayerState
+    let container: AppContainer?
+    var whyThisTrack: (() -> Void)? = nil
+    @ViewBuilder let label: () -> MenuLabel
+
+    @Environment(ArtworkImageCache.self) private var artworkImageCache
+    @State private var songToAddToPlaylist: DisplayableSong?
+    @State private var showAlbumSheet = false
+
+    private var isOnline: Bool { container?.serverState.isOnline == true }
+
+    var body: some View {
+        Menu {
+            if let whyThisTrack {
+                Button {
+                    whyThisTrack()
+                } label: {
+                    Label { Text(verbatim: "Почему этот трек") } icon: { Image(systemName: "questionmark.bubble") }
+                }
+                Divider()
+            }
+            if !playerState.isLiveStream {
+                Button("Go to Album", systemImage: "square.stack") {
+                    guard playerState.currentTrack?.albumId != nil else { return }
+                    showAlbumSheet = true
+                }
+                .disabled(playerState.currentTrack?.albumId == nil || !isOnline)
+                Button("Go to Artist", systemImage: "music.mic") {
+                    goToPlayingArtist(playerState: playerState, container: container)
+                }
+                .disabled(playerState.currentTrack?.artist == nil || !isOnline)
+                Divider()
+                Button("Add to Playlist...", systemImage: "music.note.list") {
+                    songToAddToPlaylist = playerState.currentTrack
+                }
+                .disabled(!isOnline || playerState.currentTrack == nil)
+                Divider()
+                if let track = playerState.currentTrack {
+                    SongShareButton(song: track)
+                    Divider()
+                }
+                Button("Instant Mix", systemImage: instantMixSymbol) {
+                    guard let track = playerState.currentTrack else { return }
+                    startInstantMix(from: .song(id: track.id), using: container, startingWith: track)
+                }
+                .disabled(!isOnline || playerState.currentTrack == nil)
+                Divider()
+            }
+            Button {
+                Task { await SmartShuffleControl.toggle(container) }
+            } label: {
+                // The exit the mode never had: reachable from the player itself rather
+                // than only by starting something else from the library.
+                Label(playerState.isSmartShuffleActive ? "Exit Smart Shuffle" : "Smart Shuffle",
+                      systemImage: playerState.isSmartShuffleActive ? "sparkles" : "shuffle.circle")
+            }
+        } label: {
+            label()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More options")
+        .sheet(isPresented: $showAlbumSheet) {
+            if let track = playerState.currentTrack,
+               let albumId = track.albumId,
+               let albumName = track.albumName {
+                #if os(macOS)
+                AlbumDetailMacOS(albumId: albumId, albumName: albumName, coverArtId: track.coverArtId)
+                #else
+                NavigationStack {
+                    AlbumDetailView(albumId: albumId, albumName: albumName, coverArtId: track.coverArtId)
+                }
+                #endif
+            }
+        }
+        .sheet(item: $songToAddToPlaylist) { song in
+            AddToPlaylistSheet(song: song)
+                .environment(artworkImageCache)
+        }
+    }
 }
 
 
@@ -1365,7 +1398,7 @@ private struct BottomToolbar: View {
 }
 
 #if canImport(UIKit)
-private struct AirPlayRouteButton: UIViewRepresentable {
+struct AirPlayRouteButton: UIViewRepresentable {
     var tintColor: Color = Color.white.opacity(0.7)
 
     func makeUIView(context: Context) -> AVRoutePickerView {
@@ -1380,7 +1413,7 @@ private struct AirPlayRouteButton: UIViewRepresentable {
     }
 }
 #else
-private struct AirPlayRouteButton: View {
+struct AirPlayRouteButton: View {
     var tintColor: Color = Color.white.opacity(0.7)
 
     var body: some View {
@@ -1394,7 +1427,7 @@ private struct AirPlayRouteButton: View {
 
 // MARK: - Volume
 
-private struct VolumeSection: View {
+struct VolumeSection: View {
     let contentColor: Color
     let secondaryContentColor: Color
 
