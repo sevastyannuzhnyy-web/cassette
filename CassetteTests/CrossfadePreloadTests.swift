@@ -233,6 +233,12 @@ struct PrefetchStepTests {
         #expect(step(next: "c", planned: "b") == .start(songId: "c"))
     }
 
+    @Test("трек ещё переключается (индекс новый, позиция старого): не планировать, план сбросит старт трека")
+    func midSwitchWaits() {
+        #expect(PlayerService.prefetchStep(position: 63, remaining: 100, crossfadeDuration: 0, nextSongId: "c",
+                                           plannedSongId: nil, isSwitchingTrack: true) == .wait)
+    }
+
     @Test("следующего больше нет: начатую загрузку отменить, нечего — ждать")
     func queueEmptied() {
         #expect(step(next: nil, planned: "b") == .cancel)
