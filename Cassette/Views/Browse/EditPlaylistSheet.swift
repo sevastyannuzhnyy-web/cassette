@@ -391,7 +391,7 @@ struct EditPlaylistSheet: View {
             onDeleted()
         } catch {
             Logger.playlist.error("EditPlaylistSheet: delete failed: \(error)")
-            c.toastService.showError("Failed to delete playlist")
+            c.toastService.showError(String(localized: "Failed to delete playlist"))
         }
     }
 }

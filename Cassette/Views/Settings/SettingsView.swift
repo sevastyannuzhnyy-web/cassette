@@ -287,7 +287,7 @@ struct CacheSectionView: View {
 
     private func usageDescription(maxTracks: Int) -> String {
         let bytesString = ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .file)
-        return "\(bytesString) · \(trackCount)/\(maxTracks) tracks"
+        return "\(bytesString) · \(trackCount) из \(maxTracks) песен"
     }
 
     private func refreshUsage() async {

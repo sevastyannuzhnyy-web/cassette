@@ -22,12 +22,11 @@ enum SmartShuffleControl {
         }
     }
 
-    /// Kept as plain strings, exactly as the three copies had them: these were never localized,
-    /// and wrapping them now would add catalog keys this change has no reason to introduce.
+    /// Приложение только на русском, поэтому строки прямо здесь, без ключей каталога.
     static func errorMessage(from error: Error) -> String {
         if case CassetteError.smartShuffleEmpty = error {
-            return "Smart Shuffle unavailable — try playing some tracks first or download more music for offline use."
+            return "Умное перемешивание недоступно: сначала послушай что-нибудь или скачай больше музыки."
         }
-        return "Smart Shuffle failed. Please try again."
+        return "Не удалось включить умное перемешивание. Попробуй ещё раз."
     }
 }

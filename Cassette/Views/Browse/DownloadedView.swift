@@ -111,7 +111,7 @@ private struct DownloadedContent: View {
                                         Text(playlist.name)
                                             .font(.cassetteCellTitle)
                                             .lineLimit(1)
-                                        Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (incomplete)")")
+                                        Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (не полностью)")")
                                             .font(.cassetteCaption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -170,7 +170,7 @@ private struct DownloadedContent: View {
                                         Text(playlist.name)
                                             .font(.cassetteCellTitle)
                                             .lineLimit(1)
-                                        Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (incomplete)")")
+                                        Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (не полностью)")")
                                             .font(.cassetteCaption)
                                             .foregroundStyle(.secondary)
                                     }

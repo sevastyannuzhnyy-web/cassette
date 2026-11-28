@@ -193,7 +193,7 @@ struct QueueView: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Repeat: \(playerState.repeatMode == .one ? "One" : playerState.repeatMode == .off ? "Off" : "All")")
+            .accessibilityLabel("Repeat: \(playerState.repeatMode == .one ? "одна песня" : playerState.repeatMode == .off ? "выключен" : "всё")")
 
             Button {
                 HapticFeedback.light.trigger()

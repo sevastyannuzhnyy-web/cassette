@@ -705,9 +705,9 @@ struct ArtistDetailView: View {
             let tracks = try await c.libraryService.fetchAllTracks(forArtistID: artist.id)
             try await c.playerService.playShuffled(tracks: tracks)
         } catch CassetteError.artistTracksUnavailable {
-            c.toastService.showError("Unable to load artist tracks. Please check your connection and try again.")
+            c.toastService.showError(String(localized: "Unable to load artist tracks. Please check your connection and try again."))
         } catch {
-            c.toastService.showError("Playback failed. Please try again.")
+            c.toastService.showError(String(localized: "Playback failed. Please try again."))
         }
     }
 

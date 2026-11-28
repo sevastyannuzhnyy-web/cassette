@@ -278,7 +278,7 @@ final class PlaylistDetailViewModel {
             playlistOrder = previousOrder
             applySort()
             Logger.playlist.error("PlaylistDetailViewModel: remove track failed: \(error)")
-            toastService.showError("Failed to remove track")
+            toastService.showError(String(localized: "Failed to remove track"))
         }
     }
 
@@ -296,7 +296,7 @@ final class PlaylistDetailViewModel {
             playlistOrder = previousOrder
             applySort()
             Logger.playlist.error("PlaylistDetailViewModel: reorder failed: \(error)")
-            toastService.showError("Failed to reorder tracks")
+            toastService.showError(String(localized: "Failed to reorder tracks"))
         }
     }
 }

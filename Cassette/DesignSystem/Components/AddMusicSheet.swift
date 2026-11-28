@@ -119,17 +119,17 @@ struct AddMusicSheet: View {
     private var libraryRoot: some View {
         List {
             Section {
-                AddMusicLibraryRow(title: "Playlists", systemImage: "music.note.list", route: .allPlaylists)
-                AddMusicLibraryRow(title: "Albums", systemImage: "square.stack", route: .allAlbums)
-                AddMusicLibraryRow(title: "Artists", systemImage: "music.mic", route: .allArtists)
-                AddMusicLibraryRow(title: "Favorites", systemImage: "star.fill", route: .favorites)
-                AddMusicLibraryRow(title: "Downloads", systemImage: "arrow.down.circle.fill", route: .downloads)
+                AddMusicLibraryRow(title: String(localized: "Playlists"), systemImage: "music.note.list", route: .allPlaylists)
+                AddMusicLibraryRow(title: String(localized: "Albums"), systemImage: "square.stack", route: .allAlbums)
+                AddMusicLibraryRow(title: String(localized: "Artists"), systemImage: "music.mic", route: .allArtists)
+                AddMusicLibraryRow(title: String(localized: "Favorites"), systemImage: "star.fill", route: .favorites)
+                AddMusicLibraryRow(title: String(localized: "Downloads"), systemImage: "arrow.down.circle.fill", route: .downloads)
             } header: {
                 Text("Library").font(.cassetteSectionTitle).textCase(nil).foregroundStyle(.primary)
             }
             Section {
-                AddMusicLibraryRow(title: "Recently Added", systemImage: "clock", route: .recentlyAdded)
-                AddMusicLibraryRow(title: "Recently Played", systemImage: "play.circle", route: .recentlyPlayed)
+                AddMusicLibraryRow(title: String(localized: "Recently Added"), systemImage: "clock", route: .recentlyAdded)
+                AddMusicLibraryRow(title: String(localized: "Recently Played"), systemImage: "play.circle", route: .recentlyPlayed)
             }
         }
     }
@@ -137,12 +137,12 @@ struct AddMusicSheet: View {
     @ViewBuilder
     private func destination(for route: AddMusicRoute) -> some View {
         switch route {
-        case .allAlbums:        AddMusicAlbumList(mode: .all, title: "Albums")
-        case .recentlyAdded:    AddMusicAlbumList(mode: .recentlyAdded, title: "Recently Added")
-        case .recentlyPlayed:   AddMusicAlbumList(mode: .recentlyPlayed, title: "Recently Played")
+        case .allAlbums:        AddMusicAlbumList(mode: .all, title: String(localized: "Albums"))
+        case .recentlyAdded:    AddMusicAlbumList(mode: .recentlyAdded, title: String(localized: "Recently Added"))
+        case .recentlyPlayed:   AddMusicAlbumList(mode: .recentlyPlayed, title: String(localized: "Recently Played"))
         case .allArtists:       AddMusicArtistList()
         case .allPlaylists:     AddMusicPlaylistList()
-        case .favorites:        AddMusicSongPicker(source: .favorites, title: "Favorites")
+        case .favorites:        AddMusicSongPicker(source: .favorites, title: String(localized: "Favorites"))
         case .downloads:        AddMusicDownloadsList()
         case let .albumSongs(id, name):    AddMusicSongPicker(source: .album(id: id), title: name)
         case let .artistAlbums(id, name):  AddMusicArtistAlbumList(artistId: id, title: name)
@@ -648,7 +648,7 @@ enum AddMusicCommitter {
             try await container.playlistService.reorderTracks(playlistId: playlistId, orderedSongIds: finalIds)
         } catch {
             Logger.playlist.error("[ADD-MUSIC] atomic replace failed: \(error, privacy: .public)")
-            container.toastService.showError("Couldn't add to playlist")
+            container.toastService.showError(String(localized: "Couldn't add to playlist"))
             return
         }
 

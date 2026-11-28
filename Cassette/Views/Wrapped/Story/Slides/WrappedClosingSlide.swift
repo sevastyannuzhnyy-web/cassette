@@ -39,8 +39,8 @@ struct WrappedClosingSlide: View {
 
                 HStack(spacing: CassetteSpacing.m) {
                     statCard(value: data.totalSecondsListened.wrappedCompactLabel(), label: String(localized: "listened"))
-                    statCard(value: "\(data.totalTracksPlayed)", label: data.totalTracksPlayed == 1 ? String(localized: "play") : String(localized: "plays"))
-                    statCard(value: "\(data.totalUniqueArtists)", label: data.totalUniqueArtists == 1 ? String(localized: "artist") : String(localized: "artists"))
+                    statCard(value: "\(data.totalTracksPlayed)", label: data.totalTracksPlayed.ruForm("прослушивание", "прослушивания", "прослушиваний"))
+                    statCard(value: "\(data.totalUniqueArtists)", label: data.totalUniqueArtists.ruForm("исполнитель", "исполнителя", "исполнителей"))
                 }
                 .padding(.horizontal, CassetteSpacing.xl)
 

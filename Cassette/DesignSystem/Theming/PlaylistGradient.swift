@@ -20,12 +20,12 @@ enum PlaylistGradientShape: String, CaseIterable, Codable, Sendable, Identifiabl
 
     var displayName: String {
         switch self {
-        case .verticalFade:  return "Fade"
-        case .diagonalSheen: return "Sheen"
-        case .radialGlow:    return "Glow"
-        case .angularSweep:  return "Sweep"
-        case .duotone:       return "Duotone"
-        case .mesh:          return "Mesh"
+        case .verticalFade:  return "Затухание"
+        case .diagonalSheen: return "Блик"
+        case .radialGlow:    return "Свечение"
+        case .angularSweep:  return "Вихрь"
+        case .duotone:       return "Два тона"
+        case .mesh:          return "Сетка"
         }
     }
 }

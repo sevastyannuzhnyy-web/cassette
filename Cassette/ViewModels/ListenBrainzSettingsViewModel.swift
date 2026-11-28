@@ -145,7 +145,7 @@ final class ListenBrainzSettingsViewModel {
         let rawURL = serverURLInput.isEmpty ? ListenBrainzService.defaultScrobblingServerURL : serverURLInput
         let normalized = ListenBrainzService.normalizeServerURL(rawURL)
         guard let url = URL(string: normalized), url.scheme != nil else {
-            scrobblingConnectionState = .failed(message: "Invalid server URL. Use a full URL, e.g. https://api.listenbrainz.org")
+            scrobblingConnectionState = .failed(message: "Неверный адрес сервера. Нужен полный адрес, например https://api.listenbrainz.org")
             return
         }
         do {
@@ -157,7 +157,7 @@ final class ListenBrainzSettingsViewModel {
         } catch let error as ListenBrainzError {
             scrobblingConnectionState = .failed(message: userFacingScrobblingMessage(for: error))
         } catch {
-            scrobblingConnectionState = .failed(message: "An unexpected error occurred. Please try again.")
+            scrobblingConnectionState = .failed(message: "Что-то пошло не так. Попробуй ещё раз.")
         }
     }
 
@@ -191,20 +191,20 @@ final class ListenBrainzSettingsViewModel {
         case .invalidUsername:
             return String(localized: "That doesn't look like a username — check for spaces or a slash.")
         case .userNotFound:
-            return "No ListenBrainz user found with this username."
+            return "На ListenBrainz нет пользователя с таким логином."
         case .rateLimited(let retryAfter):
             if let seconds = retryAfter {
-                return "Too many requests. Please try again in \(Int(seconds)) seconds."
+                return String(localized: "Too many requests. Please wait \(Int(seconds)) seconds before trying again.")
             }
-            return "Too many requests. Please try again in a moment."
+            return String(localized: "Too many requests. Please wait before trying again.")
         case .network:
-            return "Couldn't reach ListenBrainz. Check your connection and try again."
+            return "ListenBrainz недоступен. Проверь подключение и попробуй снова."
         case .unauthorized:
-            return "Authentication failed."
+            return String(localized: "Authentication failed.")
         case .httpError(let code):
-            return "ListenBrainz returned an unexpected error (\(code))."
+            return "ListenBrainz вернул неожиданную ошибку (\(code))."
         case .decoding:
-            return "Couldn't parse response from ListenBrainz."
+            return "Не удалось разобрать ответ ListenBrainz."
         }
     }
 
@@ -213,20 +213,20 @@ final class ListenBrainzSettingsViewModel {
     private func userFacingScrobblingMessage(for error: ListenBrainzError) -> String {
         switch error {
         case .unauthorized:
-            return "Token is invalid or has been revoked. Check your ListenBrainz account settings."
+            return "Токен неверный или отозван. Проверь настройки аккаунта ListenBrainz."
         case .network:
-            return "Couldn't reach the server. Check your connection and URL."
+            return "Сервер недоступен. Проверь подключение и адрес."
         case .rateLimited(let retryAfter):
             if let seconds = retryAfter {
-                return "Too many requests. Please try again in \(Int(seconds)) seconds."
+                return String(localized: "Too many requests. Please wait \(Int(seconds)) seconds before trying again.")
             }
-            return "Too many requests. Please try again in a moment."
+            return String(localized: "Too many requests. Please wait before trying again.")
         case .httpError(let code):
-            return "Server returned an unexpected error (\(code))."
+            return "Сервер вернул неожиданную ошибку (\(code))."
         case .decoding:
-            return "Couldn't parse the server response."
+            return String(localized: "Unable to parse the server response.")
         default:
-            return "Validation failed. Please check the token and URL."
+            return "Проверка не прошла. Проверь токен и адрес."
         }
     }
 }

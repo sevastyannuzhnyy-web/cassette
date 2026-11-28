@@ -39,11 +39,11 @@ final class CreatePlaylistViewModel {
                 name: trimmedName,
                 description: trimmedDesc.isEmpty ? nil : trimmedDesc
             )
-            toastService.showSuccess("Playlist created")
+            toastService.showSuccess(String(localized: "Playlist created"))
             return playlist
         } catch {
             Logger.playlist.error("Failed to create playlist: \(error)")
-            toastService.showError("Failed to create playlist. Try again.")
+            toastService.showError(String(localized: "Failed to create playlist. Try again."))
             return nil
         }
     }

@@ -16,10 +16,10 @@ nonisolated struct PinnedEntry: TimelineEntry {
 
     static var placeholder: PinnedEntry {
         let items = [
-            SharedPinnedItem(id: "p1", kind: .album,    title: "Album Title",    subtitle: "Artist", coverArtFilename: nil),
-            SharedPinnedItem(id: "p2", kind: .playlist, title: "My Playlist",    subtitle: "4 tracks", coverArtFilename: nil),
-            SharedPinnedItem(id: "p3", kind: .album,    title: "Another Album",  subtitle: "Artist", coverArtFilename: nil),
-            SharedPinnedItem(id: "p4", kind: .album,    title: "Fourth Item",    subtitle: "Artist", coverArtFilename: nil),
+            SharedPinnedItem(id: "p1", kind: .album,    title: "Альбом",    subtitle: "Исполнитель", coverArtFilename: nil),
+            SharedPinnedItem(id: "p2", kind: .playlist, title: "Мой плейлист",    subtitle: "4 песни", coverArtFilename: nil),
+            SharedPinnedItem(id: "p3", kind: .album,    title: "Другой альбом",  subtitle: "Исполнитель", coverArtFilename: nil),
+            SharedPinnedItem(id: "p4", kind: .album,    title: "Ещё альбом",    subtitle: "Исполнитель", coverArtFilename: nil),
         ]
         return PinnedEntry(date: Date(), items: items, coverImages: [:])
     }

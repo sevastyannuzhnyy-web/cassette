@@ -6,6 +6,10 @@
 	<array>
 		<string>app.cassette.wrapped.monthly-update</string>
 	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ru</string>
+	</array>
 	<key>CFBundleGetInfoString</key>
 	<string></string>
 	<key>CFBundleURLTypes</key>
@@ -65,7 +69,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Cassette pin</string>
+			<string>Закреп Cassette</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.seva.cassette.pin-ref</string>
 		</dict>
@@ -75,7 +79,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Cassette rail pin</string>
+			<string>Закреп рейки Cassette</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.seva.cassette.rail-pin</string>
 		</dict>

@@ -24,8 +24,8 @@ struct AllFreshReleasesView: View {
 
     private static let monthFormatter: DateFormatter = {
         let f = DateFormatter()
+        // LLLL: месяц в именительном («ноябрь 2026»), локаль приложения.
         f.dateFormat = "LLLL yyyy"
-        f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = .current
         return f
     }()

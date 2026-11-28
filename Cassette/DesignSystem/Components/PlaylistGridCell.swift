@@ -64,7 +64,7 @@ struct PlaylistGridCell: View {
             itemType: .playlist,
             itemId: playlist.id,
             displayName: playlist.name,
-            displaySubtitle: "Playlist",
+            displaySubtitle: String(localized: "Playlist"),
             coverArtId: playlist.coverArt,
             coverImage: coverImage,
             onDelete: { showDeleteConfirm = true }
@@ -79,10 +79,10 @@ struct PlaylistGridCell: View {
                 do {
                     try await container.playlistService.deletePlaylist(id: playlist.id, purgeDownloads: purgeDownloads)
                     onActionCompleted?()
-                    container.toastService.showConfirmation("Playlist deleted")
+                    container.toastService.showConfirmation(String(localized: "Playlist deleted"))
                 } catch {
                     Logger.playlist.error("[PLAYLIST] delete failed id=\(playlist.id, privacy: .public): \(error, privacy: .public)")
-                    container.toastService.showError("Couldn't delete playlist. Please try again.")
+                    container.toastService.showError(String(localized: "Couldn't delete playlist. Please try again."))
                 }
             }
         }
