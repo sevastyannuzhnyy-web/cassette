@@ -13,7 +13,7 @@ struct WrappedRecapMonthCard: View {
 
     private static let monthFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.dateFormat = "MMMM"
+        f.dateFormat = "LLLL"
         f.locale = .current
         return f
     }()
@@ -41,7 +41,7 @@ struct WrappedRecapMonthCard: View {
     private var subtitle: String {
         switch period {
         case .month(let y, _): return String(y)
-        case .year: return "Year in Review"
+        case .year: return "Итоги года"
         }
     }
 

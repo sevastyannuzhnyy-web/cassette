@@ -193,7 +193,7 @@ struct PlaylistDetailMacOS: View {
                 vm?.name = trimmedName
             } catch {
                 Logger.playlist.warning("PlaylistDetailMacOS: rename failed: \(error)")
-                c.toastService.showError("Failed to rename playlist")
+                c.toastService.showError(String(localized: "Failed to rename playlist"))
             }
         }
 
@@ -202,7 +202,7 @@ struct PlaylistDetailMacOS: View {
                 try await c.playlistService.updateDescription(id: playlistId, description: trimmedDesc)
             } catch {
                 Logger.playlist.warning("PlaylistDetailMacOS: description update failed: \(error)")
-                c.toastService.showError("Failed to update description")
+                c.toastService.showError(String(localized: "Failed to update description"))
             }
         }
 
@@ -217,7 +217,7 @@ struct PlaylistDetailMacOS: View {
             dismiss()
         } catch {
             Logger.playlist.error("PlaylistDetailMacOS: delete failed: \(error, privacy: .public)")
-            c.toastService.showError("Failed to delete playlist")
+            c.toastService.showError(String(localized: "Failed to delete playlist"))
         }
     }
 

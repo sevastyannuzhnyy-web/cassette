@@ -47,19 +47,19 @@ extension CassetteError: LocalizedError {
         case .downloadFailed(_, let error):
             return String(localized: "Download failed: \(error.localizedDescription)")
         case .keychainReadFailed(let status):
-            return "Keychain read failed (OSStatus \(status))."
+            return "Не удалось прочитать связку ключей (OSStatus \(status))."
         case .keychainWriteFailed(let status):
-            return "Keychain write failed (OSStatus \(status))."
+            return "Не удалось записать в связку ключей (OSStatus \(status))."
         case .keychainDeleteFailed(let status):
-            return "Keychain delete failed (OSStatus \(status))."
+            return "Не удалось удалить из связки ключей (OSStatus \(status))."
         case .invalidServerURL(let url):
-            return "Invalid server URL: \(url)"
+            return "Неверный адрес сервера: \(url)"
         case .invalidHeaderName(let key):
-            return "Header name '\(key)' contains characters not allowed by RFC 7230."
+            return "В имени заголовка «\(key)» есть символы, запрещённые RFC 7230."
         case .invalidHeaderValue(let key):
-            return "Header '\(key)' value contains invalid characters (\\r, \\n, or \\0 are not allowed)."
+            return "В значении заголовка «\(key)» есть запрещённые символы (\\r, \\n или \\0)."
         case .serverNotFound(let id):
-            return "No server found with ID \(id.uuidString)."
+            return "Сервер с ID \(id.uuidString) не найден."
         case .notImplemented:
             return String(localized: "This feature is not yet implemented.")
         case .offlineUnavailable(let id):

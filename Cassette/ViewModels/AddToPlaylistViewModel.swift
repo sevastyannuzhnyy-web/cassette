@@ -96,7 +96,7 @@ final class AddToPlaylistViewModel {
         do {
             try await playlistService.addTracks(playlistId: playlist.id, songs: [songObj])
             toastService.showConfirmation(
-                "1 song added",
+                String(localized: "1 song added"),
                 subtitle: playlist.name,
                 coverArtId: playlist.coverArt,
                 action: .navigateToPlaylist(id: playlist.id, name: playlist.name, coverArtId: playlist.coverArt)

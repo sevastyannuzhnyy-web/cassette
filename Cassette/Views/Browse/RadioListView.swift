@@ -73,7 +73,7 @@ struct RadioListView: View {
         do {
             try await playerService.playRadio(station)
         } catch {
-            container?.toastService.showError("Unable to play this radio station.")
+            container?.toastService.showError(String(localized: "Unable to play this radio station."))
             Logger.player.error("[RADIO] play failed: \(error, privacy: .public)")
         }
     }

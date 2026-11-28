@@ -338,10 +338,10 @@ struct ListenBrainzSettingsView: View {
 
     private func statusLabel(for status: ValidationStatus) -> String {
         switch status {
-        case .valid:      "Connected"
-        case .validating: "Validating…"
-        case .unknown:    "Validation pending"
-        case .invalid:    "Connection issue"
+        case .valid:      "Подключено"
+        case .validating: "Проверяю…"
+        case .unknown:    "Ещё не проверено"
+        case .invalid:    "Не подключается"
         }
     }
 }

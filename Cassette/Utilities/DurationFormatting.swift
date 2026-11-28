@@ -10,14 +10,14 @@ extension TimeInterval {
     func wrappedHeroFormat() -> (number: String, unit: String) {
         let totalMinutes = Int(self / 60)
         if totalMinutes < 60 {
-            return ("\(totalMinutes)", totalMinutes == 1 ? String(localized: "minute listened") : String(localized: "minutes listened"))
+            return ("\(totalMinutes)", totalMinutes.ruForm("минута музыки", "минуты музыки", "минут музыки"))
         }
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
         if minutes > 0 {
-            return ("\(hours)h \(minutes)m", String(localized: "listened"))
+            return ("\(hours) ч \(minutes) мин", String(localized: "listened"))
         }
-        return ("\(hours)", hours == 1 ? String(localized: "hour listened") : String(localized: "hours listened"))
+        return ("\(hours)", hours.ruForm("час музыки", "часа музыки", "часов музыки"))
     }
 
     /// Returns (number, unit) for Wrapped stat hero display — always in minutes.
@@ -29,16 +29,16 @@ extension TimeInterval {
         formatter.groupingSeparator = "\u{00A0}"
         formatter.groupingSize = 3
         let number = formatter.string(from: totalMinutes as NSNumber) ?? "\(totalMinutes)"
-        let unit = totalMinutes == 1 ? String(localized: "minute listened") : String(localized: "minutes listened")
+        let unit = totalMinutes.ruForm("минута музыки", "минуты музыки", "минут музыки")
         return (number, unit)
     }
 
-    /// Short compact label for secondary display ("42m", "2h 15m", "3h").
+    /// Short compact label for secondary display («42 мин», «2 ч 15 мин», «3 ч»).
     func wrappedCompactLabel() -> String {
         let totalMinutes = Int(self / 60)
-        if totalMinutes < 60 { return "\(totalMinutes)m" }
+        if totalMinutes < 60 { return "\(totalMinutes) мин" }
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
-        return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
+        return minutes > 0 ? "\(hours) ч \(minutes) мин" : "\(hours) ч"
     }
 }

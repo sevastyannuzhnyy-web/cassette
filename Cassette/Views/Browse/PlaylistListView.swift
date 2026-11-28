@@ -260,7 +260,7 @@ struct PlaylistListView: View {
                 try await container.serverService.setHiddenPlaylistKinds(serverId: serverId, kinds: [])
             } catch {
                 Logger.playlist.error("[PLAYLIST] could not clear the type filter: \(error, privacy: .public)")
-                container.toastService.showError("Couldn't change the filter. Please try again.")
+                container.toastService.showError(String(localized: "Couldn't change the filter. Please try again."))
             }
         }
     }
@@ -311,7 +311,7 @@ private struct OnlinePlaylistRow: View {
             itemType: .playlist,
             itemId: playlist.id,
             displayName: playlist.name,
-            displaySubtitle: "Playlist",
+            displaySubtitle: String(localized: "Playlist"),
             coverArtId: playlist.coverArt,
             coverImage: coverImage,
             onDelete: { showDeleteConfirm = true }
@@ -328,12 +328,12 @@ private struct OnlinePlaylistRow: View {
                     // safe to refresh the (server-fresh) list only AFTER a confirmed success.
                     try await container.playlistService.deletePlaylist(id: playlist.id, purgeDownloads: purgeDownloads)
                     onActionCompleted?()
-                    container.toastService.showConfirmation("Playlist deleted")
+                    container.toastService.showConfirmation(String(localized: "Playlist deleted"))
                 } catch {
                     // Server refused / unreachable: surface it and leave the playlist in place. Do NOT refresh
                     // or remove anything locally — the deletion never happened.
                     Logger.playlist.error("[PLAYLIST] delete failed id=\(playlist.id, privacy: .public): \(error, privacy: .public)")
-                    container.toastService.showError("Couldn't delete playlist. Please try again.")
+                    container.toastService.showError(String(localized: "Couldn't delete playlist. Please try again."))
                 }
             }
         }
@@ -459,7 +459,7 @@ private struct OfflinePlaylistRow: View {
             itemType: .playlist,
             itemId: playlist.playlistId,
             displayName: playlist.name,
-            displaySubtitle: "Playlist",
+            displaySubtitle: String(localized: "Playlist"),
             coverArtId: playlist.coverArtId,
             coverImage: coverImage
         )

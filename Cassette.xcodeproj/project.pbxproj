@@ -335,19 +335,11 @@
 				};
 			};
 			buildConfigurationList = DBA4A74C2F9BBFCB008BC5A9 /* Build configuration list for PBXProject "Cassette" */;
-			developmentRegion = en;
+			developmentRegion = ru;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				ru,
 				Base,
-				de,
-				el,
-				es,
-				fr,
-				it,
-				ja,
-				"zh-Hans",
-				"zh-Hant",
 			);
 			mainGroup = DBA4A7482F9BBFCB008BC5A9;
 			minimizedProjectReferenceProxies = 1;
@@ -616,9 +608,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Cassette;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Cassette needs to access your camera to take pictures for playlist artworks";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Cassette needs access to your local network to connect to your Navidrome or Subsonic server.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Cassette needs to access your library to upload pictures for playlists";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы снять обложку для плейлиста.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Локальная сеть нужна, чтобы подключиться к серверу Navidrome или Subsonic.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Фото нужны, чтобы поставить картинку на обложку плейлиста.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -685,9 +677,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Cassette;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Cassette needs to access your camera to take pictures for playlist artworks";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Cassette needs access to your local network to connect to your Navidrome or Subsonic server.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Cassette needs to access your library to upload pictures for playlists";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы снять обложку для плейлиста.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Локальная сеть нужна, чтобы подключиться к серверу Navidrome или Subsonic.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Фото нужны, чтобы поставить картинку на обложку плейлиста.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
