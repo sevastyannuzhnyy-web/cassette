@@ -589,14 +589,14 @@ struct FullPlayerView: View {
                         .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.large))
                         .shadow(color: .black.opacity(0.3), radius: 30, y: 10)
                         // Flatten the cover image + drop-shadow into ONE Metal-backed layer, so the morph, the
-                        // zoom (open + grabber-tap AND swipe-down close), and the isPlaying spring transform a
+                        // zoom (open + grabber-tap AND swipe-down close), and the isPlaying scale transform a
                         // cached bitmap instead of re-compositing the non-rectangular offscreen shadow pass every
                         // frame. Placed BEFORE matchedGeometry so the rasterized layer is what gets repositioned.
                         // Resting look unchanged (same pixels, rasterized at the cover's native resolution).
                         .drawingGroup()
                         .morphCover(!reduceMotion, in: morphNS, isSource: !isQueueVisible(playerState))
                         .scaleEffect(isPlaying ? 1.0 : 0.92)
-                        .animation(.spring(response: 0.5, dampingFraction: 0.7), value: isPlaying)
+                        .animation(.smooth(duration: 0.45), value: isPlaying)
                         .transition(.opacity)
                         .trackSkipSwipe(playerState: playerState)
                         .padding(.horizontal, coverHPadding)
@@ -877,6 +877,7 @@ private struct TrackInfoSection: View {
                         Image(systemName: isFavorite ? "heart.fill" : "heart")
                             .font(.title3)
                             .foregroundStyle(contentColor)
+                            .contentTransition(.symbolEffect(.replace))
                             .cassetteHeroButton(size: 44)
                     }
                     .buttonStyle(.plain)
@@ -1217,7 +1218,7 @@ struct ProgressSlider: View {
                     .animation(nil, value: value)
             }
             .frame(height: isDragging ? 12 : trackHeight)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isDragging)
+            .animation(.snappy(duration: 0.25), value: isDragging)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(
@@ -1311,6 +1312,7 @@ private struct PlaybackControlsView: View {
                 Image(systemName: showsPause ? "pause.fill" : "play.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(isPlaybackAvailable ? contentColor : contentColor.opacity(0.4))
+                    .contentTransition(.symbolEffect(.replace))
                     .frame(width: 80, height: 80)
             }
             .disabled(!isPlaybackAvailable)

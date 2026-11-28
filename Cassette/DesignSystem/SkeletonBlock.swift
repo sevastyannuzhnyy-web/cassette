@@ -12,6 +12,7 @@ struct SkeletonBlock: View {
     let height: CGFloat
     let cornerRadius: CGFloat
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPulsing = false
 
     init(width: CGFloat? = nil, height: CGFloat, cornerRadius: CGFloat = 6) {
@@ -25,9 +26,27 @@ struct SkeletonBlock: View {
             .fill(Color.primary.opacity(isPulsing ? 0.10 : 0.05))
             .frame(width: width, height: height)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
                     isPulsing = true
                 }
             }
+    }
+}
+
+/// A skeleton bar that occupies exactly one line of `font`, so the real text replaces it
+/// without the content below jumping when loading finishes.
+struct SkeletonTextLine: View {
+    let font: Font
+    let width: CGFloat
+    let barHeight: CGFloat
+
+    var body: some View {
+        Text(verbatim: " ")
+            .font(font)
+            .frame(width: width)
+            .opacity(0)
+            .overlay { SkeletonBlock(width: width, height: barHeight, cornerRadius: CassetteCornerRadius.xs) }
+            .accessibilityHidden(true)
     }
 }

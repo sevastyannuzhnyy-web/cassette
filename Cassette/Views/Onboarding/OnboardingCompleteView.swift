@@ -21,9 +21,7 @@ struct OnboardingCompleteView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 80))
                     .foregroundStyle(CassetteColors.accent)
-                    .scaleEffect(appeared ? 1 : 0.3)
-                    .opacity(appeared ? 1 : 0)
-                    .animation(.spring(duration: 0.6, bounce: 0.4), value: appeared)
+                    .onboardingEntrance(appeared, scale: 0.3)
 
                 Spacer().frame(height: CassetteSpacing.xxxxl)
 
@@ -32,26 +30,20 @@ struct OnboardingCompleteView: View {
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundStyle(CassetteColors.textPrimary)
                         .multilineTextAlignment(.center)
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 24)
-                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.2), value: appeared)
+                        .onboardingEntrance(appeared, delay: 0.2, offset: 24)
 
                     Text("Your library is waiting.\nTime to press play.")
                         .font(.system(.body, design: .rounded))
                         .foregroundStyle(CassetteColors.textSecondary)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 24)
-                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.3), value: appeared)
+                        .onboardingEntrance(appeared, delay: 0.3, offset: 24)
 
                     Text("You can adjust everything anytime in Settings.")
                         .font(.system(.footnote, design: .rounded))
                         .foregroundStyle(CassetteColors.textTertiary)
                         .multilineTextAlignment(.center)
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 24)
-                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.4), value: appeared)
+                        .onboardingEntrance(appeared, delay: 0.4, offset: 24)
                 }
                 .padding(.horizontal, CassetteSpacing.xxxl)
 
@@ -69,9 +61,7 @@ struct OnboardingCompleteView: View {
                 .tint(CassetteColors.accent)
                 .padding(.horizontal, CassetteSpacing.xxxl)
                 .padding(.bottom, CassetteSpacing.xxxl)
-                .opacity(appeared ? 1 : 0)
-                .offset(y: appeared ? 0 : 30)
-                .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.5), value: appeared)
+                .onboardingEntrance(appeared, delay: 0.5, offset: 30)
             }
 
             // Fade-to-black overlay — fully opaque before handoff to main app

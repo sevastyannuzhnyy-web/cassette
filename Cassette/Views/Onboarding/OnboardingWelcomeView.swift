@@ -24,9 +24,7 @@ struct OnboardingWelcomeView: View {
                 Spacer()
 
                 AnimatedCassetteHero()
-                    .opacity(appeared ? 1 : 0)
-                    .scaleEffect(appeared ? 1 : 0.7)
-                    .animation(.spring(duration: 0.6, bounce: 0.4), value: appeared)
+                    .onboardingEntrance(appeared, scale: 0.7)
 
                 Spacer().frame(height: CassetteSpacing.xxxxl)
 
@@ -36,18 +34,14 @@ struct OnboardingWelcomeView: View {
                         .foregroundStyle(CassetteColors.textPrimary)
                         .multilineTextAlignment(.center)
                         .lineSpacing(4)
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 24)
-                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.05), value: appeared)
+                        .onboardingEntrance(appeared, delay: 0.05, offset: 24)
 
                     Text("Stream your library from your own server.\nNo subscriptions. No big tech.")
                         .font(.system(.body, design: .rounded))
                         .foregroundStyle(CassetteColors.textSecondary)
                         .multilineTextAlignment(.center)
                         .lineSpacing(3)
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 24)
-                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.1), value: appeared)
+                        .onboardingEntrance(appeared, delay: 0.1, offset: 24)
                 }
                 .padding(.horizontal, CassetteSpacing.xxxl)
 
@@ -56,9 +50,7 @@ struct OnboardingWelcomeView: View {
                 getStartedButton
                     .padding(.horizontal, CassetteSpacing.xxxl)
                     .padding(.bottom, CassetteSpacing.xxxl)
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 30)
-                    .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.2), value: appeared)
+                    .onboardingEntrance(appeared, delay: 0.2, offset: 30)
             }
         }
         .onAppear {
@@ -108,6 +100,7 @@ struct OnboardingWelcomeView: View {
 
 private struct AnimatedCassetteHero: View {
     @State private var reelAngle: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let w: CGFloat = 200
     private let h: CGFloat = 130
@@ -147,6 +140,7 @@ private struct AnimatedCassetteHero: View {
                 .frame(width: w, height: h)
         }
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(.linear(duration: 3.5).repeatForever(autoreverses: false)) {
                 reelAngle = 360
             }

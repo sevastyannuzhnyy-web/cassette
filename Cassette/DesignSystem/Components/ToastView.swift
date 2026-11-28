@@ -138,7 +138,7 @@ struct ToastOverlay: ViewModifier {
                     .ignoresSafeArea(.container, edges: .top)
                 }
             }
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: toastService.current)
+            .animation(.smooth(duration: 0.4), value: toastService.current)
     }
 
     private func pill(_ toast: ToastService.Toast, edge: Edge) -> some View {

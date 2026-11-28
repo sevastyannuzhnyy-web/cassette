@@ -24,17 +24,18 @@ struct CrossfadeSettingsSection: View {
                 in: 0...5,
                 step: 0.5
             ) {
-                HStack {
-                    Label {
+                // Label as the row's direct label keeps icon and title on the list's columns.
+                Label {
+                    HStack {
                         Text("Duration")
-                    } icon: {
-                        SettingsIcon(systemImage: "waveform.and.magnifyingglass", color: .teal)
+                        Spacer()
+                        Text(crossfadeDurationLabel(duration))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .font(.body.weight(.medium))
                     }
-                    Spacer()
-                    Text(crossfadeDurationLabel(duration))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .font(.body.weight(.medium))
+                } icon: {
+                    SettingsIcon(systemImage: "waveform.and.magnifyingglass", color: .teal)
                 }
             }
 
@@ -54,6 +55,8 @@ struct CrossfadeSettingsSection: View {
                 }
             }
         }
+        // The gapless row slides in instead of popping when crossfade turns on or off.
+        .animation(.smooth(duration: 0.25), value: duration > 0)
     }
 
     private func crossfadeDurationLabel(_ seconds: Double) -> String {

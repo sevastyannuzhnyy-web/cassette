@@ -141,6 +141,7 @@ struct MiniPlayerAccessoryView: View {
                             Image(systemName: "forward.fill")
                                 .font(.title3)
                                 .foregroundStyle(typoColor)
+                                .frame(width: 36, height: 36)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Skip to next")
@@ -190,10 +191,13 @@ struct MiniPlayerAccessoryView: View {
                 }
             }
         } label: {
+            // Fixed box: play.fill and pause.fill differ in width, so the skip button would shift on toggle.
             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                 .font(.title3)
                 .foregroundStyle(typoColor)
                 .opacity(isAvailable ? 1.0 : 0.3)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 36, height: 36)
         }
         .buttonStyle(.borderless)
         .disabled(!isAvailable)
@@ -249,7 +253,7 @@ struct MiniPlayerAccessoryView: View {
             let entryOffset: CGFloat = goNext ? 300 : -300
             await MainActor.run {
                 dragOffset = entryOffset
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                withAnimation(.snappy(duration: 0.35)) {
                     dragOffset = 0
                 }
                 isAnimatingSwipe = false
@@ -258,7 +262,7 @@ struct MiniPlayerAccessoryView: View {
     }
 
     private func bounceback() {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+        withAnimation(.snappy(duration: 0.3)) {
             dragOffset = 0
         }
     }

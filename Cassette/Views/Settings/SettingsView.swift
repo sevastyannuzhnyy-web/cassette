@@ -153,7 +153,9 @@ struct SettingsIcon: View {
             .foregroundStyle(.white)
             .frame(width: 28, height: 28)
             .background(color)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.s))
+            // Decorative: the row's text names the setting.
+            .accessibilityHidden(true)
     }
 }
 
@@ -192,17 +194,19 @@ struct CacheSectionView: View {
                     ),
                     in: 1...10
                 ) {
-                    HStack {
-                        Label {
+                    // The Label is the row's direct label, so its icon and title sit on the same
+                    // columns as the other rows; wrapped in an HStack it was shifted.
+                    Label {
+                        HStack {
                             Text("Max tracks")
-                        } icon: {
-                            SettingsIcon(systemImage: "tray.full.fill", color: Color.cassetteAccent)
+                            Spacer()
+                            Text("\(maxTracks)")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                                .font(.body.weight(.medium))
                         }
-                        Spacer()
-                        Text("\(maxTracks)")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .font(.body.weight(.medium))
+                    } icon: {
+                        SettingsIcon(systemImage: "tray.full.fill", color: Color.cassetteAccent)
                     }
                 }
             }
@@ -242,10 +246,8 @@ struct CacheSectionView: View {
                 Task { await clearCache() }
             } label: {
                 if isClearing {
-                    HStack(spacing: CassetteSpacing.s) {
-                        ProgressView().scaleEffect(0.8)
-                        Text("Clearing…")
-                    }
+                    // Same Label layout as the idle row, so the title does not jump left while clearing.
+                    Label { Text("Clearing…") } icon: { ProgressView().controlSize(.small) }
                 } else {
                     Label("Clear cache", systemImage: "trash.fill")
                 }
@@ -256,10 +258,8 @@ struct CacheSectionView: View {
                 Task { await clearArtworkCache() }
             } label: {
                 if isClearingArtwork {
-                    HStack(spacing: CassetteSpacing.s) {
-                        ProgressView().scaleEffect(0.8)
-                        Text("Clearing…")
-                    }
+                    // Same Label layout as the idle row, so the title does not jump left while clearing.
+                    Label { Text("Clearing…") } icon: { ProgressView().controlSize(.small) }
                 } else {
                     Label("Clear artwork cache", systemImage: "photo.badge.arrow.down")
                 }
@@ -435,10 +435,8 @@ struct DownloadsSectionView: View {
                 Task { await vm.clearAll() }
             } label: {
                 if vm.isClearingAll {
-                    HStack(spacing: CassetteSpacing.s) {
-                        ProgressView().scaleEffect(0.8)
-                        Text("Clearing…")
-                    }
+                    // Same Label layout as the idle row, so the title does not jump left while clearing.
+                    Label { Text("Clearing…") } icon: { ProgressView().controlSize(.small) }
                 } else {
                     Label("Clear all downloads", systemImage: "trash.fill")
                 }

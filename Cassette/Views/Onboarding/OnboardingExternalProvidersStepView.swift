@@ -34,9 +34,7 @@ struct OnboardingExternalProvidersStepView: View {
                             }
                         }
                         .padding(.horizontal, CassetteSpacing.l)
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 24)
-                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.2), value: appeared)
+                        .onboardingEntrance(appeared, delay: 0.2, offset: 24)
 
                         Spacer(minLength: 120)
                     }
@@ -74,33 +72,26 @@ struct OnboardingExternalProvidersStepView: View {
         VStack(spacing: CassetteSpacing.l) {
             BouncingIconHero()
                 .padding(.top, CassetteSpacing.xxl)
-                .opacity(appeared ? 1 : 0)
-                .scaleEffect(appeared ? 1 : 0.7)
-                .animation(.spring(duration: 0.6, bounce: 0.4), value: appeared)
+                .onboardingEntrance(appeared, scale: 0.7)
 
             VStack(spacing: CassetteSpacing.xs) {
                 Text("Open releases your way")
                     .font(.system(.title2, design: .rounded, weight: .bold))
                     .foregroundStyle(CassetteColors.textPrimary)
                     .multilineTextAlignment(.center)
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 24)
-                    .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.05), value: appeared)
+                    .onboardingEntrance(appeared, delay: 0.05, offset: 24)
 
                 Text("Add a provider to look up albums on Discogs, MusicBrainz, or anywhere you like.")
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundStyle(CassetteColors.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 24)
-                    .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.1), value: appeared)
+                    .onboardingEntrance(appeared, delay: 0.1, offset: 24)
             }
             .padding(.horizontal, CassetteSpacing.xxxl)
 
             stepDots(current: 2, total: 3)
-                .opacity(appeared ? 1 : 0)
-                .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.15), value: appeared)
+                .onboardingEntrance(appeared, delay: 0.15)
         }
         .padding(.bottom, CassetteSpacing.xxl)
     }
@@ -222,6 +213,7 @@ struct OnboardingExternalProvidersStepView: View {
 
 private struct BouncingIconHero: View {
     @State private var bouncing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -245,6 +237,6 @@ private struct BouncingIconHero: View {
             .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true), value: bouncing)
         }
         .frame(height: 110)
-        .onAppear { bouncing = true }
+        .onAppear { bouncing = !reduceMotion }
     }
 }

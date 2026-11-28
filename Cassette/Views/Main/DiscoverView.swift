@@ -111,7 +111,7 @@ struct DiscoverView: View {
             VStack(alignment: .leading, spacing: CassetteSpacing.s) {
                 Text("Moods")
                     .font(.cassetteSectionTitle)
-                    .padding(.horizontal, CassetteSpacing.m)
+                    .padding(.horizontal, CassetteLayout.discoverEdge)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: CassetteSpacing.s) {
@@ -119,7 +119,7 @@ struct DiscoverView: View {
                             MoodCard(mood: entry.mood, playlistId: entry.playlistId)
                         }
                     }
-                    .padding(.horizontal, CassetteSpacing.m)
+                    .padding(.horizontal, CassetteLayout.discoverEdge)
                 }
             }
         }
@@ -256,7 +256,7 @@ struct DiscoverView: View {
                 .foregroundStyle(.primary)
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
         }
     }
 
@@ -275,7 +275,7 @@ struct DiscoverView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: CassetteSpacing.s) {
@@ -289,7 +289,7 @@ struct DiscoverView: View {
                         WrappedRecapMonthCard(period: .month(year: item.year, month: item.month))
                     }
                 }
-                .padding(.horizontal, CassetteSpacing.m)
+                .padding(.horizontal, CassetteLayout.discoverEdge)
             }
         }
     }
@@ -323,7 +323,7 @@ struct DiscoverView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
 
             if radioStations.isEmpty {
                 NavigationLink {
@@ -347,7 +347,7 @@ struct DiscoverView: View {
                     .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.standard, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .padding(.horizontal, CassetteSpacing.m)
+                .padding(.horizontal, CassetteLayout.discoverEdge)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: CassetteSpacing.s) {
@@ -355,7 +355,7 @@ struct DiscoverView: View {
                             RadioCard(station: station)
                         }
                     }
-                    .padding(.horizontal, CassetteSpacing.m)
+                    .padding(.horizontal, CassetteLayout.discoverEdge)
                 }
             }
         }
@@ -367,7 +367,7 @@ struct DiscoverView: View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
             Text(title)
                 .font(.cassetteSectionTitle)
-                .padding(.horizontal, CassetteSpacing.m)
+                .padding(.horizontal, CassetteLayout.discoverEdge)
             content()
         }
     }
@@ -397,7 +397,7 @@ struct DiscoverView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
         }
     }
 
@@ -432,7 +432,7 @@ struct DiscoverView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.yellow.opacity(0.12)) // warning state — not brand accent
         .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.standard, style: .continuous))
-        .padding(.horizontal, CassetteSpacing.m)
+        .padding(.horizontal, CassetteLayout.discoverEdge)
     }
 
     private func skeletonScroll() -> some View {
@@ -447,7 +447,7 @@ struct DiscoverView: View {
                     .frame(width: 140)
                 }
             }
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
         }
         .allowsHitTesting(false)
     }
@@ -459,6 +459,6 @@ struct DiscoverView: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.vertical, CassetteSpacing.l)
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
     }
 }

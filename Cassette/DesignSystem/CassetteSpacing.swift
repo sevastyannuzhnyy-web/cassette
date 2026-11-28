@@ -66,6 +66,13 @@ enum CassetteLayout {
     /// instead of being pinned to a column count.
     static let pinnedCoverMinimum: CGFloat = 120
     static let pinnedCoverMaximum: CGFloat = 180
+    /// Side inset of Discover's titles, rows and carousels. On iPhone it is the large title's edge,
+    /// the same as Home, so the tab does not sit 4 pt off its own title.
+    #if os(iOS)
+    static let discoverEdge: CGFloat = CassetteSpacing.l
+    #else
+    static let discoverEdge: CGFloat = CassetteSpacing.m
+    #endif
 }
 
 // MARK: - macOS Layout
