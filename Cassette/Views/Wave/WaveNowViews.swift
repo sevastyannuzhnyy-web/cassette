@@ -256,8 +256,8 @@ struct WaveTransportControls: View {
         .buttonStyle(WaveRoundButtonStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
-        .accessibilityLabel(Text(verbatim: liked ? "Убрать из «Нравится»" : "Нравится"))
-        .help(Text(verbatim: liked ? "Убрать из «Нравится»" : "Нравится"))
+        .accessibilityLabel(Text(verbatim: liked ? "Убрать из любимого" : "Добавить в любимое"))
+        .help(Text(verbatim: liked ? "Убрать из любимого" : "Добавить в любимое"))
     }
 }
 

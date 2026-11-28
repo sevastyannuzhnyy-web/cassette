@@ -30,6 +30,8 @@ struct EmptyStateView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 48, weight: .light))
                 .foregroundStyle(.secondary)
+                // Decorative: VoiceOver would read the symbol's name, the title says it all.
+                .accessibilityHidden(true)
 
             VStack(spacing: CassetteSpacing.s) {
                 Text(title)

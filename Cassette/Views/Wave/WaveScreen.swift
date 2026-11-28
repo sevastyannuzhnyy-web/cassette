@@ -53,7 +53,7 @@ struct WaveWiring {
                 let wasLiked = model.isCurrentLiked
                 Task {
                     guard await model.toggleLike() else { return }
-                    toasts?.show(wasLiked ? "Убрал из «Нравится»" : "Нравится: добавил в библиотеку",
+                    toasts?.show(wasLiked ? "Убрано из любимого" : "Добавлено в любимое",
                                  style: .success, duration: 2.5, coverArtId: current?.coverId)
                 }
             },

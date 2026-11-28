@@ -221,7 +221,7 @@ final class WaveModel {
         if knownLike?.id == trackId { knownLike = (trackId, favorites.isFavorite(itemType: .song, itemId: trackId)) }
         if let starError {
             Logger.wave.error("Wave like failed: \(WaveLog.describe(starError), privacy: .public)")
-            toast?.showError(wasLiked ? "Не удалось снять лайк" : "Не удалось поставить лайк")
+            toast?.showError(wasLiked ? "Не удалось убрать из любимого" : "Не удалось добавить в любимое")
             return false
         }
         likeRevision += 1

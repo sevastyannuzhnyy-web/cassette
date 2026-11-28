@@ -604,12 +604,12 @@
         }
       }
     },
-    "Add a provider to look up albums on Discogs,\nMusicBrainz, or anywhere you like." : {
+    "Add a provider to look up albums on Discogs, MusicBrainz, or anywhere you like." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавь сервис, чтобы искать альбомы в Discogs,\nMusicBrainz или где угодно."
+            "value" : "Добавь сервис, чтобы искать альбомы в Discogs, MusicBrainz или где угодно."
           }
         }
       }
@@ -4655,16 +4655,6 @@
         }
       }
     },
-    "ReplayGain" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ReplayGain"
-          }
-        }
-      }
-    },
     "Reset to cover colour" : {
       "localizations" : {
         "ru" : {
@@ -6440,6 +6430,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Громкость"
+          }
+        }
+      }
+    },
+    "Volume Leveling" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выравнивание громкости"
           }
         }
       }

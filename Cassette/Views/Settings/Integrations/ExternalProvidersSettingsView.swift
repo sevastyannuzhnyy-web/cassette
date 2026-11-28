@@ -110,7 +110,11 @@ struct ExternalProvidersSettingsView: View {
     private func content(vm: ExternalProvidersSettingsViewModel) -> some View {
         if vm.providers.isEmpty {
             ContentUnavailableView {
-                Label("No Providers Configured", systemImage: "arrow.up.right.square")
+                Label {
+                    Text("No Providers Configured")
+                } icon: {
+                    Image(systemName: "arrow.up.right.square").accessibilityHidden(true)
+                }
             } description: {
                 Text("Add a custom search provider to open releases in your service of choice. Without a provider, releases fall back to ListenBrainz.")
             } actions: {

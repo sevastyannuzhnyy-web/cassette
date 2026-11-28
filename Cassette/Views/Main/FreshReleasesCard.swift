@@ -75,6 +75,7 @@ struct FreshReleasesCard: View {
             Image(systemName: icon)
                 .font(.title2)
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(message)
                 .font(.cassetteCaption)
                 .foregroundStyle(.secondary)

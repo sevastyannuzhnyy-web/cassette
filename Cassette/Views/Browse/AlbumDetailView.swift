@@ -494,6 +494,7 @@ struct AlbumDetailView: View {
                             Text("·")
                             Image(systemName: "waveform")
                                 .font(.system(size: 9, weight: .semibold))
+                                .accessibilityHidden(true)
                             Text(format.uppercased())
                         }
                     }

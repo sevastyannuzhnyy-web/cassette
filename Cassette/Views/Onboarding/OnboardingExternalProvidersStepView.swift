@@ -87,7 +87,7 @@ struct OnboardingExternalProvidersStepView: View {
                     .offset(y: appeared ? 0 : 24)
                     .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.05), value: appeared)
 
-                Text("Add a provider to look up albums on Discogs,\nMusicBrainz, or anywhere you like.")
+                Text("Add a provider to look up albums on Discogs, MusicBrainz, or anywhere you like.")
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundStyle(CassetteColors.textSecondary)
                     .multilineTextAlignment(.center)
@@ -238,6 +238,7 @@ private struct BouncingIconHero: View {
                 Image(systemName: "arrow.up.right.square.fill")
                     .font(.system(size: 42, weight: .semibold))
                     .foregroundStyle(Color.orange)
+                    .accessibilityHidden(true)
             }
             .scaleEffect(bouncing ? 1.08 : 0.94)
             .offset(y: bouncing ? -5 : 5)

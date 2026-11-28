@@ -161,8 +161,7 @@ struct SongsListView: View {
                     try? await container?.playerService.play(tracks: songs, startIndex: 0)
                 }
             } label: {
-                Label("Play", systemImage: "play.fill")
-                    .labelStyle(.titleAndIcon)
+                headerButtonTitle("Play", systemImage: "play.fill")
                     .font(.cassetteCellTitle)
                     // White on the accent fill — `.borderedProminent` would pick its own foreground.
                     .foregroundStyle(Color.cassetteAccentText)
@@ -185,8 +184,7 @@ struct SongsListView: View {
                     }
                 }
             } label: {
-                Label("Shuffle", systemImage: "shuffle")
-                    .labelStyle(.titleAndIcon)
+                headerButtonTitle("Shuffle", systemImage: "shuffle")
                     .font(.cassetteCellTitle)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, CassetteSpacing.xs)
@@ -215,6 +213,17 @@ struct SongsListView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         }
+    }
+
+    /// Title with its icon when both fit on one line, the title alone when they don't: on a
+    /// narrow phone «Перемешать» beside its icon would otherwise wrap mid-word or truncate.
+    private func headerButtonTitle(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.titleAndIcon)
+            Text(title)
+        }
+        .lineLimit(1)
     }
 
     /// Icon-only "download everything in this list", tinted like the Shuffle capsule next to it:

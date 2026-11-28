@@ -29,7 +29,13 @@ struct ReplayGainSettingsSection: View {
                 }
             )) {
                 Label {
-                    Text("ReplayGain")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Volume Leveling")
+                        // The tag name, so people who know the term can still find the setting.
+                        Text(verbatim: "ReplayGain")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 } icon: {
                     SettingsIcon(systemImage: "speaker.wave.3", color: .purple)
                 }

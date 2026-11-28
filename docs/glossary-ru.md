@@ -15,10 +15,12 @@ Cassette говорит только по-русски, на «ты», коро�
 | Albums / Album | Альбомы / альбом |
 | Artists / Artist | Исполнители / исполнитель |
 | Songs, Tracks / Song, Track | Песни / песня (счётчик «1 песня, 2 песни, 5 песен») |
-| Favorites, Starred | Любимое |
+| Favorites, Starred | Любимое (не «Избранное», не «Нравится», не «лайк») |
 | Like / Unlike (heart) | Добавить в любимое / Убрать из любимого |
+| Liked (state, star on a row) | В любимом |
+| Liked / Unliked (toast) | Добавлено в любимое / Убрано из любимого |
 | Liked Songs | Любимые песни |
-| Dislike | Не нравится |
+| Dislike | Не нравится (только волна, это не снятие из любимого) |
 | Downloads / Download | Загрузки / Скачать |
 | Recently Added | Недавно добавленные |
 | Recently Played / Most Played | Недавно игравшие / Часто игравшие |
@@ -41,6 +43,7 @@ Cassette говорит только по-русски, на «ты», коро�
 | Provider | Сервис |
 | Cache | Кэш |
 | Crossfade | Плавный переход |
+| ReplayGain (setting) | Выравнивание громкости (подпись мелко: ReplayGain) |
 | Scrobbling | Скробблинг |
 | Cancel / Done / Save | Отменить / Готово / Сохранить |
 | Delete / Remove | Удалить (насовсем) / Убрать (из списка) |
