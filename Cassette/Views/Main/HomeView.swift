@@ -346,9 +346,16 @@ struct HomeView: View {
         let vm = viewModel
         var artwork: [HomeDestination: HomeLibraryArtwork] = [:]
         artwork[.libraryFavorites] = pick([vm?.latestFavoriteCoverArtId])
+        // Загрузки: обложка последней загруженной; пусто → глиф загрузки, чтобы плитка не выглядела сломанной.
+        if let latest = recentDownloadedItems.first {
+            let id = latest.coverArtId ?? latest.itemId
+            used.insert(id)
+            artwork[.libraryDownloads] = .cover(id)
+        } else {
+            artwork[.libraryDownloads] = .symbol("arrow.down.circle")
+        }
         artwork[.libraryAlbums] = pick((vm?.recentAlbums ?? []).map { $0.coverArt ?? $0.id })
         artwork[.librarySongs] = pick(((vm?.recentlyPlayed ?? []) + (vm?.mostPlayed ?? [])).map { $0.coverArt ?? $0.id })
-        artwork[.libraryDownloads] = pick(recentDownloadedItems.map { $0.coverArtId ?? $0.itemId })
         artwork[.libraryArtists] = pick([vm?.topArtistCoverArtId])
         if let playlist = vm?.firstPlaylist { artwork[.libraryPlaylists] = .playlist(playlist) }
         return artwork
@@ -531,6 +538,8 @@ private struct HomeLibraryEntry: Identifiable {
 private enum HomeLibraryArtwork {
     case cover(String)
     case playlist(Playlist)
+    /// Системный глиф вместо обложки, когда в разделе пусто.
+    case symbol(String)
 }
 
 /// Плитка раздела: настоящая обложка из раздела слева, подпись влево.
@@ -577,6 +586,13 @@ private struct HomeLibraryThumbnail: View {
                     size: Self.size,
                     cornerRadius: radius
                 )
+            case .symbol(let name):
+                // Размер глифа фиксирован: квадрат 44 pt не растёт с крупным текстом.
+                Image(systemName: name)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(uiColor: .tertiarySystemFill))
             case nil:
                 Color(uiColor: .tertiarySystemFill)
             }
