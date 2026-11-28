@@ -94,7 +94,7 @@ struct PhonePlayerView: View {
                             try await favorites.star(itemType: .song, itemId: id)
                         }
                     } catch {
-                        toasts.showError(wasLiked ? "Не удалось убрать из «Нравится»" : "Не удалось добавить в «Нравится»")
+                        toasts.showError(wasLiked ? "Не удалось убрать из любимого" : "Не удалось добавить в любимое")
                     }
                     if pendingLike?.id == id { pendingLike = nil }
                 }

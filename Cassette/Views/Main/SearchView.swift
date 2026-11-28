@@ -296,7 +296,7 @@ struct SearchView: View {
     @ViewBuilder
     private func artistResultsSection(_ artists: [ArtistID3]) -> some View {
         if !artists.isEmpty {
-            Section("Artists") {
+            SearchResultsSection("Artists") {
                 ForEach(artists) { artist in
                     NavigationLink(value: artist) {
                         ArtistRow(artist: artist)
@@ -309,7 +309,7 @@ struct SearchView: View {
     @ViewBuilder
     private func albumResultsSection(_ albums: [AlbumID3]) -> some View {
         if !albums.isEmpty {
-            Section("Albums") {
+            SearchResultsSection("Albums") {
                 ForEach(albums) { album in
                     NavigationLink(value: album) {
                         AlbumRow(
@@ -400,14 +400,14 @@ struct SearchView: View {
                 .listRowSeparator(.hidden)
             } else {
                 if !artists.isEmpty {
-                    Section("Artists") {
+                    SearchResultsSection("Artists") {
                         ForEach(artists) { artist in
                             NavigationLink(value: artist) { ArtistRow(artist: artist) }
                         }
                     }
                 }
                 if !albums.isEmpty {
-                    Section("Albums") {
+                    SearchResultsSection("Albums") {
                         ForEach(albums) { album in
                             NavigationLink(value: album) {
                                 AlbumRow(
@@ -441,7 +441,7 @@ struct SearchView: View {
 
         var body: some View {
             if !songs.isEmpty {
-                Section("Songs") {
+                SearchResultsSection("Songs") {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                         SongRow(
                             song: song,
@@ -594,4 +594,27 @@ struct SearchView: View {
 private struct SearchScopeKey: Hashable {
     let query: String
     let musicFolderId: String?
+}
+
+/// A results section whose title scrolls away with its rows. A plain list pins section headers,
+/// and on iOS 26 the pinned header has no background, so it is drawn over the row under it.
+private struct SearchResultsSection<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        Section {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+                .listRowSeparator(.hidden)
+            content
+        }
+    }
 }

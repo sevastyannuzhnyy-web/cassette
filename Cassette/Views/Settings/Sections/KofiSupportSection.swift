@@ -36,21 +36,16 @@ struct KofiSupportSection: View {
                 Logger.settings.debug("Ko-fi support button tapped")
                 ExternalLinkOpener.open(CassetteURLs.kofi)
             } label: {
-                Image("kofiButton")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 140)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                // Plain text instead of Ko-fi's artwork: the official badge is drawn in English.
+                Label("Support me on Ko-fi", systemImage: "cup.and.saucer.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
             }
-            // The artwork's text is not readable by VoiceOver, which would otherwise announce
-            // the asset name. Voice Control also accepts the English words drawn on it.
-            .accessibilityLabel("Support me on Ko-fi")
-            .accessibilityInputLabels([Text("Support me on Ko-fi"), Text(verbatim: "Support me on Ko-fi")])
-            #if os(macOS)
-            // The default macOS style would draw a push-button bezel around the artwork.
-            .buttonStyle(.plain)
-            #endif
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(Color.cassetteAccent)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
         }
     }
 }

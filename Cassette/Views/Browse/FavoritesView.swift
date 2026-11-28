@@ -26,7 +26,6 @@ struct FavoritesView: View {
         }
         .cassetteContentWidth()
         .navigationTitle("Favorites")
-        .navigationBarTitleDisplayModeInline()
         .onAppear {
             guard let container else { return }
             if viewModel == nil {

@@ -74,6 +74,7 @@ struct SongRow: View {
                                 .font(.system(size: 8, weight: .bold))
                                 .foregroundStyle(playingAccent)
                                 .padding(3)
+                                .accessibilityLabel("Favorite")
                         }
                     }
             } else {
