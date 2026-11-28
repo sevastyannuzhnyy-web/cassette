@@ -105,12 +105,14 @@ actor PlayerService: PlayerServiceProtocol {
     /// Cancelled when track changes via cancelPendingCacheDownload().
     private var cacheDownloadTask: Task<Void, Never>?
     private let cacheSession: URLSession
-    /// Task that prefetches the next queued track into cache ahead of the crossfade window.
+    /// Task that prefetches the next queued track into cache a few seconds into the current one,
+    /// so «Дальше» and the crossfade play it without waiting for the network.
     /// Cancelled on every track transition via cancelPendingPrefetch().
     private var prefetchTask: Task<Void, Never>?
     /// Bumped by every play(); a play whose number is no longer current does not start audio.
     private var playRequest = 0
-    private var prefetchScheduled = false
+    /// Next track the prefetch was planned for while the current one plays; nil after a track change.
+    private var prefetchPlannedSongId: String?
     private let prefetchSession: URLSession
     /// Fade-out task running during the crossfade window at the end of the current track.
     private var fadeOutTask: Task<Void, Never>?
@@ -1856,17 +1858,41 @@ actor PlayerService: PlayerServiceProtocol {
         cacheDownloadTask = nil
     }
 
-    // MARK: - Crossfade prefetch
+    // MARK: - Next-track prefetch
 
     private func cancelPendingPrefetch() {
         prefetchTask?.cancel()
         prefetchTask = nil
-        prefetchScheduled = false
+        prefetchPlannedSongId = nil
     }
 
     nonisolated static func shouldSchedulePrefetch(crossfadeDuration: Double, remaining: Double) -> Bool {
         guard crossfadeDuration > 0 else { return false }
         return remaining <= crossfadeDuration + 15.0
+    }
+
+    /// What the progress tick does about the next track's prefetch.
+    enum PrefetchStep: Equatable, Sendable {
+        case wait
+        /// The queue no longer has the planned track next: drop the in-flight download.
+        case cancel
+        case start(songId: String)
+    }
+
+    /// Playback seconds before the next track is prefetched, so «Дальше» plays from cache.
+    /// Not at 0: flicking through tracks would download each next one for nothing.
+    nonisolated static let earlyPrefetchDelay: Double = 5
+
+    /// `plannedSongId`: the track already prefetched or being prefetched for the current one (nil after a track change).
+    nonisolated static func prefetchStep(position: Double, remaining: Double, crossfadeDuration: Double,
+                                         nextSongId: String?, plannedSongId: String?) -> PrefetchStep {
+        guard let nextSongId else { return plannedSongId == nil ? .wait : .cancel }
+        if nextSongId == plannedSongId { return .wait }
+        // Queue changed under a planned prefetch (the wave reshuffled what comes next): switch right away.
+        if plannedSongId != nil { return .start(songId: nextSongId) }
+        let due = position >= earlyPrefetchDelay
+            || shouldSchedulePrefetch(crossfadeDuration: crossfadeDuration, remaining: remaining)
+        return due ? .start(songId: nextSongId) : .wait
     }
 
     nonisolated static func shouldProceedWithPrefetch(isExpensive: Bool, allowCellular: Bool) -> Bool {
@@ -1875,28 +1901,39 @@ actor PlayerService: PlayerServiceProtocol {
     }
 
     private func checkPrefetchThreshold() async {
-        guard !prefetchScheduled else { return }
-        // Snapshot only the scalars each tick — never copy the whole `state.queue` array (it can be large
-        // and this runs every 500ms). The next-song element is read on MainActor only when we actually
-        // proceed, in a single hop alongside the server id (also trimming one MainActor round-trip).
-        let (currentIndex, duration, position) = await MainActor.run {
-            (state.currentIndex, state.duration, state.position)
+        // Snapshot only scalars and the next id each tick — never copy the whole `state.queue` array
+        // (it can be large and this runs every 500ms).
+        let (currentIndex, duration, position, nextSongId) = await MainActor.run {
+            let next = state.currentIndex + 1
+            return (state.currentIndex, state.duration, state.position,
+                    state.queue.indices.contains(next) ? state.queue[next].id : nil)
         }
         guard duration > 0 else { return }
         let remaining = duration - position
-        guard PlayerService.shouldSchedulePrefetch(crossfadeDuration: crossfadeConfig.duration, remaining: remaining) else { return }
-
-        let nextIndex = currentIndex + 1
-        let resolved: (nextSong: DisplayableSong, serverId: UUID)? = await MainActor.run {
-            guard state.queue.indices.contains(nextIndex),
-                  let serverId = serverService.state.activeServer?.id else { return nil }
-            return (state.queue[nextIndex], serverId)
+        switch PlayerService.prefetchStep(position: position, remaining: remaining,
+                                          crossfadeDuration: crossfadeConfig.duration,
+                                          nextSongId: nextSongId, plannedSongId: prefetchPlannedSongId) {
+        case .wait:
+            return
+        case .cancel:
+            cancelPendingPrefetch()
+        case .start(let songId):
+            let resolved: (nextSong: DisplayableSong, serverId: UUID)? = await MainActor.run {
+                let next = currentIndex + 1
+                guard state.currentIndex == currentIndex, state.queue.indices.contains(next),
+                      state.queue[next].id == songId,
+                      let serverId = serverService.state.activeServer?.id else { return nil }
+                return (state.queue[next], serverId)
+            }
+            guard let resolved else { return }
+            // A newer tick may have planned while we were on MainActor.
+            guard prefetchPlannedSongId != songId else { return }
+            prefetchTask?.cancel()
+            prefetchTask = nil
+            prefetchPlannedSongId = songId
+            Logger.player.info("[PREFETCH] scheduling prefetch for '\(resolved.nextSong.title, privacy: .public)' (position=\(String(format: "%.1f", position))s)")
+            await prefetchNextTrack(nextSong: resolved.nextSong, serverId: resolved.serverId)
         }
-        guard let resolved else { return }
-
-        prefetchScheduled = true
-        Logger.player.debug("[PREFETCH] scheduling prefetch for '\(resolved.nextSong.title, privacy: .public)' (remaining=\(String(format: "%.1f", remaining))s)")
-        await prefetchNextTrack(nextSong: resolved.nextSong, serverId: resolved.serverId)
     }
 
     private func prefetchNextTrack(nextSong: DisplayableSong, serverId: UUID) async {
@@ -1936,6 +1973,8 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
 
+        // The awaits above let a track change or a re-plan in; that plan owns the prefetch now.
+        guard prefetchPlannedSongId == songId else { return }
         prefetchTask = Task { [prefetchSession, weak self] in
             guard !Task.isCancelled else { return }
             do {

@@ -196,3 +196,46 @@ struct IsGaplessPairTests {
         ) == false)
     }
 }
+
+// MARK: - prefetchStep
+
+@Suite("PlayerService.prefetchStep")
+struct PrefetchStepTests {
+    func step(position: Double = 30, remaining: Double = 200, crossfade: Double = 0,
+              next: String?, planned: String?) -> PlayerService.PrefetchStep {
+        PlayerService.prefetchStep(position: position, remaining: remaining, crossfadeDuration: crossfade,
+                                   nextSongId: next, plannedSongId: planned)
+    }
+
+    @Test("вскоре после старта следующий трек готовится и без кроссфейда")
+    func earlyWithoutCrossfade() {
+        #expect(step(position: 6, next: "b", planned: nil) == .start(songId: "b"))
+    }
+
+    @Test("первые секунды трека не качают: пролистывание не тянет каждый следующий")
+    func notRightAtStart() {
+        #expect(step(position: 2, next: "b", planned: nil) == .wait)
+    }
+
+    @Test("окно кроссфейда по-прежнему готовит следующий, даже в начале короткого трека")
+    func crossfadeWindow() {
+        #expect(step(position: 1, remaining: 10, crossfade: 5, next: "b", planned: nil) == .start(songId: "b"))
+    }
+
+    @Test("тот же следующий уже запланирован: повторно не качать")
+    func samePlannedNoRepeat() {
+        #expect(step(next: "b", planned: "b") == .wait)
+        #expect(step(remaining: 3, crossfade: 5, next: "b", planned: "b") == .wait)
+    }
+
+    @Test("очередь сменилась: следующий другой, перепланировать на него")
+    func queueChangedReplans() {
+        #expect(step(next: "c", planned: "b") == .start(songId: "c"))
+    }
+
+    @Test("следующего больше нет: начатую загрузку отменить, нечего — ждать")
+    func queueEmptied() {
+        #expect(step(next: nil, planned: "b") == .cancel)
+        #expect(step(next: nil, planned: nil) == .wait)
+    }
+}
