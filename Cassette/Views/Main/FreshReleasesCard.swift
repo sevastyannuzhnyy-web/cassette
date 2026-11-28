@@ -32,7 +32,7 @@ struct FreshReleasesCard: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
 
             if isLoading {
                 skeletonScroll
@@ -54,7 +54,7 @@ struct FreshReleasesCard: View {
                         }
                         seeAllCell
                     }
-                    .padding(.horizontal, CassetteSpacing.m)
+                    .padding(.horizontal, CassetteLayout.discoverEdge)
                 }
             } else if !isListenBrainzConnected {
                 emptyStatePlaceholder(
@@ -82,7 +82,7 @@ struct FreshReleasesCard: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 168)
-        .padding(.horizontal, CassetteSpacing.m)
+        .padding(.horizontal, CassetteLayout.discoverEdge)
     }
 
     private var seeAllCell: some View {
@@ -126,7 +126,7 @@ struct FreshReleasesCard: View {
                     .frame(width: 140)
                 }
             }
-            .padding(.horizontal, CassetteSpacing.m)
+            .padding(.horizontal, CassetteLayout.discoverEdge)
         }
         .allowsHitTesting(false)
     }

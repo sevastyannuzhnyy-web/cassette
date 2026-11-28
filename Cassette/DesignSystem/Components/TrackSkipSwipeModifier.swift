@@ -59,14 +59,14 @@ private struct TrackSkipSwipeModifier: ViewModifier {
             }
             await MainActor.run {
                 dragOffset = goNext ? 300 : -300
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { dragOffset = 0 }
+                withAnimation(.snappy(duration: 0.35)) { dragOffset = 0 }
                 isAnimatingSwipe = false
             }
         }
     }
 
     private func bounceBack() {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { dragOffset = 0 }
+        withAnimation(.snappy(duration: 0.3)) { dragOffset = 0 }
     }
 }
 #endif

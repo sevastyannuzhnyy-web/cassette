@@ -879,7 +879,7 @@ struct PlaylistDetailView: View {
                     .multilineTextAlignment(.center)
                     .padding(.bottom, CassetteSpacing.xs)
                 if vm == nil {
-                    SkeletonBlock(width: 140, height: 18, cornerRadius: 4)
+                    SkeletonTextLine(font: .callout.weight(.semibold), width: 140, barHeight: 18)
                         .padding(.bottom, CassetteSpacing.s)
                 } else if let owner = vm?.owner {
                     Text("by \(owner)")
@@ -888,7 +888,7 @@ struct PlaylistDetailView: View {
                         .padding(.bottom, CassetteSpacing.s)
                 }
                 if vm == nil {
-                    SkeletonBlock(width: 100, height: 14, cornerRadius: 4)
+                    SkeletonTextLine(font: .cassetteCaption, width: 100, barHeight: 14)
                 } else if vm != nil {
                     let count = resolvedSongs(vm).count
                     Text(metadataLine(count: count, updated: vm?.playlistDetail?.changed))

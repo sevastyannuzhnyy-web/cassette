@@ -183,7 +183,7 @@ final class TrackSwipeInteraction {
     }
 
     private func bounceBack(reduceMotion: Bool) {
-        withAnimation(reduceMotion ? .easeOut(duration: 0.08) : .spring(response: 0.30, dampingFraction: 0.78)) {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.08) : .snappy(duration: 0.3)) {
             offset = 0
         }
     }

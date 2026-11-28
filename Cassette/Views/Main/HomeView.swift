@@ -284,7 +284,7 @@ struct HomeView: View {
                 ForEach(visiblePinnedItems) { item in
                     HomePinnedCard(item: item, namespace: pinnedZoomNamespace)
                         .scaleEffect(dropTargetId == item.id ? 1.05 : 1.0)
-                        .animation(.spring(response: 0.2, dampingFraction: 0.7), value: dropTargetId)
+                        .animation(.snappy(duration: 0.2), value: dropTargetId)
                         .draggable(item.id)
                         .dropDestination(for: String.self) { droppedIds, _ in
                             guard let sourceId = droppedIds.first,
@@ -292,7 +292,7 @@ struct HomeView: View {
                                   let sourceIdx = localPinnedItems.firstIndex(where: { $0.id == sourceId }),
                                   let destIdx = localPinnedItems.firstIndex(where: { $0.id == item.id })
                             else { return false }
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            withAnimation(.snappy(duration: 0.3)) {
                                 localPinnedItems.move(
                                     fromOffsets: IndexSet(integer: sourceIdx),
                                     toOffset: destIdx > sourceIdx ? destIdx + 1 : destIdx

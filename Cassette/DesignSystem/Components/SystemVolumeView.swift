@@ -86,8 +86,8 @@ private final class SystemVolumeObserver {
             Task { @MainActor [weak self] in
                 // The drag drives the value while editing — don't fight it with the observation.
                 guard let self, !self.isEditing else { return }
-                // Spring is cosmetic on the DISPLAY only; the write value (`userTarget`) is separate + un-animated.
-                withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
+                // The animation is cosmetic on the DISPLAY only; the write value (`userTarget`) is separate + un-animated.
+                withAnimation(.snappy(duration: 0.2)) {
                     self.displayVolume = newVolume
                 }
             }

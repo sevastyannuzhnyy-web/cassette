@@ -23,9 +23,7 @@ struct OnboardingCacheStepView: View {
                         if let settings = container?.cacheSettings {
                             cacheContent(settings: settings)
                                 .padding(.horizontal, CassetteSpacing.l)
-                                .opacity(appeared ? 1 : 0)
-                                .offset(y: appeared ? 0 : 24)
-                                .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.2), value: appeared)
+                                .onboardingEntrance(appeared, delay: 0.2, offset: 24)
                         }
                         Spacer(minLength: 120)
                     }
@@ -42,33 +40,26 @@ struct OnboardingCacheStepView: View {
         VStack(spacing: CassetteSpacing.l) {
             WaveformHero()
                 .padding(.top, CassetteSpacing.xxl)
-                .opacity(appeared ? 1 : 0)
-                .scaleEffect(appeared ? 1 : 0.7)
-                .animation(.spring(duration: 0.6, bounce: 0.4), value: appeared)
+                .onboardingEntrance(appeared, scale: 0.7)
 
             VStack(spacing: CassetteSpacing.xs) {
                 Text("Speed things up")
                     .font(.system(.title2, design: .rounded, weight: .bold))
                     .foregroundStyle(CassetteColors.textPrimary)
                     .multilineTextAlignment(.center)
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 24)
-                    .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.05), value: appeared)
+                    .onboardingEntrance(appeared, delay: 0.05, offset: 24)
 
                 Text("Keep your recent tracks ready instantly,\neven on a slow connection.")
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundStyle(CassetteColors.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 24)
-                    .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.1), value: appeared)
+                    .onboardingEntrance(appeared, delay: 0.1, offset: 24)
             }
             .padding(.horizontal, CassetteSpacing.xxxl)
 
             stepDots(current: 0, total: 3)
-                .opacity(appeared ? 1 : 0)
-                .animation(.spring(duration: 0.5, bounce: 0.3).delay(0.15), value: appeared)
+                .onboardingEntrance(appeared, delay: 0.15)
         }
         .padding(.bottom, CassetteSpacing.xxl)
     }
@@ -161,7 +152,7 @@ struct OnboardingCacheStepView: View {
                 HStack(spacing: CassetteSpacing.s) {
                     ForEach(CacheFormat.allCases) { format in
                         Button {
-                            withAnimation(.spring(duration: 0.3, bounce: 0.2)) {
+                            withAnimation(.snappy(duration: 0.3)) {
                                 settings.cacheFormat = format
                             }
                         } label: {
@@ -255,6 +246,7 @@ struct OnboardingCacheStepView: View {
 
 private struct WaveformHero: View {
     @State private var animate = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let heights: [CGFloat] = [28, 52, 38, 72, 44, 56, 30]
     private let delays: [Double]   = [0.0, 0.12, 0.22, 0.06, 0.17, 0.09, 0.20]
@@ -265,7 +257,7 @@ private struct WaveformHero: View {
             ForEach(0..<7, id: \.self) { i in
                 RoundedRectangle(cornerRadius: 4)
                     .fill(CassetteColors.accent.opacity(0.35 + Double(i % 3) * 0.18))
-                    .frame(width: 9, height: animate ? heights[i] : heights[i] * 0.28)
+                    .frame(width: 9, height: animate || reduceMotion ? heights[i] : heights[i] * 0.28)
                     .animation(
                         .easeInOut(duration: durations[i])
                             .repeatForever(autoreverses: true)
@@ -274,7 +266,8 @@ private struct WaveformHero: View {
                     )
             }
         }
-        .frame(height: 90)
-        .onAppear { animate = true }
+        // Same height as the other step heroes, so titles and dots sit on one line across steps.
+        .frame(height: 110)
+        .onAppear { animate = !reduceMotion }
     }
 }

@@ -296,7 +296,7 @@ struct AlbumDetailView: View {
                 } label: {
                     Image(systemName: isAlbumFavorite ? "star.fill" : "star")
                         .foregroundStyle(headerTextColor)
-                        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isAlbumFavorite)
+                        .animation(.snappy(duration: 0.25), value: isAlbumFavorite)
                         .cassetteHeroButton(size: 34)
                 }
                 .buttonStyle(.plain)
@@ -466,7 +466,7 @@ struct AlbumDetailView: View {
                     .multilineTextAlignment(.center)
                     .padding(.bottom, CassetteSpacing.xs)
                 if vm == nil {
-                    SkeletonBlock(width: 140, height: 18, cornerRadius: 4)
+                    SkeletonTextLine(font: .callout.weight(.semibold), width: 140, barHeight: 18)
                         .padding(.bottom, CassetteSpacing.s)
                 } else if let artist = vm?.artistName {
                     if let artistId = vm?.artistId, vm?.isOffline != true {
@@ -485,7 +485,7 @@ struct AlbumDetailView: View {
                     }
                 }
                 if vm == nil {
-                    SkeletonBlock(width: 100, height: 14, cornerRadius: 4)
+                    SkeletonTextLine(font: .cassetteCaption, width: 100, barHeight: 14)
                 } else if let vm {
                     HStack(spacing: CassetteSpacing.s) {
                         if let year = vm.year { Text(String(year)) }
