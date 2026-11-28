@@ -202,10 +202,10 @@ struct WaveSwipeCover: View {
         .accessibilityValue(Text(verbatim: data.current.map { "\($0.title), \($0.artist)" } ?? ""))
         .accessibilityActions {
             if canNext {
-                Button { commit(.next) } label: { Text(verbatim: "Следующий трек") }
+                Button { commit(.next) } label: { Text(verbatim: "Следующая песня") }
             }
             if isActive {
-                Button { commit(.previous) } label: { Text(verbatim: "Предыдущий трек") }
+                Button { commit(.previous) } label: { Text(verbatim: "Предыдущая песня") }
             }
         }
     }

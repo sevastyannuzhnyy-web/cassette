@@ -246,7 +246,7 @@ final class WaveModel {
             try await player.skipToNext()
         } catch {
             Logger.wave.error("Wave skip failed: \(WaveLog.describe(error), privacy: .public)")
-            toast?.showError("Не удалось переключить трек")
+            toast?.showError("Не удалось переключить песню")
         }
     }
 
@@ -409,7 +409,7 @@ final class WaveModel {
         switch error {
         case WaveClientError.unauthorized: return authFailedMessage
         case is WaveClientError: return unavailableMessage
-        default: return "Не удалось включить трек. Попробуй ещё раз."
+        default: return "Не удалось включить песню. Попробуй ещё раз."
         }
     }
 
