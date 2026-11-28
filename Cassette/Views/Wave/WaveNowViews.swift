@@ -287,6 +287,31 @@ struct WaveStartButton: View {
     }
 }
 
+/// iPhone: «Включить волну» системной кнопкой: Liquid Glass в тон обложки, системные высота и нажатие.
+/// Тон светлый (акцент комнаты), поэтому подпись тёмная, как у белой кнопки play.
+struct WavePhoneStartButton: View {
+    var title = "Включить волну"
+    let tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button(action: action) {
+            Label { Text(verbatim: title) } icon: { Image(systemName: "play.fill") }
+                .fontWeight(.semibold)
+                .foregroundStyle(WaveColors.onLabel)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+        }
+        .tint(tint)
+        .controlSize(.extraLarge)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            button.buttonStyle(.glassProminent)
+        } else {
+            button.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        }
+    }
+}
+
 /// Круглая кнопка без фона: подсветка при наведении и нажатии.
 struct WaveRoundButtonStyle: ButtonStyle {
     @State private var hovering = false
