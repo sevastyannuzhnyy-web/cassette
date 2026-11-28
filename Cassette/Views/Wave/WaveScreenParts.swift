@@ -13,9 +13,11 @@ struct WaveScreenData {
     var isPlayingWave = false
     /// Звезда текущего трека из модели; nil (превью, фикстуры) = по последней реакции сессии.
     var likedCurrent: Bool?
+    /// Трек, на котором стоит плеер, пока волна у него (WaveModel.playing); nil — голова очереди сервера.
+    var playing: WaveTrack?
 
-    var current: WaveTrack? { state?.queue.first }
-    var upNext: [WaveTrack] { Array((state?.queue ?? []).dropFirst()) }
+    var current: WaveTrack? { WaveModel.current(queue: state?.queue ?? [], playing: isPlayingWave ? playing : nil) }
+    var upNext: [WaveTrack] { WaveModel.upNext(queue: state?.queue ?? [], after: current) }
 
     var isIdle: Bool { phase == .idle }
     var isLoading: Bool { phase == .loading }
@@ -45,7 +47,9 @@ struct WaveScreenData {
     }
 
     /// Трек очереди по id (для ответов Claude и подсветки на карте).
-    func track(_ id: String) -> WaveTrack? { state?.queue.first { $0.id == id } }
+    func track(_ id: String) -> WaveTrack? {
+        state?.queue.first { $0.id == id } ?? (current?.id == id ? current : nil)
+    }
 }
 
 /// Действия экрана. Каждое зовёт ровно одну функцию модели или плеера.
