@@ -86,7 +86,7 @@ struct WaveTitleBlock: View {
                 }
                 .frame(width: width, alignment: .leading)
                 .id(key)
-                .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : WaveMotion.leave))
+                .transition(WaveMotion.swap(reduceMotion: reduceMotion))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: title))

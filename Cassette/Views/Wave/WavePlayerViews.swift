@@ -171,6 +171,7 @@ struct WavePlayerTools: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(verbatim: "Ещё"))
             }
             .padding(.horizontal, CassetteSpacing.s)
         }
