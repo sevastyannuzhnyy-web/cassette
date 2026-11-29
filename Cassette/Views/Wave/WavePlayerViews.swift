@@ -2,8 +2,8 @@ import SwiftUI
 
 #if os(iOS)
 // Полный плеер iPhone для любого источника: та же колонка, что на вкладке «Волна» (обложка листается,
-// те же кнопки). Волна играет — данные и действия волны и плашка «Курс»; иначе трек и очередь плеера,
-// сердце FavoritesService, без курса и «Не нравится».
+// те же кнопки). Волна играет — данные и действия волны и курс (вид по WaveBlockVariant); иначе трек
+// и очередь плеера, сердце FavoritesService, без курса и «Не нравится».
 
 /// Полный плеер iPhone (из мини-плеера). Радио и iPad остаются в FullPlayerView.
 struct PhonePlayerView: View {
@@ -32,16 +32,26 @@ struct PhonePlayerView: View {
             let wiring = WaveWiring(container: container, model: model, toasts: toasts)
             let data = isWave ? wiring.data : playerData(player, model: model)
             let actions = isWave ? wiring.actions : playerActions(container, data: data)
-            ZStack {
+            let page = ZStack {
                 WaveRoomBackground(palette: palette)
                     .id(palette)
                     .transition(.opacity)
                 WaveCompactLayout(data: data, actions: actions, player: player, accent: palette.accent)
             }
-            .safeAreaInset(edge: .top, spacing: 0) { grabber }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if isWave { plaque }
+                if isWave, WaveBlockVariant.current == .a { plaque }
             }
+            Group {
+                if isWave, WaveBlockVariant.current == .c {
+                    // Курс в панели сверху, полоска «свернуть» над панелью.
+                    NavigationStack {
+                        page.modifier(WaveCourseToolbar { showingCourse = true })
+                    }
+                } else {
+                    page
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { grabber }
             .environment(\.colorScheme, .dark)
             .environment(\.openWaveCourse, { showingCourse = true })
             .sheet(isPresented: $showingCourse) { WaveCourseSheetHost() }
@@ -118,6 +128,7 @@ struct PhonePlayerView: View {
 /// Под кнопками плеера: громкость и ряд «текст песни, AirPlay, очередь, …».
 struct WavePlayerTools: View {
     let data: WaveScreenData
+    var actions = WaveActions()
     let player: PlayerState
 
     @Environment(\.appContainer) private var container
@@ -136,6 +147,16 @@ struct WavePlayerTools: View {
             HStack {
                 tool("quote.bubble", label: "Текст песни") { sheet = .lyrics }
                 Spacer()
+                if WaveBlockVariant.current == .b, data.isWave {
+                    WaveCourseMenu(data: data, actions: actions, onOpen: openCourse) {
+                        Image(systemName: "dial.medium")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(WaveColors.label)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    Spacer()
+                }
                 AirPlayRouteButton(tintColor: WaveColors.label)
                     .frame(width: 44, height: 44)
                     .accessibilityLabel(Text(verbatim: "AirPlay"))
@@ -150,6 +171,7 @@ struct WavePlayerTools: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(verbatim: "Ещё"))
             }
             .padding(.horizontal, CassetteSpacing.s)
         }

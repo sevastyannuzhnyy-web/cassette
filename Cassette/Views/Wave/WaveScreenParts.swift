@@ -164,6 +164,8 @@ enum WaveMetrics {
     static let badge: CGFloat = 18
     static let accessoryCover: CGFloat = 36
     static let accessoryButton: CGFloat = 40
+    /// iPhone: громкость и ряд инструментов под кнопками (WavePlayerTools): отступ 4, громкость 32, 8, ряд 44.
+    static let phoneToolsHeight: CGFloat = 88
 }
 
 // MARK: - Обложка
@@ -219,6 +221,23 @@ extension View {
     }
 }
 
+/// Маленький спиннер рядом с текстом. На iOS системный спиннер не меньше 20 pt и не сжимается
+/// до `.mini`: здесь он вписан в квадрат `size`, чтобы не вылезать за колонку и строку.
+struct WaveSpinner: View {
+    var size: CGFloat = 16
+
+    var body: some View {
+        #if os(iOS)
+        ProgressView()
+            .tint(WaveColors.label)
+            .scaleEffect(size / 20)
+            .frame(width: size, height: size)
+        #else
+        ProgressView().controlSize(.mini).tint(WaveColors.label)
+        #endif
+    }
+}
+
 /// Кнопки на стекле в одном контейнере, чтобы стекло сливалось, как в системе.
 struct WaveGlassGroup<Content: View>: View {
     @ViewBuilder let content: Content
@@ -250,6 +269,22 @@ enum WaveMotion {
 
     static func pick(_ animation: Animation, reduceMotion: Bool) -> Animation {
         reduceMotion ? reduced : animation
+    }
+
+    /// Смена на месте: старое гаснет, потом проявляется новое, чтобы строки не наезжали друг на друга.
+    static func swap(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: .opacity.animation(swapIn(reduceMotion: reduceMotion)),
+                    removal: .opacity.animation(swapOut(reduceMotion: reduceMotion)))
+    }
+
+    /// Уход старого при смене на месте.
+    static func swapOut(reduceMotion: Bool) -> Animation {
+        reduceMotion ? reduced : .easeOut(duration: 0.12)
+    }
+
+    /// Появление нового: после того, как старое погасло.
+    static func swapIn(reduceMotion: Bool) -> Animation {
+        (reduceMotion ? reduced : leave).delay(reduceMotion ? 0.15 : 0.12)
     }
 }
 

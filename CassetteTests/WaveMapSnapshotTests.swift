@@ -88,7 +88,7 @@ struct WaveMapSnapshotTests {
                 let view = ZStack(alignment: .bottom) {
                     WaveScreenContent(data: data, actions: WaveActions(), player: player, palette: room, style: .compact)
                         .safeAreaPadding(EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0))
-                    WaveCourseAccessory(data: data, actions: WaveActions(), onOpen: {})
+                    WaveCourseMiniPlayer(data: data, actions: WaveActions(), onOpen: {})
                         .frame(height: 52)
                         .background(Color.white.opacity(0.1), in: Capsule())
                         .padding(.horizontal, 16)

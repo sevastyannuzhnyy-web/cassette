@@ -89,19 +89,28 @@ enum WavePhoneLayout {
     }
 }
 
-/// Колонка iPhone из трёх частей: обложка, текст, прогресс с кнопками. Размер обложки по `WavePhoneLayout`.
-/// Меряет только своих детей и ничего не пишет в состояние.
+/// Колонка iPhone: обложка, текст, прогресс с кнопками и скрытая строка прогресса для замера.
+/// Размер обложки по `WavePhoneLayout`. Место под игру (прогресс, кнопки, инструменты) держится
+/// в любом состоянии, поэтому при старте волны обложка не прыгает. Меряет только своих детей
+/// и ничего не пишет в состояние.
 struct WavePhoneStack: Layout {
+    /// Вместо прогресса и кнопок «Включить волну»: встаёт на место строки кнопок, где при игре play.
+    var holdsStart = false
+    /// Громкость и ряд инструментов под кнопками при игре.
+    var toolsHeight: CGFloat = 0
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 3 else { return }
+        guard subviews.count == 4 else { return }
         let width = bounds.width
         let free = ProposedViewSize(width: width, height: nil)
         let info = subviews[1].sizeThatFits(free).height
-        let bottom = subviews[2].sizeThatFits(free).height
+        let progress = subviews[3].sizeThatFits(free).height
+        let playing = progress + WaveMetrics.transportHeight + toolsHeight
+        let bottom = max(subviews[2].sizeThatFits(free).height, playing)
         let plan = WavePhoneLayout.plan(height: bounds.height, width: width, info: info, bottom: bottom)
         var y = bounds.minY + plan.top
         subviews[0].place(at: CGPoint(x: bounds.midX, y: y), anchor: .top,
@@ -109,7 +118,13 @@ struct WavePhoneStack: Layout {
         y += plan.cover + plan.coverGap
         subviews[1].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: free)
         y += info + plan.bottomGap
-        subviews[2].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: free)
+        subviews[3].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: free)
+        if holdsStart {
+            let row = y + progress + WaveMetrics.transportHeight / 2
+            subviews[2].place(at: CGPoint(x: bounds.minX, y: row), anchor: .leading, proposal: free)
+        } else {
+            subviews[2].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: free)
+        }
     }
 }
 

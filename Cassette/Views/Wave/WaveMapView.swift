@@ -17,6 +17,8 @@ struct WaveMapMetrics {
     let chipWidthVertical: CGFloat
     let chipWidthHorizontal: CGFloat
     let showsTooltip: Bool
+    /// iPhone: кнопки направлений вне поля карты (сверху и снизу), обложки ими не закрыты.
+    var chipsOutside = false
 
     static let mac = WaveMapMetrics(
         tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 112, ring: 28,
@@ -26,15 +28,16 @@ struct WaveMapMetrics {
     )
     static let phone = WaveMapMetrics(
         tile: 24, tileSpacing: 3, nowTile: 40, zoneRadius: 52, ring: 20,
-        insets: WaveMapInsets(top: 46, leading: 18, bottom: 46, trailing: 18),
+        insets: WaveMapInsets(top: 18, leading: 18, bottom: 18, trailing: 18),
         chipHeight: 28, chipInset: CassetteSpacing.s, corner: 22, tileCorner: CassetteCornerRadius.xs,
-        maxTiles: 90, chipWidthVertical: 114, chipWidthHorizontal: 124, showsTooltip: false
+        maxTiles: 90, chipWidthVertical: 114, chipWidthHorizontal: 124, showsTooltip: false,
+        chipsOutside: true
     )
 }
 
 /// Карта-пульт: обложки альбомов по осям «своё ↔ незнакомое» и «спокойнее ↔ энергичнее»,
 /// точка курса, текущий трек, след сессии, пунктир «дальше». Точку тянут, по карте кликают,
-/// кнопки по краям двигают курс на шаг.
+/// кнопки по краям двигают курс на шаг (на iPhone они над и под полем).
 struct WaveMapView: View {
     let data: WaveScreenData
     let actions: WaveActions
@@ -56,6 +59,20 @@ struct WaveMapView: View {
     @State private var routeProgress: CGFloat = 1
 
     var body: some View {
+        if metrics.chipsOutside {
+            WaveGlassGroup {
+                VStack(spacing: metrics.chipInset) {
+                    upChip
+                    field
+                    bottomChips
+                }
+            }
+        } else {
+            field
+        }
+    }
+
+    private var field: some View {
         GeometryReader { geo in
             content(size: geo.size)
         }
@@ -150,6 +167,7 @@ struct WaveMapView: View {
     }
 
     private func chipRects(size: CGSize) -> [CGRect] {
+        guard !metrics.chipsOutside else { return [] }
         let h = metrics.chipHeight, inset = metrics.chipInset
         let v = metrics.chipWidthVertical, w = metrics.chipWidthHorizontal
         return [
@@ -183,7 +201,7 @@ struct WaveMapView: View {
             if let c = s.course { courseRing.position(c).opacity(offline ? 0.35 : 1) }
             if let hover, metrics.showsTooltip, !isDragging { tooltip(hover, size: size) }
             if data.map == nil { emptyHint }
-            chips
+            if !metrics.chipsOutside { chips }
         }
         .frame(width: size.width, height: size.height)
         .animation(isDragging ? nil : WaveMotion.pick(WaveMotion.move, reduceMotion: reduceMotion), value: data.shownCourse)
@@ -388,19 +406,44 @@ struct WaveMapView: View {
     private var chips: some View {
         WaveGlassGroup {
             ZStack {
-                chip(.up, title: "Энергичнее", symbol: "arrow.up")
+                upChip
                     .frame(maxHeight: .infinity, alignment: .top)
-                chip(.down, title: "Спокойнее", symbol: "arrow.down")
+                downChip
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                chip(.left, title: "Только моё", symbol: "arrow.left")
+                leftChip
                     .frame(maxWidth: .infinity, alignment: .leading)
-                chip(.right, title: "Незнакомое", symbol: "arrow.right", trailingIcon: true)
+                rightChip
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .padding(metrics.chipInset)
         }
         .zIndex(20)
     }
+
+    /// Под полем: «Только моё» слева, «Спокойнее» посередине, «Незнакомое» справа;
+    /// на узком экране «Спокойнее» строкой выше.
+    private var bottomChips: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: metrics.chipInset) {
+                leftChip.frame(maxWidth: .infinity, alignment: .leading)
+                downChip
+                rightChip.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            VStack(spacing: metrics.chipInset) {
+                downChip
+                HStack(spacing: metrics.chipInset) {
+                    leftChip
+                    Spacer(minLength: 0)
+                    rightChip
+                }
+            }
+        }
+    }
+
+    private var upChip: some View { chip(.up, title: "Энергичнее", symbol: "arrow.up") }
+    private var downChip: some View { chip(.down, title: "Спокойнее", symbol: "arrow.down") }
+    private var leftChip: some View { chip(.left, title: "Только моё", symbol: "arrow.left") }
+    private var rightChip: some View { chip(.right, title: "Незнакомое", symbol: "arrow.right", trailingIcon: true) }
 
     private func chip(_ dir: WaveNudge, title: String, symbol: String, trailingIcon: Bool = false) -> some View {
         let enabled = data.canNudge(dir)
@@ -414,6 +457,8 @@ struct WaveMapView: View {
             }
             .font(.cassetteWaveChip)
             .foregroundStyle(WaveColors.label)
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, metrics.tile > 30 ? 14 : 10)
             .frame(height: metrics.chipHeight)
             .contentShape(Capsule())
