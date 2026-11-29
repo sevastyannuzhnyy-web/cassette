@@ -37,9 +37,18 @@ struct MainTabView: View {
     }
 
     #if os(iOS)
-    /// На вкладке «Волна» у iPhone вместо мини-плеера плашка «Курс» (видна и без трека).
-    private var showsCoursePlaque: Bool {
+    /// Вкладка «Волна» на iPhone: она сама плеер, мини-плеера над таббаром нет.
+    private var isPhoneWaveTab: Bool {
         selectedTab == .wave && !Self.usesSidebarLayout
+    }
+
+    /// На вкладке «Волна» у iPhone вместо мини-плеера плашка «Курс» (видна и без трека), если курс живёт в ней.
+    private var showsCoursePlaque: Bool {
+        isPhoneWaveTab && WaveBlockVariant.current == .a
+    }
+
+    private var showsMiniPlayer: Bool {
+        hasTrack && !isPhoneWaveTab
     }
     #endif
 
@@ -60,10 +69,10 @@ struct MainTabView: View {
         if #available(iOS 26.0, *) {
             tabs
                 .tabBarMinimizeBehavior(.onScrollDown)
-                .bottomAccessory(isEnabled: showsCoursePlaque || hasTrack) {
+                .bottomAccessory(isEnabled: showsCoursePlaque || showsMiniPlayer) {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }
-                    } else if hasTrack {
+                    } else if showsMiniPlayer {
                         MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
                             .environment(\.colorScheme, colorScheme)
                             .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
@@ -90,7 +99,7 @@ struct MainTabView: View {
                             .environment(\.colorScheme, .dark)
                             .padding(.horizontal, CassetteSpacing.l)
                             .padding(.bottom, CassetteSpacing.legacyTabBarHeight + CassetteSpacing.xs)
-                    } else if hasTrack {
+                    } else if showsMiniPlayer {
                         MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
                             .environment(\.colorScheme, colorScheme)
                             .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
@@ -127,13 +136,30 @@ struct MainTabView: View {
         #endif
     }
 
+    @ViewBuilder
+    private var waveTab: some View {
+        #if os(iOS)
+        if Self.usesSidebarLayout {
+            WaveScreen()
+        } else if WaveBlockVariant.current == .c {
+            NavigationStack {
+                WaveScreen()
+                    .modifier(WaveCourseToolbar { showingCourseSheet = true })
+            }
+            .environment(\.openWaveCourse, { showingCourseSheet = true })
+        } else {
+            WaveScreen()
+                .environment(\.openWaveCourse, { showingCourseSheet = true })
+        }
+        #else
+        WaveScreen()
+        #endif
+    }
+
     private var tabs: some View {
         TabView(selection: $selectedTab) {
             Tab(value: AppTab.wave) {
-                WaveScreen()
-                    #if os(iOS)
-                    .environment(\.openWaveCourse, Self.usesSidebarLayout ? nil : { showingCourseSheet = true })
-                    #endif
+                waveTab
             } label: {
                 Label { Text(verbatim: "Волна") } icon: { Image(systemName: "waveform") }
             }

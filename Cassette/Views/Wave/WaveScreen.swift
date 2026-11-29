@@ -187,7 +187,8 @@ struct WaveHeadline {
         if data.isLoading {
             artist = "Включаю волну"
         } else if let first = data.current {
-            artist = "Начнёт с \(WaveText.nextLine(first))"
+            // Предлог держится за следующим словом, дефис в имени («blink-182») строку не рвёт.
+            artist = "Начнёт с\u{00A0}" + WaveText.nextLine(first).replacingOccurrences(of: "-", with: "-\u{2060}")
         } else if data.failure != nil {
             artist = "Сервер волны недоступен"
         } else {
@@ -276,7 +277,7 @@ struct WaveNowColumn: View {
     /// Ширина текста: на Mac равна обложке, на iPhone во всю колонку.
     let textWidth: CGFloat
     let compact: Bool
-    /// iPhone: ошибка или подгрузка между шапкой и прогрессом (WaveSay.phoneStatus).
+    /// iPhone: ошибка под шапкой или подгрузка на месте прогресса (WaveSay.phoneStatus).
     let why: WaveSay?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -285,10 +286,15 @@ struct WaveNowColumn: View {
         let head = WaveHeadline(data)
         Group {
             if compact {
-                WavePhoneStack {
+                WavePhoneStack(holdsStart: showsStart, toolsHeight: phoneToolsHeight) {
                     phoneCover
                     info(head)
                     controls
+                    // Только для замера: место под прогресс держится и в покое.
+                    WaveProgressRow(player: nil, isLive: false, fallbackDuration: 0, accent: .clear,
+                                    enabled: false, onSeek: { _ in })
+                        .hidden()
+                        .accessibilityHidden(true)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -303,6 +309,20 @@ struct WaveNowColumn: View {
             }
         }
         .animation(WaveMotion.leave, value: data.isIdle)
+    }
+
+    /// Вместо прогресса и кнопок «Включить волну» или «Продолжить волну».
+    private var showsStart: Bool {
+        data.isIdle || (data.isReady && !data.isPlayingWave)
+    }
+
+    /// iPhone: громкость и ряд инструментов под кнопками при игре (WavePlayerTools).
+    private var phoneToolsHeight: CGFloat {
+        #if os(iOS)
+        WaveMetrics.phoneToolsHeight
+        #else
+        0
+        #endif
     }
 
     private var dim: WaveHeroCover.Dim {
@@ -330,10 +350,12 @@ struct WaveNowColumn: View {
                            showsTail: head.showsTail)
             // Исполнитель и альбом сменяются тем же наплывом, что и название, а не раньше него.
             VStack(alignment: .leading, spacing: 0) {
+                // Длинное «Начнёт с …» уходит во вторую строку, а не в многоточие.
                 Text(verbatim: head.artist)
                     .font(.cassetteWaveArtist)
                     .foregroundStyle(WaveColors.label)
-                    .lineLimit(compact ? 1 : 2)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
                 if !head.meta.isEmpty || head.isNew {
                     Text(verbatim: ([head.meta] + (head.isNew ? ["новое, скачано для волны"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
@@ -344,8 +366,9 @@ struct WaveNowColumn: View {
                 }
             }
             .id(head.titleId)
-            .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : WaveMotion.leave))
-            if let why {
+            .transition(WaveMotion.swap(reduceMotion: reduceMotion))
+            // Подгрузка стоит на месте прогресса (progressSlot), здесь только ошибка.
+            if let why, loadingStatus == nil {
                 WavePhoneWhy(say: why)
                     .padding(.top, CassetteSpacing.s)
             }
@@ -355,36 +378,68 @@ struct WaveNowColumn: View {
 
     @ViewBuilder
     private var controls: some View {
-        if data.isIdle {
-            WaveStartButton(enabled: true, action: actions.start)
-        } else if data.isReady, !data.isPlayingWave {
+        if showsStart {
             // Плеер играет не волну (альбом, поиск): листать волну нечем, вместо серых кнопок — вернуться в неё.
-            WaveStartButton(title: "Продолжить волну", enabled: true, action: actions.start)
+            let title = data.isIdle ? "Включить волну" : "Продолжить волну"
+            Group {
+                if compact {
+                    WavePhoneStartBlock(title: title, data: data, actions: actions, tint: accent)
+                } else {
+                    WaveStartButton(title: title, enabled: true, action: actions.start)
+                }
+            }
+            .transition(WaveMotion.swap(reduceMotion: reduceMotion))
         } else {
             VStack(spacing: 0) {
-                WaveProgressRow(player: player, isLive: data.isPlayingWave,
-                                fallbackDuration: TimeInterval(data.current?.duration ?? 0),
-                                accent: accent, enabled: data.isReady, onSeek: actions.seek)
+                progressSlot
                     .padding(.top, compact ? 0 : CassetteSpacing.xl)
                 WaveTransportControls(data: data, actions: actions, player: player, accent: accent, compact: compact)
                     .padding(.top, compact ? 0 : 6)
                 #if os(iOS)
                 if compact, data.isPlayingWave, let player {
-                    WavePlayerTools(data: data, player: player)
+                    WavePlayerTools(data: data, actions: actions, player: player)
                         .padding(.top, CassetteSpacing.xs)
                 }
                 #endif
             }
+            .transition(WaveMotion.swap(reduceMotion: reduceMotion))
         }
+    }
+
+    /// iPhone, пока волна включается: строка подгрузки.
+    private var loadingStatus: WaveSay? {
+        compact && data.isLoading ? why : nil
+    }
+
+    /// Прогресс, а пока волна включается — строка подгрузки на его месте и в его высоту:
+    /// когда волна заиграет, ни обложка, ни кнопки не сдвинутся.
+    private var progressSlot: some View {
+        ZStack(alignment: .leading) {
+            WaveProgressRow(player: player, isLive: data.isPlayingWave,
+                            fallbackDuration: TimeInterval(data.current?.duration ?? 0),
+                            accent: accent, enabled: data.isReady, onSeek: actions.seek)
+                .opacity(loadingStatus == nil ? 1 : 0)
+                .animation(loadingStatus == nil ? WaveMotion.swapIn(reduceMotion: reduceMotion)
+                                                : WaveMotion.swapOut(reduceMotion: reduceMotion),
+                           value: loadingStatus == nil)
+                .accessibilityHidden(loadingStatus != nil)
+            if let loadingStatus {
+                WavePhoneWhy(say: loadingStatus)
+                    .transition(WaveMotion.swap(reduceMotion: reduceMotion))
+            }
+        }
+        .animation(WaveMotion.pick(WaveMotion.leave, reduceMotion: reduceMotion), value: loadingStatus == nil)
     }
 }
 
-/// iPhone: ошибка с красной точкой или подгрузка со спиннером под шапкой, до двух строк.
+/// iPhone: ошибка с красной точкой под шапкой или подгрузка со спиннером на месте прогресса, до двух строк.
 /// Не влезло — многоточие, тап открывает лист «Курс волны», где текст целиком.
 private struct WavePhoneWhy: View {
     let say: WaveSay
 
     @Environment(\.openWaveCourse) private var openCourse
+    /// Половина высоты прописной шрифта текста: на ней центр точки и спиннера, вровень с первой строкой.
+    @ScaledMetric(relativeTo: .subheadline) private var markLift: CGFloat = 5.5
 
     var body: some View {
         if let openCourse {
@@ -397,15 +452,18 @@ private struct WavePhoneWhy: View {
     }
 
     private var content: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            switch say.mark {
-            case .failure:
-                Circle().fill(WaveColors.failure).frame(width: 8, height: 8)
-            case .spinner:
-                ProgressView().controlSize(.mini).tint(WaveColors.label)
-            case .none:
-                EmptyView()
+        HStack(alignment: .firstTextBaseline, spacing: CassetteSpacing.s) {
+            Group {
+                switch say.mark {
+                case .failure:
+                    Circle().fill(WaveColors.failure).frame(width: 8, height: 8)
+                case .spinner:
+                    WaveSpinner()
+                case .none:
+                    EmptyView()
+                }
             }
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + markLift }
             // Место под обложкой рассчитано на две строки: при крупном шрифте их не влезет,
             // тогда одна, тоже с многоточием.
             ViewThatFits(in: .vertical) {

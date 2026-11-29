@@ -86,7 +86,7 @@ struct WaveTitleBlock: View {
                 }
                 .frame(width: width, alignment: .leading)
                 .id(key)
-                .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : WaveMotion.leave))
+                .transition(WaveMotion.swap(reduceMotion: reduceMotion))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: title))
@@ -284,6 +284,31 @@ struct WaveStartButton: View {
         .buttonStyle(WavePressStyle())
         .disabled(!enabled)
         .keyboardShortcut(.defaultAction)
+    }
+}
+
+/// iPhone: «Включить волну» системной кнопкой: Liquid Glass в тон обложки, системные высота и нажатие.
+/// Тон светлый (акцент комнаты), поэтому подпись тёмная, как у белой кнопки play.
+struct WavePhoneStartButton: View {
+    var title = "Включить волну"
+    let tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button(action: action) {
+            Label { Text(verbatim: title) } icon: { Image(systemName: "play.fill") }
+                .fontWeight(.semibold)
+                .foregroundStyle(WaveColors.onLabel)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+        }
+        .tint(tint)
+        .controlSize(.extraLarge)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            button.buttonStyle(.glassProminent)
+        } else {
+            button.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        }
     }
 }
 

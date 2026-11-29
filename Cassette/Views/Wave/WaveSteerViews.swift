@@ -104,6 +104,8 @@ struct WaveSayView: View {
     let actions: WaveActions
     var lineHeight: CGFloat
     var maxLines: Int = 3
+    /// iPhone: подсказки одной строкой с прокруткой вбок, чтобы блок не рос и не наезжал на поле.
+    var scrollsSuggestions = false
     var onHoverRef: (String?) -> Void = { _ in }
     var onSuggestion: (String) -> Void = { _ in }
 
@@ -127,7 +129,7 @@ struct WaveSayView: View {
                     case .failure:
                         Circle().fill(WaveColors.failure).frame(width: 8, height: 8)
                     case .spinner:
-                        ProgressView().controlSize(.mini).tint(WaveColors.label)
+                        WaveSpinner(size: 14)
                     case .none:
                         EmptyView()
                     }
@@ -176,7 +178,7 @@ struct WaveSayView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(say.steps, id: \.self) { step in
                         HStack(spacing: 9) {
-                            ProgressView().controlSize(.mini).tint(WaveColors.label)
+                            WaveSpinner(size: 14)
                             Text(verbatim: step)
                         }
                     }
@@ -200,23 +202,38 @@ struct WaveSayView: View {
             }
 
             if !say.suggestions.isEmpty {
-                WaveWordFlow(spacing: CassetteSpacing.s, lineSpacing: CassetteSpacing.s) {
-                    ForEach(say.suggestions, id: \.self) { s in
-                        Button { onSuggestion(s) } label: {
-                            Text(verbatim: s)
-                                .font(.cassetteWaveMeta)
-                                .foregroundStyle(WaveColors.label)
-                                .padding(.horizontal, 14)
-                                .frame(height: 32)
-                                .background(WaveColors.fill, in: Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(WaveCapsuleButtonStyle())
+                if scrollsSuggestions {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: CassetteSpacing.s) { suggestionButtons }
                     }
+                    .scrollIndicators(.hidden)
+                    .scrollClipDisabled()
+                    .transition(.opacity)
+                } else {
+                    WaveWordFlow(spacing: CassetteSpacing.s, lineSpacing: CassetteSpacing.s) { suggestionButtons }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(scrollsSuggestions ? (reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)) : nil,
+                   value: say.suggestions.isEmpty)
+    }
+
+    private var suggestionButtons: some View {
+        ForEach(say.suggestions, id: \.self) { s in
+            Button { onSuggestion(s) } label: {
+                Text(verbatim: s)
+                    .font(.cassetteWaveMeta)
+                    .foregroundStyle(WaveColors.label)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 14)
+                    .frame(height: 32)
+                    .background(WaveColors.fill, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(WaveCapsuleButtonStyle())
+        }
     }
 }
 
