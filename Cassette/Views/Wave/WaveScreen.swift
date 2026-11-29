@@ -277,7 +277,7 @@ struct WaveNowColumn: View {
     /// Ширина текста: на Mac равна обложке, на iPhone во всю колонку.
     let textWidth: CGFloat
     let compact: Bool
-    /// iPhone: ошибка или подгрузка между шапкой и прогрессом (WaveSay.phoneStatus).
+    /// iPhone: ошибка под шапкой или подгрузка на месте прогресса (WaveSay.phoneStatus).
     let why: WaveSay?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -366,8 +366,9 @@ struct WaveNowColumn: View {
                 }
             }
             .id(head.titleId)
-            .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : WaveMotion.leave))
-            if let why {
+            .transition(WaveMotion.swap(reduceMotion: reduceMotion))
+            // Подгрузка стоит на месте прогресса (progressSlot), здесь только ошибка.
+            if let why, loadingStatus == nil {
                 WavePhoneWhy(say: why)
                     .padding(.top, CassetteSpacing.s)
             }
@@ -380,16 +381,17 @@ struct WaveNowColumn: View {
         if showsStart {
             // Плеер играет не волну (альбом, поиск): листать волну нечем, вместо серых кнопок — вернуться в неё.
             let title = data.isIdle ? "Включить волну" : "Продолжить волну"
-            if compact {
-                WavePhoneStartBlock(title: title, data: data, actions: actions, tint: accent)
-            } else {
-                WaveStartButton(title: title, enabled: true, action: actions.start)
+            Group {
+                if compact {
+                    WavePhoneStartBlock(title: title, data: data, actions: actions, tint: accent)
+                } else {
+                    WaveStartButton(title: title, enabled: true, action: actions.start)
+                }
             }
+            .transition(WaveMotion.swap(reduceMotion: reduceMotion))
         } else {
             VStack(spacing: 0) {
-                WaveProgressRow(player: player, isLive: data.isPlayingWave,
-                                fallbackDuration: TimeInterval(data.current?.duration ?? 0),
-                                accent: accent, enabled: data.isReady, onSeek: actions.seek)
+                progressSlot
                     .padding(.top, compact ? 0 : CassetteSpacing.xl)
                 WaveTransportControls(data: data, actions: actions, player: player, accent: accent, compact: compact)
                     .padding(.top, compact ? 0 : 6)
@@ -400,11 +402,37 @@ struct WaveNowColumn: View {
                 }
                 #endif
             }
+            .transition(WaveMotion.swap(reduceMotion: reduceMotion))
         }
+    }
+
+    /// iPhone, пока волна включается: строка подгрузки.
+    private var loadingStatus: WaveSay? {
+        compact && data.isLoading ? why : nil
+    }
+
+    /// Прогресс, а пока волна включается — строка подгрузки на его месте и в его высоту:
+    /// когда волна заиграет, ни обложка, ни кнопки не сдвинутся.
+    private var progressSlot: some View {
+        ZStack(alignment: .leading) {
+            WaveProgressRow(player: player, isLive: data.isPlayingWave,
+                            fallbackDuration: TimeInterval(data.current?.duration ?? 0),
+                            accent: accent, enabled: data.isReady, onSeek: actions.seek)
+                .opacity(loadingStatus == nil ? 1 : 0)
+                .animation(loadingStatus == nil ? WaveMotion.swapIn(reduceMotion: reduceMotion)
+                                                : WaveMotion.swapOut(reduceMotion: reduceMotion),
+                           value: loadingStatus == nil)
+                .accessibilityHidden(loadingStatus != nil)
+            if let loadingStatus {
+                WavePhoneWhy(say: loadingStatus)
+                    .transition(WaveMotion.swap(reduceMotion: reduceMotion))
+            }
+        }
+        .animation(WaveMotion.pick(WaveMotion.leave, reduceMotion: reduceMotion), value: loadingStatus == nil)
     }
 }
 
-/// iPhone: ошибка с красной точкой или подгрузка со спиннером под шапкой, до двух строк.
+/// iPhone: ошибка с красной точкой под шапкой или подгрузка со спиннером на месте прогресса, до двух строк.
 /// Не влезло — многоточие, тап открывает лист «Курс волны», где текст целиком.
 private struct WavePhoneWhy: View {
     let say: WaveSay
