@@ -27,7 +27,7 @@ struct WavePlayingElsewhereRow: View {
                 HStack(spacing: CassetteSpacing.m) {
                     CoverArtCard(id: coverId, size: WaveMetrics.accessoryCover)
                         .opacity(isAvailable ? 1 : 0.5)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                         Text(verbatim: title)
                             .font(.cassetteCellTitle)
                             .foregroundStyle(WaveColors.label)
@@ -59,8 +59,7 @@ struct WavePlayingElsewhereRow: View {
                     Image(systemName: "forward.fill")
                         .font(.title3)
                         .foregroundStyle(WaveColors.label)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                        .cassetteHitTarget()
                 }
                 .buttonStyle(WaveRoundButtonStyle())
                 .accessibilityLabel("Skip to next")
@@ -95,8 +94,7 @@ struct WavePlayingElsewhereRow: View {
                 .opacity(isBuffering ? 0 : isAvailable ? 1 : 0.3)
                 .overlay { if isBuffering { ProgressView().tint(WaveColors.label) } }
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .cassetteHitTarget()
         }
         .buttonStyle(WaveRoundButtonStyle())
         .disabled(!isAvailable)

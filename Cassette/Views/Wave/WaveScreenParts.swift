@@ -185,6 +185,9 @@ enum WaveMetrics {
     static let badge: CGFloat = 18
     static let accessoryCover: CGFloat = 36
     static let accessoryButton: CGFloat = 40
+    /// Кнопки-капсулы в строке курса: «Как обычно», «Перемешать медиатеку», «Повторить».
+    static let chipHeight: CGFloat = 26
+    static let chipPadding: CGFloat = 13
     /// iPhone: громкость и ряд инструментов под кнопками (WavePlayerTools): отступ 4, громкость 32, 8, ряд 44.
     static let phoneToolsHeight: CGFloat = 88
 }

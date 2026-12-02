@@ -156,7 +156,7 @@ struct WaveSayView: View {
                             .font(.cassetteWaveLabel)
                             .foregroundStyle(WaveColors.label)
                             .padding(.horizontal, 10)
-                            .frame(height: 26)
+                            .frame(height: WaveMetrics.chipHeight)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(WaveCapsuleButtonStyle())
@@ -168,8 +168,8 @@ struct WaveSayView: View {
                             .font(.cassetteWaveLabel)
                             .foregroundStyle(WaveColors.label)
                             .lineLimit(1)
-                            .padding(.horizontal, 13)
-                            .frame(height: 26)
+                            .padding(.horizontal, WaveMetrics.chipPadding)
+                            .frame(height: WaveMetrics.chipHeight)
                             .background(WaveColors.fill, in: Capsule())
                             .cassetteHitTarget()
                     }
@@ -180,8 +180,8 @@ struct WaveSayView: View {
                         Text(verbatim: "Повторить")
                             .font(.cassetteWaveLabel)
                             .foregroundStyle(WaveColors.onLabel)
-                            .padding(.horizontal, 13)
-                            .frame(height: 26)
+                            .padding(.horizontal, WaveMetrics.chipPadding)
+                            .frame(height: WaveMetrics.chipHeight)
                             .background(WaveColors.label, in: Capsule())
                             .cassetteHitTarget()
                     }
