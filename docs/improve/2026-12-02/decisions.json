@@ -1,0 +1,152 @@
+{
+ "ISP-01": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "MEX-02": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "MEX-01": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "ISP-02": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "MEX-04": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "POL-04": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "ISP-04": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "ISP-05": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "ISP-03": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "MEX-03": {
+  "decision": "yes",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "FUN-02": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-02": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "FUN-08": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "POL-06": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-01": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-07": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "FUN-04": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "ISP-06": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-03": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "SIM-01": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "POL-08": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "FUN-06": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "FUN-05": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-06": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "POL-03": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "FUN-07": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-05": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "POL-05": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-04": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ },
+ "DIZ-08": {
+  "decision": "later",
+  "comment": "",
+  "at": "2026-12-02T14:15:00-03:00"
+ }
+}
