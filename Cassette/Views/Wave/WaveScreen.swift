@@ -26,7 +26,8 @@ struct WaveWiring {
         WaveScreenData(
             phase: model.phase, map: model.map, state: model.state, isAsking: model.isAsking,
             draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
-            isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing
+            isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
+            pendingCourse: model.pendingCourse?.label
         )
     }
 
@@ -35,7 +36,11 @@ struct WaveWiring {
         return WaveActions(
             start: { Task { await model.start() } },
             retry: { Task { await model.retry() } },
-            nudge: { dir in Task { await model.nudge(dir) } },
+            // Подпись курса меняется в момент нажатия (pendingCourse), хаптика тут же.
+            nudge: { dir in
+                HapticFeedback.light.trigger()
+                Task { await model.nudge(dir) }
+            },
             setCourse: { p in
                 // Точка остаётся там, куда её поставили, пока сервер не ответит новым курсом.
                 model.draftCourse = (p.x, p.y)
@@ -45,7 +50,10 @@ struct WaveWiring {
                 }
             },
             setDraft: { p in model.draftCourse = p.map { ($0.x, $0.y) } },
-            reset: { Task { await model.reset() } },
+            reset: {
+                HapticFeedback.light.trigger()
+                Task { await model.reset() }
+            },
             ask: { text in await model.ask(text) },
             // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
             toggleLike: {
@@ -83,6 +91,8 @@ private struct WaveScreenWired: View {
         WaveScreenContent(data: data, actions: wiring.actions, player: container.playerState, palette: palette, style: style)
             .task(id: data.current?.coverId) { await loadPalette(for: data.current?.coverId) }
             .task { await model.prepare() }
+            // Ушёл с экрана до конца окна «Вернуть»: «Не нравится» уходит сразу.
+            .onDisappear { model.commitPendingDislike() }
             #if os(macOS)
             .navigationTitle(Text(verbatim: "Волна"))
             .navigationSubtitle(Text(verbatim: subtitle(data)))
@@ -91,8 +101,6 @@ private struct WaveScreenWired: View {
             #endif
     }
 
-            // Ушёл с экрана до конца окна «Вернуть»: «Не нравится» уходит сразу.
-            .onDisappear { model.commitPendingDislike() }
     private var style: WaveScreenStyle {
         #if os(macOS)
         .wide

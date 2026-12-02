@@ -54,16 +54,41 @@ final class WaveModel {
     /// Лайк текущего трека = звезда Navidrome. FavoritesService не observable: likeRevision меняется
     /// после toggleLike и на каждое .cassetteFavoriteDidChange, чтобы экран перечитал.
     var isCurrentLiked: Bool {
-        _ = likeRevision
-        guard let favorites, let id = current?.id else { return false }
-        return favorites.isFavorite(itemType: .song, itemId: id)
+        guard let id = current?.id else { return false }
+        return isLiked(songId: id)
     }
     private var likeRevision = 0
 
     /// Звезда любой песни, с той же перерисовкой, что и isCurrentLiked (плеер, когда играет не волна).
+    /// Пока звезда идёт до сервера — то, что человек нажал.
     func isLiked(songId: String) -> Bool {
         _ = likeRevision
+        if let pendingLike, pendingLike.id == songId { return pendingLike.liked }
         return favorites?.isFavorite(itemType: .song, itemId: songId) ?? false
+    }
+
+    /// Сердце меняется в момент нажатия и держится, пока звезда идёт до сервера; ошибка его возвращает.
+    struct PendingLike: Equatable {
+        let id: String
+        let liked: Bool
+    }
+    private(set) var pendingLike: PendingLike?
+
+    /// Курс, который ждём от сервера после стрелки или «Как обычно»: плашка пишет его подпись сразу.
+    struct PendingCourse: Equatable {
+        let label: String
+        let nudge: WaveNudge?
+    }
+    private(set) var pendingCourse: PendingCourse?
+    nonisolated static let resetLabel = "как обычно"
+
+    nonisolated static func label(_ dir: WaveNudge) -> String {
+        switch dir {
+        case .up: "энергичнее"
+        case .down: "спокойнее"
+        case .left: "только моё"
+        case .right: "незнакомое"
+        }
     }
 
     nonisolated static let authFailedMessage = "Сервер не принял вход. Проверь логин и пароль сервера в настройках."
@@ -111,32 +136,6 @@ final class WaveModel {
     /// Хвост цепочки правок очереди плеера.
     @ObservationIgnored private(set) var tailTask: Task<Void, Never>?
 
-    /// Без зависимостей (превью): методы ничего не делают.
-    init() {
-        client = nil
-        player = nil
-        favorites = nil
-        toast = nil
-    }
-
-    init(
-        client: WaveClient,
-        playerService: any PlayerServiceProtocol,
-        favoritesService: any FavoritesServiceProtocol,
-        toastService: ToastService,
-        dislikeUndoWindow: Duration = .seconds(5)
-    ) {
-        self.client = client
-        self.player = playerService
-        self.favorites = favoritesService
-        self.toast = toastService
-        // Постят с главного потока (FavoritesService через MainActor.run), object всегда nil.
-        favoritesObserver = NotificationCenter.default.addObserver(
-            forName: .cassetteFavoriteDidChange, object: nil, queue: nil
-        ) { [weak self] _ in
-            guard let self else { return }
-            if Thread.isMainThread {
-                MainActor.assumeIsolated { self.favoritesDidChange() }
     /// Окно «Вернуть» после «Не нравится»: отмены на сервере нет (docs/wave-api.md), поэтому событие
     /// disliked уходит только когда окно закрылось. В тестах короткое или бесконечное.
     @ObservationIgnored private let dislikeUndoWindow: Duration
@@ -150,13 +149,40 @@ final class WaveModel {
     /// Отсчёт окна «Вернуть». Тесты ждут его.
     @ObservationIgnored private(set) var dislikeTask: Task<Void, Never>?
 
+    /// Без зависимостей (превью): методы ничего не делают.
+    init() {
+        client = nil
+        player = nil
+        favorites = nil
+        toast = nil
+        dislikeUndoWindow = .seconds(5)
+    }
+
+    init(
+        client: WaveClient,
+        playerService: any PlayerServiceProtocol,
+        favoritesService: any FavoritesServiceProtocol,
+        toastService: ToastService,
+        dislikeUndoWindow: Duration = .seconds(5)
+    ) {
+        self.client = client
+        self.player = playerService
+        self.favorites = favoritesService
+        self.toast = toastService
+        self.dislikeUndoWindow = dislikeUndoWindow
+        // Постят с главного потока (FavoritesService через MainActor.run), object всегда nil.
+        favoritesObserver = NotificationCenter.default.addObserver(
+            forName: .cassetteFavoriteDidChange, object: nil, queue: nil
+        ) { [weak self] _ in
+            guard let self else { return }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self.favoritesDidChange() }
             } else {
                 Task { @MainActor in self.favoritesDidChange() }
             }
         }
     }
 
-        dislikeUndoWindow = .seconds(5)
     deinit {
         if let favoritesObserver { NotificationCenter.default.removeObserver(favoritesObserver) }
     }
@@ -169,7 +195,6 @@ final class WaveModel {
         if phase == .ready, isPlayingWave { return }
         await load(continuePlaying: false)
     }
-        self.dislikeUndoWindow = dislikeUndoWindow
 
     /// Экран открыт до «Включить волну»: карта (сначала из кэша) и state, чтобы показать,
     /// с чего начнётся волна. Ничего не играет; если за это время нажали «Включить», state не трогает.
@@ -188,7 +213,9 @@ final class WaveModel {
 
     /// Чипы «Энергичнее / Спокойнее / Только моё / Незнакомое» и стрелки ↑↓ на iOS.
     func nudge(_ dir: WaveNudge) async {
-        await perform { try await $0.nudge(dir) }
+        // Та же стрелка ещё раз, пока ждём ответ, не уводит курс на второй шаг.
+        guard pendingCourse?.nudge != dir else { return }
+        await steer(PendingCourse(label: Self.label(dir), nudge: dir)) { try await $0.nudge(dir) }
     }
 
     /// Отпускание точки на карте или клик по карте.
@@ -200,7 +227,16 @@ final class WaveModel {
 
     /// «Как обычно».
     func reset() async {
-        await perform { try await $0.reset() }
+        let pending = PendingCourse(label: Self.resetLabel, nudge: nil)
+        guard pendingCourse != pending else { return }
+        await steer(pending) { try await $0.reset() }
+    }
+
+    /// Поворот курса с подписью сразу: держится до ответа (и до правки хвоста), новый поворот её сменяет.
+    private func steer(_ pending: PendingCourse, _ request: (WaveClient) async throws -> WaveState) async {
+        pendingCourse = pending
+        await perform(request)
+        if pendingCourse == pending { pendingCourse = nil }
     }
 
     /// Поле «Скажи словами». True, если сервер принял вопрос: тогда поле можно очистить,
@@ -218,31 +254,47 @@ final class WaveModel {
     /// ошибку модель показывает сама.
     @discardableResult
     func toggleLike() async -> Bool {
-        guard let favorites, let trackId = currentTrackId else { return false }
-        let wasLiked = favorites.isFavorite(itemType: .song, itemId: trackId)
+        guard let trackId = currentTrackId, let wasLiked = await toggleStar(trackId) else { return false }
+        let sent = enqueueEvent(wasLiked ? .unliked : .liked, trackId: trackId, isAction: true)
+        return await sent?.value ?? false
+    }
+
+    /// Сердце в плеере, когда играет не волна: то же правило, что у toggleLike, без события волне.
+    @discardableResult
+    func toggleLike(songId: String) async -> Bool {
+        await toggleStar(songId) != nil
+    }
+
+    /// Звезда песни. Сердце меняется сразу (pendingLike); повторное нажатие, пока звезда идёт до сервера,
+    /// ничего не делает, а не снимает только что поставленное. Прежнее значение или nil, если не вышло
+    /// (тост об ошибке показан).
+    private func toggleStar(_ id: String) async -> Bool? {
+        guard let favorites, pendingLike?.id != id else { return nil }
+        let wasLiked = favorites.isFavorite(itemType: .song, itemId: id)
+        pendingLike = PendingLike(id: id, liked: !wasLiked)
         // Уведомление .cassetteFavoriteDidChange постит сам FavoritesService, посреди звезды.
         isTogglingLike = true
         let starError: Error?
         do {
             if wasLiked {
-                try await favorites.unstar(itemType: .song, itemId: trackId)
+                try await favorites.unstar(itemType: .song, itemId: id)
             } else {
-                try await favorites.star(itemType: .song, itemId: trackId)
+                try await favorites.star(itemType: .song, itemId: id)
             }
             starError = nil
         } catch {
             starError = error
         }
         isTogglingLike = false
-        if knownLike?.id == trackId { knownLike = (trackId, favorites.isFavorite(itemType: .song, itemId: trackId)) }
+        if pendingLike?.id == id { pendingLike = nil }
+        likeRevision += 1
+        if knownLike?.id == id { knownLike = (id, favorites.isFavorite(itemType: .song, itemId: id)) }
         if let starError {
             Logger.wave.error("Wave like failed: \(WaveLog.describe(starError), privacy: .public)")
             toast?.showError(wasLiked ? "Не удалось убрать из любимого" : "Не удалось добавить в любимое")
-            return false
+            return nil
         }
-        likeRevision += 1
-        let sent = enqueueEvent(wasLiked ? .unliked : .liked, trackId: trackId, isAction: true)
-        return await sent?.value ?? false
+        return wasLiked
     }
 
     /// «Не нравится»: сразу играет следующий, а внизу тост с «Вернуть». Событие (трек уходит навсегда,
@@ -251,6 +303,12 @@ final class WaveModel {
     @discardableResult
     func dislike() async -> Bool {
         guard let trackId = currentTrackId else { return false }
+        // Второе «Не нравится» подряд: первое уходит сразу, окно открывается для второго.
+        commitPendingDislike()
+        let track = knownTracks[trackId] ?? (current?.id == trackId ? current : nil)
+        let ps = player?.state
+        pendingDislike = PendingDislike(trackId: trackId, index: isPlayingWave ? ps?.currentIndex : nil,
+                                        position: ps?.position ?? 0)
         if isPlayingWave { dislikedId = trackId }
         let action = ToastAction.undoDislike(trackId: trackId)
         let title = track.map { "«\(WaveText.splitTitle($0.title).main)»" } ?? "эту песню"
@@ -371,12 +429,6 @@ final class WaveModel {
         }
 
         // Карта вторична: её ошибка не мешает играть.
-        // Второе «Не нравится» подряд: первое уходит сразу, окно открывается для второго.
-        commitPendingDislike()
-        let track = knownTracks[trackId] ?? (current?.id == trackId ? current : nil)
-        let ps = player?.state
-        pendingDislike = PendingDislike(trackId: trackId, index: isPlayingWave ? ps?.currentIndex : nil,
-                                        position: ps?.position ?? 0)
         do {
             let fresh = try await mapTask.value
             if map != fresh { map = fresh }
@@ -444,6 +496,7 @@ final class WaveModel {
     }
 
     /// Отдаёт задачу этого события: true, если сервер его принял.
+    /// `evenAfterLeaving`: событие уходит, даже если до его очереди из волны ушли (отложенное «Не нравится»).
     @discardableResult
     private func enqueueEvent(_ type: WaveEvent, trackId: String, isAction: Bool,
                               evenAfterLeaving: Bool = false) -> Task<Bool, Never>? {
@@ -497,7 +550,6 @@ final class WaveModel {
         // Фоновое событие без тоста: следующее обновит очередь.
         if ticket.isAction { toast?.showError(Self.unavailableMessage) }
     }
-    /// `evenAfterLeaving`: событие уходит, даже если до его очереди из волны ушли (отложенное «Не нравится»).
 
     nonisolated static func message(for error: Error) -> String {
         switch error {
@@ -616,6 +668,7 @@ final class WaveModel {
     /// Очередь плеера заменили не волной (альбом, плейлист, радио): дальше не наша.
     private func leaveWave() {
         Logger.wave.info("Wave left: player queue replaced")
+        commitPendingDislike()
         isPlayingWave = false
         playing = nil
         epoch += 1
@@ -668,7 +721,6 @@ final class WaveModel {
     }
 }
 
-        commitPendingDislike()
 extension WaveTrack {
     /// Песня плеера как трек волны, когда её нет среди пришедших с сервера: без координат и «почему».
     init(song: DisplayableSong) {

@@ -101,9 +101,12 @@ final class WaveFakePlayer: PlayerServiceProtocol {
 final class WaveFakeFavorites: FavoritesServiceProtocol {
     var starred: Set<String> = []
     var calls: [String] = []
+    /// Держит первую звезду в пути до сервера.
+    var gate: WaveGate?
     /// Как FavoritesService: каждое изменение звезды объявляется уведомлением.
     func star(itemType: FavoriteType, itemId: String) async throws {
         calls.append("star:\(itemId)")
+        await gate?.pass()
         starred.insert(itemId)
         NotificationCenter.default.post(name: .cassetteFavoriteDidChange, object: nil)
     }
@@ -491,9 +494,6 @@ struct WaveModelTests {
 
     @Test("dislike moves on at once, reports disliked when the undo window closes, never skipped")
     func dislikeMovesOn() async {
-        let h = makeHarness()
-        await h.model.start()
-        await settle(h)
         let h = makeHarness(dislikeUndoWindow: .milliseconds(1))
         await h.model.start()
         await settle(h)
@@ -510,10 +510,34 @@ struct WaveModelTests {
 
     @Test("«Не нравится»: пока окно «Вернуть» открыто, событие не уходит; commit отправляет его сразу")
     func dislikeWaitsForUndoWindow() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
 
         await h.model.dislike()
         await settle(h)
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.server.events == ["started:t1", "started:t2"])
 
+        // Ушёл с экрана или свернул приложение.
+        h.model.commitPendingDislike()
+        await settle(h)
+        #expect(h.server.events == ["started:t1", "started:t2", "disliked:t1"])
+        h.model.commitPendingDislike()
+        await settle(h)
+        #expect(h.server.events.filter { $0.hasPrefix("disliked") }.count == 1)
+    }
+
+    @Test("«Вернуть»: disliked не уходит, прошлая песня снова играет с того же места")
+    func undoDislikeKeepsTrack() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.player.state.position = 42
+        await settle(h)
+
+        await h.model.dislike()
+        await settle(h)
         #expect(h.player.state.currentTrack?.id == "t2")
 
         await h.model.undoDislike()
@@ -528,33 +552,9 @@ struct WaveModelTests {
         #expect(h.model.isPlayingWave)
         #expect(!h.server.events.contains { $0.hasPrefix("disliked") || $0.hasPrefix("skipped") })
         #expect(h.server.events.last == "started:t1")
-        #expect(h.player.state.currentTrack?.id == "t2")
-        #expect(h.server.events == ["started:t1", "started:t2"])
-
-        // Ушёл с экрана или свернул приложение.
-        h.model.commitPendingDislike()
-        await settle(h)
-        #expect(h.server.events == ["started:t1", "started:t2", "disliked:t1"])
-        h.model.commitPendingDislike()
-        await settle(h)
-        #expect(h.server.events.filter { $0.hasPrefix("disliked") }.count == 1)
-    }
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
-    @Test("«Вернуть»: disliked не уходит, прошлая песня снова играет с того же места")
-    func undoDislikeKeepsTrack() async {
-        let h = makeHarness()
-        await h.model.start()
-        await settle(h)
-        h.player.state.position = 42
-        await settle(h)
-
-        await h.model.dislike()
-        await settle(h)
     }
 
-    @Test("skip moves the player on and the sync reports skipped once")
-    func skipReportsOnce() async {
-        let h = makeHarness()
     @Test("второе «Не нравится» подряд: первое уходит сразу, окно открыто для второго")
     func secondDislikeCommitsFirst() async {
         let h = makeHarness()
@@ -572,6 +572,9 @@ struct WaveModelTests {
         #expect(!h.server.events.contains { $0.hasPrefix("skipped") })
     }
 
+    @Test("skip moves the player on and the sync reports skipped once")
+    func skipReportsOnce() async {
+        let h = makeHarness()
         await h.model.start()
         await settle(h)
         await h.model.skip()
@@ -630,6 +633,83 @@ struct WaveModelTests {
         #expect(h.favorites.calls == ["star:t1", "unstar:t1"])
         // Звезда постит уведомление посреди toggleLike: событие всё равно одно.
         #expect(h.server.events == ["started:t1", "liked:t1", "unliked:t1"])
+    }
+
+    @Test("лайк: сердце горит с нажатия, повторный тап во время запроса не снимает звезду")
+    func likeIsOptimisticAndIgnoresRepeat() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let gate = WaveGate()
+        h.favorites.gate = gate
+
+        let first = Task { await h.model.toggleLike() }
+        await gate.arrived()
+        #expect(h.model.isCurrentLiked)
+        #expect(await h.model.toggleLike() == false)
+        #expect(h.model.isCurrentLiked)
+        gate.open()
+        #expect(await first.value)
+
+        #expect(h.model.isCurrentLiked)
+        #expect(h.model.pendingLike == nil)
+        #expect(h.favorites.calls == ["star:t1"])
+        #expect(h.server.events == ["started:t1", "liked:t1"])
+    }
+
+    @Test("сердце в плеере не из волны: то же правило, без события волне")
+    func playerLikeUsesSameRule() async {
+        let h = makeHarness()
+        let gate = WaveGate()
+        h.favorites.gate = gate
+
+        let first = Task { await h.model.toggleLike(songId: "album1") }
+        await gate.arrived()
+        #expect(h.model.isLiked(songId: "album1"))
+        #expect(await h.model.toggleLike(songId: "album1") == false)
+        gate.open()
+        #expect(await first.value)
+        #expect(h.model.isLiked(songId: "album1"))
+        #expect(h.favorites.calls == ["star:album1"])
+        #expect(h.server.events.isEmpty)
+    }
+
+    @Test("стрелка курса: подпись сразу, та же стрелка во время запроса не шлёт второй шаг")
+    func nudgeIsOptimisticAndIgnoresRepeat() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let gate = h.server.gate("nudge")
+
+        let first = Task { await h.model.nudge(.up) }
+        await gate.arrived()
+        #expect(h.model.pendingCourse?.label == "энергичнее")
+        await h.model.nudge(.up)
+        gate.open()
+        await first.value
+
+        #expect(h.model.pendingCourse == nil)
+        #expect(h.model.state?.course.y == 0.65)
+        #expect(h.transport.requests.filter { $0.url?.lastPathComponent == "nudge" }.count == 1)
+    }
+
+    @Test("«Как обычно»: подпись сразу, ошибка сервера снимает ожидание")
+    func resetIsOptimistic() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.nudge(.up)
+        let gate = h.server.gate("reset")
+
+        let reset = Task { await h.model.reset() }
+        await gate.arrived()
+        #expect(h.model.pendingCourse?.label == WaveModel.resetLabel)
+        await h.model.reset()
+        h.server.setOffline(true)
+        gate.open()
+        await reset.value
+        #expect(h.model.pendingCourse == nil)
+        #expect(h.transport.requests.filter { $0.url?.lastPathComponent == "reset" }.count == 1)
     }
 
     @Test("prepare shows map and state in idle without playing")

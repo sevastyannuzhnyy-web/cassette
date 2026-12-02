@@ -19,8 +19,14 @@ enum WaveBlockVariant: String {
 /// Подпись курса для кнопок: «Как обычно», «Энергичнее», «Сервер не отвечает».
 enum WaveCourseText {
     static func label(_ data: WaveScreenData) -> String {
-        let raw = data.failure != nil ? "сервер не отвечает" : (data.state?.course.label ?? "как обычно")
+        let raw = data.failure != nil ? "сервер не отвечает"
+            : (data.pendingCourse ?? data.state?.course.label ?? WaveModel.resetLabel)
         return raw.prefix(1).uppercased() + raw.dropFirst()
+    }
+
+    /// Подпись — ещё не ответ сервера, а нажатая стрелка: пишется приглушённо.
+    static func isPending(_ data: WaveScreenData) -> Bool {
+        data.failure == nil && data.pendingCourse != nil
     }
 
     /// Почему курс сейчас не повернуть (вместо серых стрелок); nil — можно.
@@ -161,11 +167,12 @@ struct WaveCourseMiniPlayer: View {
     private func titles(room: CGFloat) -> some View {
         let label = WaveCourseText.label(data)
         let fits = WaveCourseText.width(label, style: .subheadline, weight: .semibold) <= room
+        let labelColor = WaveCourseText.isPending(data) ? WaveColors.secondary : WaveColors.label
         if fits || isInline {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: label)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(WaveColors.label)
+                    .foregroundStyle(labelColor)
                 if !isInline {
                     Text(verbatim: subtitle)
                         .font(.footnote)
@@ -177,7 +184,7 @@ struct WaveCourseMiniPlayer: View {
         } else {
             Text(verbatim: label)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(WaveColors.label)
+                .foregroundStyle(labelColor)
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
         }
@@ -300,7 +307,7 @@ struct WaveCourseToolbar: ViewModifier {
         return VStack(spacing: 0) {
             Text(verbatim: label)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(WaveColors.label)
+                .foregroundStyle(WaveCourseText.isPending(data) ? WaveColors.secondary : WaveColors.label)
                 .lineLimit(note == nil ? 2 : 1)
             if let note {
                 Text(verbatim: note)

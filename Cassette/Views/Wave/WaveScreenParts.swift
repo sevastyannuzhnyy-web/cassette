@@ -17,6 +17,8 @@ struct WaveScreenData {
     var playing: WaveTrack?
     /// Плеер играет не волну (альбом, поиск): его трек и следующие за ним. nil — экран волны.
     var playerQueue: [WaveTrack]?
+    /// Подпись курса, которую ждём от сервера после стрелки или «Как обычно» (WaveModel.pendingCourse).
+    var pendingCourse: String?
 
     /// Экран волны: курс, «Не нравится», «почему». Иначе тот же плеер для любого источника.
     var isWave: Bool { playerQueue == nil }
