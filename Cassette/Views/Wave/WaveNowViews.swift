@@ -147,6 +147,9 @@ struct WaveProgressRow: View {
             .font(.cassetteWaveTime)
             .foregroundStyle(WaveColors.secondary)
         }
+        // Ждём звук: прогресс стоит, поэтому тускнеет, а не притворяется играющим.
+        .opacity(isLive && player?.isBuffering == true ? 0.4 : 1)
+        .animation(.easeInOut(duration: 0.2), value: isLive && player?.isBuffering == true)
     }
 
     static func format(_ t: TimeInterval) -> String {
@@ -218,12 +221,14 @@ struct WaveTransportControls: View {
     private func playButton(enabled: Bool) -> some View {
         let isPlaying = data.isPlayingWave && player?.playbackState == .playing
         let isBuffering = data.isLoading || (data.isPlayingWave && player?.playbackState == .loading)
+        // Waiting for sound (PlayerState.isBuffering): the same spinner, but a tap still pauses.
+        let isWaiting = isBuffering || (data.isPlayingWave && player?.isBuffering == true)
         return Button {
             if data.isPlayingWave { actions.togglePlay() } else { actions.start() }
         } label: {
             ZStack {
                 Circle().fill(WaveColors.label)
-                if isBuffering {
+                if isWaiting {
                     ProgressView()
                         .controlSize(.regular)
                         .tint(WaveColors.onLabel)
@@ -241,6 +246,7 @@ struct WaveTransportControls: View {
         .buttonStyle(WavePressStyle())
         .disabled(!enabled || isBuffering)
         .accessibilityLabel(Text(verbatim: isPlaying ? "Пауза" : "Играть"))
+        .accessibilityValue(Text(verbatim: isWaiting ? "Загружается" : ""))
     }
 
     private func likeButton(enabled: Bool) -> some View {
