@@ -167,7 +167,7 @@ struct WaveSayView: View {
                             .padding(.horizontal, 13)
                             .frame(height: 26)
                             .background(WaveColors.label, in: Capsule())
-                            .contentShape(Capsule())
+                            .cassetteHitTarget()
                     }
                     .buttonStyle(WavePressStyle())
                 }
@@ -289,38 +289,42 @@ struct WaveAskField: View {
                 if text.isEmpty { focused.wrappedValue = false } else { text = "" }
                 return .handled
             }
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(WaveColors.secondary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(WaveRoundButtonStyle())
-                .accessibilityLabel(Text(verbatim: "Очистить"))
-            }
-            Button(action: send) {
-                ZStack {
-                    Circle().fill(WaveColors.label)
-                    if isAsking {
-                        ProgressView().controlSize(.small).tint(WaveColors.onLabel)
-                    } else {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(WaveColors.onLabel)
+            // Зоны нажатия 44 вплотную: значки стоят, как стояли, промах между ними не уходит в поле.
+            HStack(spacing: 0) {
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(WaveColors.secondary)
+                            .frame(width: 28, height: 28)
+                            .cassetteHitTarget()
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: "Очистить"))
                 }
-                .frame(width: WaveMetrics.sendSize, height: WaveMetrics.sendSize)
-                .contentShape(Circle())
+                Button(action: send) {
+                    ZStack {
+                        Circle().fill(WaveColors.label)
+                        if isAsking {
+                            ProgressView().controlSize(.small).tint(WaveColors.onLabel)
+                        } else {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(WaveColors.onLabel)
+                        }
+                    }
+                    .frame(width: WaveMetrics.sendSize, height: WaveMetrics.sendSize)
+                    .cassetteHitTarget()
+                }
+                .buttonStyle(WavePressStyle())
+                .disabled(trimmed.isEmpty || isAsking || !enabled)
+                .opacity(trimmed.isEmpty && !isAsking ? 0 : isAsking ? 0.6 : 1)
+                .accessibilityLabel(Text(verbatim: "Отправить"))
             }
-            .buttonStyle(WavePressStyle())
-            .disabled(trimmed.isEmpty || isAsking || !enabled)
-            .opacity(trimmed.isEmpty && !isAsking ? 0 : isAsking ? 0.6 : 1)
-            .accessibilityLabel(Text(verbatim: "Отправить"))
         }
         .padding(.leading, CassetteSpacing.m)
-        .padding(.trailing, (height - WaveMetrics.sendSize) / 2)
+        // Круг «Отправить» на прежнем месте: зона шире круга на (44 − sendSize) / 2 с каждой стороны.
+        .padding(.trailing, max(0, (height - CassetteHitTarget.minimum) / 2))
         .frame(height: height)
         .background(Color.white.opacity(focused.wrappedValue ? 0.1 : 0.08), in: Capsule())
         .overlay(Capsule().strokeBorder(WaveColors.label.opacity(focused.wrappedValue ? 0.38 : 0), lineWidth: 2))
