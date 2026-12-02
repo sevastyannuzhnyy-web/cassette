@@ -17,6 +17,8 @@ struct WaveSay {
     /// Подпись курса у «Как обычно»: отдельно от заголовка текста, чтобы «почему» не выглядело описанием курса.
     var course: String?
     var showsRetry = false
+    /// Рядом с «Повторить»: волна молчит, Navidrome отвечает.
+    var showsShuffle = false
     var steps: [String] = []
     var suggestions: [String] = []
 
@@ -30,8 +32,9 @@ struct WaveSay {
 
     static func make(_ data: WaveScreenData, isDragging: Bool, suggesting: Bool, maxLength: Int? = nil) -> WaveSay {
         if let failure = data.failure {
-            return WaveSay(label: "Сервер не отвечает", mark: .failure,
-                           words: WaveText.words(failure), key: "failed:\(failure)", showsRetry: true)
+            // Что случилось, говорит текст; подпись его не повторяет.
+            return WaveSay(label: "Связь", mark: .failure, words: WaveText.words(failure), key: "failed:\(failure)",
+                           showsRetry: true, showsShuffle: data.canShuffleLibrary)
         }
         if data.isLoading {
             return WaveSay(label: "Включаю волну", mark: .spinner, key: "loading", steps: ["Загружаю карту и очередь"])
@@ -158,6 +161,19 @@ struct WaveSayView: View {
                     }
                     .buttonStyle(WaveCapsuleButtonStyle())
                     .help(Text(verbatim: "Вернуть курс «как обычно»"))
+                }
+                if say.showsShuffle {
+                    Button(action: actions.shuffleLibrary) {
+                        Text(verbatim: "Перемешать медиатеку")
+                            .font(.cassetteWaveLabel)
+                            .foregroundStyle(WaveColors.label)
+                            .lineLimit(1)
+                            .padding(.horizontal, 13)
+                            .frame(height: 26)
+                            .background(WaveColors.fill, in: Capsule())
+                            .cassetteHitTarget()
+                    }
+                    .buttonStyle(WavePressStyle())
                 }
                 if say.showsRetry {
                     Button(action: actions.retry) {

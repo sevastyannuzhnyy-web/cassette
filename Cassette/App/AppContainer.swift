@@ -127,7 +127,8 @@ final class AppContainer {
             client: WaveClient(endpoint: { try await WaveEndpoint.live(server: server) }),
             playerService: player,
             favoritesService: favoritesService,
-            toastService: toastService
+            toastService: toastService,
+            libraryReachable: { (try? await server.testConnection()) != nil }
         )
         let pin = PinService(modelContainer: modelContainer)
         pinService = pin

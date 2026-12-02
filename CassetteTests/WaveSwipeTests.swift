@@ -96,10 +96,18 @@ struct WaveSwipeTests {
 
 @Suite("Wave course label")
 struct WaveCourseTextTests {
-    @Test("подпись курса с заглавной; без ответа сервера — что он не отвечает")
+    @Test("подпись курса с заглавной; при ошибке тот же курс: ошибку говорит экран, плашка её не повторяет")
     func label() {
         #expect(WaveCourseText.label(WaveFixtures.start) == "Как обычно")
-        #expect(WaveCourseText.label(WaveFixtures.failed) == "Сервер не отвечает")
+        #expect(WaveCourseText.label(WaveFixtures.failed) == WaveCourseText.label(WaveFixtures.playing))
+    }
+
+    @Test("до включения сервер не ответил: не обещает «после загрузки», которой не будет")
+    func blockedBeforeStart() {
+        #expect(WaveCourseText.blocked(WaveScreenData(phase: .idle)) == "Повернуть можно после загрузки")
+        #expect(WaveCourseText.blocked(WaveScreenData(phase: .idle, prepareFailed: true))
+                == "Повернуть получится, когда сервер ответит")
+        #expect(WaveCourseText.blocked(WaveFixtures.start) == nil)
     }
 }
 
