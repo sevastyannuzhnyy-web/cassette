@@ -181,7 +181,10 @@ struct CassetteApp: App {
             #endif
             guard newPhase == .background, let c = container else { return }
             // Свернул до конца окна «Вернуть»: «Не нравится» уходит сразу, чтобы решение не потерялось.
-            c.waveModel.commitPendingDislike()
+            // На паузе iOS усыпляет приложение почти сразу: фоновое время даёт событию дойти.
+            if let sent = c.waveModel.commitPendingDislike() {
+                Task { _ = await BackgroundActivity.run("wave-dislike") { await sent.value } }
+            }
             let snapshot = SessionPayload(
                 currentIndex: c.playerState.currentIndex,
                 currentPosition: c.playerState.position,
