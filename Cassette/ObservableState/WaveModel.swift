@@ -129,6 +129,19 @@ final class WaveModel {
     @ObservationIgnored private var knownLike: (id: String, liked: Bool)?
     /// Идёт свой toggleLike: его событие шлёт он сам, уведомление о звезде посреди него не событие.
     @ObservationIgnored private var isTogglingLike = false
+
+    /// Песни, которые человек сам поставил в очередь посреди волны («Включить следующим», «Добавить
+    /// в очередь»), в порядке добавления: стоят сразу за играющей, ответы сервера их не трогают.
+    /// Заиграла или убрана — уходит из списка. Лист «Дальше» помечает их «Ты добавил».
+    private(set) var userQueued: [String] = []
+    /// Все свои песни этой волны: играет такая — волна не выключается, событий волне за неё нет.
+    @ObservationIgnored private var userIds: Set<String> = []
+    /// Волновые песни, которые человек убрал из «Дальше»: ответ сервера их не возвращает.
+    @ObservationIgnored private var removedIds: Set<String> = []
+    /// Очередь плеера, какой волна видела её последней: разница с ней — правка человека.
+    @ObservationIgnored private var seenQueue: [String] = []
+    /// Волна сама правит хвост: промежуточные очереди не правки человека.
+    @ObservationIgnored private var isEditingTail = false
     @ObservationIgnored nonisolated(unsafe) private var favoritesObserver: (any NSObjectProtocol)?
 
     /// Хвост цепочки событий /event (идут строго по очереди). Тесты ждут его.
@@ -444,6 +457,7 @@ final class WaveModel {
         await player.setAutoExtendSuspended(true)
         waveIds.formUnion(songs.map(\.id))
         anchorId = songs[0].id
+        forgetUserQueue()
         isDrivingPlayer = true
         defer { isDrivingPlayer = false }
         do {
@@ -452,6 +466,7 @@ final class WaveModel {
             await player.setAutoExtendSuspended(false)
             throw error
         }
+        seenQueue = player.state.queue.map(\.id)
         isPlayingWave = true
         let ps = player.state
         updatePlaying(ps)
@@ -621,14 +636,17 @@ final class WaveModel {
     func playerStateDidChange() {
         guard let player, isPlayingWave, !isDrivingPlayer else { return }
         let ps = player.state
-        guard ps.currentRadio == nil,
-              ps.queue.first?.id == anchorId,
-              let track = ps.currentTrack,
-              waveIds.contains(track.id)
-        else {
+        guard ps.currentRadio == nil, ps.queue.first?.id == anchorId else {
             leaveWave()
             return
         }
+        // Свою песню замечаем до проверки трека: её могли успеть включить.
+        let edited = noteQueueEdits(ps)
+        guard let track = ps.currentTrack, waveIds.contains(track.id) || userIds.contains(track.id) else {
+            leaveWave()
+            return
+        }
+        if edited { scheduleTailSync() }
         updatePlaying(ps)
         if track.id == lastTrackId {
             // Промежуток посреди смены трека: индекс уже новый, позиция и трек ещё старые. Сдвинуть тут
@@ -643,7 +661,7 @@ final class WaveModel {
         if let previous = lastTrackId, ps.currentIndex > lastIndex {
             if previous == dislikedId {
                 dislikedId = nil
-            } else {
+            } else if !userIds.contains(previous) {
                 let natural = lastDuration > 0 && lastPosition >= lastDuration - Self.naturalEndTolerance
                 enqueueEvent(natural ? .finished : .skipped, trackId: previous, isAction: false)
             }
@@ -653,7 +671,55 @@ final class WaveModel {
         lastPosition = ps.position
         lastDuration = ps.duration > 0 ? ps.duration : track.duration
         rememberLike(of: track.id)
-        enqueueEvent(.started, trackId: track.id, isAction: false)
+        // Своя песня волне не started и не пропуск волновой: волна узнает следующую свою.
+        if userIds.contains(track.id) {
+            if let index = userQueued.firstIndex(of: track.id) { userQueued.remove(at: index) }
+        } else {
+            enqueueEvent(.started, trackId: track.id, isAction: false)
+        }
+    }
+
+    /// Человек сам поправил очередь плеера посреди волны. Добавленное — свои песни, убранные волновые
+    /// не возвращаются, перестановка своих задаёт их новый порядок. True, если очередь менялась.
+    private func noteQueueEdits(_ ps: PlayerState) -> Bool {
+        let ids = ps.queue.map(\.id)
+        guard !isEditingTail, ids != seenQueue else { return false }
+        let changes = ids.difference(from: seenQueue).inferringMoves()
+        seenQueue = ids
+        var moved = false
+        for change in changes {
+            switch change {
+            case let .insert(_, id, associatedWith: nil):
+                userQueued.append(id)
+                userIds.insert(id)
+            case let .remove(_, id, associatedWith: nil):
+                if let index = userQueued.firstIndex(of: id) {
+                    userQueued.remove(at: index)
+                } else {
+                    removedIds.insert(id)
+                }
+            case .insert:
+                moved = true
+            case .remove:
+                break
+            }
+        }
+        if moved {
+            var left = userQueued
+            userQueued = ids.dropFirst(ps.currentIndex + 1).filter { id in
+                guard let index = left.firstIndex(of: id) else { return false }
+                left.remove(at: index)
+                return true
+            }
+        }
+        return true
+    }
+
+    private func forgetUserQueue() {
+        userQueued = []
+        userIds = []
+        removedIds = []
+        seenQueue = []
     }
 
     /// Экран за плеером: трек под currentIndex, а не currentTrack, который плеер ставит только после
@@ -675,6 +741,7 @@ final class WaveModel {
         anchorId = nil
         lastTrackId = nil
         dislikedId = nil
+        forgetUserQueue()
         guard let player else { return }
         let previous = tailTask
         tailTask = Task {
@@ -683,15 +750,22 @@ final class WaveModel {
         }
     }
 
-    /// Хвост очереди плеера после играющего трека = очередь волны после него. Играющий не трогаем.
+    /// Хвост очереди плеера после играющего трека = свои песни человека, потом очередь волны после него.
+    /// Играющий не трогаем.
     private func syncTail() async {
+        await scheduleTailSync().value
+    }
+
+    /// Правка хвоста в очередь за прежними: tailTask сразу её включает.
+    @discardableResult
+    private func scheduleTailSync() -> Task<Void, Never> {
         let previous = tailTask
         let task = Task { [weak self] in
             await previous?.value
             await self?.replaceTail()
         }
         tailTask = task
-        await task.value
+        return task
     }
 
     private func replaceTail() async {
@@ -705,10 +779,26 @@ final class WaveModel {
         } else {
             rest = queue[...]
         }
-        let desired = rest.map(\.displayableSong)
-        waveIds.formUnion(desired.map(\.id))
+        _ = noteQueueEdits(ps)
+        isEditingTail = true
+        defer {
+            isEditingTail = false
+            seenQueue = player.state.queue.map(\.id)
+        }
+        // Свои песни сразу за играющей в порядке добавления; сыгранные и убранные из списка уходят.
+        let tail = Array(ps.queue.dropFirst(ps.currentIndex + 1))
+        var unclaimed = tail
+        let mine = userQueued.compactMap { id -> DisplayableSong? in
+            guard let index = unclaimed.firstIndex(where: { $0.id == id }) else { return nil }
+            return unclaimed.remove(at: index)
+        }
+        userQueued = mine.map(\.id)
+        let mineIds = Set(userQueued)
+        let wave = rest.filter { !mineIds.contains($0.id) && !removedIds.contains($0.id) }.map(\.displayableSong)
+        waveIds.formUnion(wave.map(\.id))
+        let desired = mine + wave
 
-        let existing = ps.queue.dropFirst(ps.currentIndex + 1).map(\.id)
+        let existing = tail.map(\.id)
         let common = zip(existing, desired.map(\.id)).prefix { $0 == $1 }.count
         // С конца, перечитывая плеер: если трек сменился посреди правки, следующий state доправит.
         while isPlayingWave,

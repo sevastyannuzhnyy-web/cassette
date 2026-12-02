@@ -77,10 +77,17 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     func seek(to position: TimeInterval) async { state.position = position }
     func setRepeatMode(_ mode: RepeatMode) async {}
     func toggleShuffle() async {}
-    func playNext(_ song: DisplayableSong) async {}
-    func playNext(_ songs: [DisplayableSong]) async {}
-    func addToQueue(_ song: DisplayableSong) async {}
-    func addToQueue(_ songs: [DisplayableSong]) async {}
+    /// Как PlayerService: «Включить следующим» сразу за играющей, «Добавить в очередь» в конец.
+    func playNext(_ song: DisplayableSong) async { await playNext([song]) }
+    func playNext(_ songs: [DisplayableSong]) async {
+        state.queue.insert(contentsOf: songs, at: min(state.currentIndex + 1, state.queue.count))
+        observer?.playerStateDidChange()
+    }
+    func addToQueue(_ song: DisplayableSong) async { await addToQueue([song]) }
+    func addToQueue(_ songs: [DisplayableSong]) async {
+        state.queue.append(contentsOf: songs)
+        observer?.playerStateDidChange()
+    }
     func moveInQueue(fromIndex: Int, toIndex: Int) async {}
     func restoreSession() async {}
     func handleNetworkRestored() async {}
@@ -710,6 +717,58 @@ struct WaveModelTests {
         await reset.value
         #expect(h.model.pendingCourse == nil)
         #expect(h.transport.requests.filter { $0.url?.lastPathComponent == "reset" }.count == 1)
+    }
+
+    @Test("своя песня посреди волны: сразу за играющей, ответ сервера её не стирает, волна не выключается")
+    func userQueuedSurvivesServerReply() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.player.playNext(WaveAPIFixtures.track("mine-a").displayableSong)
+        await h.player.addToQueue(WaveAPIFixtures.track("mine-b").displayableSong)
+        await settle(h)
+        #expect(h.model.userQueued == ["mine-a", "mine-b"])
+        #expect(Array(h.player.upcomingIds.prefix(2)) == ["mine-a", "mine-b"])
+
+        await h.model.nudge(.up)
+        await settle(h)
+        #expect(Array(h.player.upcomingIds.prefix(2)) == ["mine-a", "mine-b"])
+        #expect(Array(h.player.upcomingIds.dropFirst(2)) == Array(h.server.queueIds.dropFirst()))
+
+        try await h.player.skipToNext()
+        await settle(h)
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.state.currentTrack?.id == "mine-a")
+        #expect(h.model.userQueued == ["mine-b"])
+        #expect(h.player.upcomingIds.first == "mine-b")
+
+        try await h.player.skipToNext()
+        try await h.player.skipToNext()
+        await settle(h)
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.model.userQueued.isEmpty)
+        // За свои песни волне ни started, ни skipped.
+        #expect(h.server.events == ["started:t1", "skipped:t1", "started:t2"])
+    }
+
+    @Test("убранная волновая строка не возвращается с ответом; чужая очередь выключает волну и свои песни")
+    func removedWaveRowStaysRemoved() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.player.removeFromQueue(at: 2)
+        await settle(h)
+        await h.player.playNext(WaveAPIFixtures.track("mine-a").displayableSong)
+        await h.model.nudge(.up)
+        await settle(h)
+        #expect(!h.player.upcomingIds.contains("t3"))
+        #expect(h.player.upcomingIds.first == "mine-a")
+
+        try await h.player.play(tracks: [WaveAPIFixtures.track("album1").displayableSong], startIndex: 0)
+        await settle(h)
+        #expect(!h.model.isPlayingWave)
+        #expect(h.model.userQueued.isEmpty)
     }
 
     @Test("prepare shows map and state in idle without playing")

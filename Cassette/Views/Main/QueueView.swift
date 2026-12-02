@@ -217,6 +217,8 @@ private struct QueueRow: View {
     let song: DisplayableSong
     let isCurrent: Bool
     let onRemove: (() -> Void)?
+    /// Пометка перед исполнителем («Ты добавил» у своей песни посреди волны).
+    var note: String? = nil
     // Default to the system label colors (macOS popover, which has its own background); the inline iOS
     // queue passes the full player's luminance-adaptive content colors so text reads over the cover blur.
     var contentColor: Color = .primary
@@ -229,11 +231,12 @@ private struct QueueRow: View {
     @State private var showAddToPlaylist = false
     @Query private var favoriteMatches: [FavoriteRecord]
 
-    init(song: DisplayableSong, isCurrent: Bool, onRemove: (() -> Void)? = nil,
+    init(song: DisplayableSong, isCurrent: Bool, onRemove: (() -> Void)? = nil, note: String? = nil,
          contentColor: Color = .primary, secondaryContentColor: Color = .secondary, loadArtwork: Bool = true) {
         self.song = song
         self.isCurrent = isCurrent
         self.onRemove = onRemove
+        self.note = note
         self.contentColor = contentColor
         self.secondaryContentColor = secondaryContentColor
         self.loadArtwork = loadArtwork
@@ -256,8 +259,9 @@ private struct QueueRow: View {
                     .font(.cassetteCellTitle)
                     .foregroundStyle(isCurrent ? playingAccent : contentColor)
                     .lineLimit(1)
-                if let artist = song.artist {
-                    Text(artist)
+                let detail = [note, song.artist].compactMap { $0 }.joined(separator: " · ")
+                if !detail.isEmpty {
+                    Text(detail)
                         .font(.cassetteCaption)
                         .foregroundStyle(secondaryContentColor)
                         .lineLimit(1)
@@ -368,6 +372,9 @@ struct InlineQueueList: View {
         let queue = playerState.queue
         let currentIndex = playerState.currentIndex
         let upNext = Array(queue.dropFirst(currentIndex + 1))
+        // Посреди волны свои песни помечены и идут первыми; порядок волновых задаёт сервер, их не двигаем.
+        let wave = container?.waveModel
+        let mine = wave?.isPlayingWave == true ? Set(wave?.userQueued ?? []) : nil
 
         if upNext.isEmpty {
             EmptyStateView(
@@ -380,20 +387,23 @@ struct InlineQueueList: View {
             List {
                 ForEach(Array(upNext.enumerated()), id: \.offset) { offset, song in
                     let absoluteIndex = currentIndex + 1 + offset
+                    let isWaveRow = mine.map { !$0.contains(song.id) } ?? false
                     QueueRow(song: song, isCurrent: false, onRemove: { removeFromQueue(at: absoluteIndex) },
+                             note: mine?.contains(song.id) == true ? "Ты добавил" : nil,
                              contentColor: contentColor, secondaryContentColor: secondaryContentColor,
                              loadArtwork: loadArtwork)
                         // "Play Next" on a row already in the queue moves it up instead of adding a
                         // copy — and is left out on the row that is already next.
                         .songSwipeActions(
                             song: song,
-                            queueActions: .moveToNext(offset == 0 ? nil : {
+                            queueActions: .moveToNext(offset == 0 || isWaveRow ? nil : {
                                 moveToNext(from: absoluteIndex, currentIndex: currentIndex)
                             }),
                             removal: SongSwipeRemoval(title: "Remove from Queue", systemImage: "minus.circle") {
                                 removeFromQueue(at: absoluteIndex)
                             }
                         )
+                        .moveDisabled(isWaveRow)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .contentShape(Rectangle())
