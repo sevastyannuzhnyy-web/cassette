@@ -55,6 +55,7 @@ struct WaveWiring {
             setDraft: { p in model.draftCourse = p.map { ($0.x, $0.y) } },
             reset: { Task { await model.reset() } },
             ask: { text in await model.ask(text) },
+            askDraft: Binding(get: { model.askDraft }, set: { model.askDraft = $0 }),
             // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
             toggleLike: {
                 let current = model.current
@@ -219,7 +220,6 @@ private struct WaveWideLayout: View {
     let player: PlayerState?
     let accent: Color
 
-    @State private var askText = ""
     @FocusState private var askFocused: Bool
     @State private var hoverRef: String?
     @State private var isDragging = false
@@ -245,7 +245,7 @@ private struct WaveWideLayout: View {
     }
 
     private var steer: some View {
-        let suggesting = askFocused && askText.isEmpty && data.canSteer && !data.isAsking
+        let suggesting = askFocused && askText.wrappedValue.isEmpty && data.canSteer && !data.isAsking
         let say = WaveSay.make(data, isDragging: isDragging, suggesting: suggesting)
         return VStack(spacing: 0) {
             WaveMapView(data: data, actions: actions, metrics: .mac, accent: accent,
@@ -254,7 +254,7 @@ private struct WaveWideLayout: View {
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                 WaveSayView(say: say, actions: actions, lineHeight: 24, maxLines: 3,
                             onHoverRef: { hoverRef = $0 },
-                            onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) { askFocused = false } })
+                            onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
                     .frame(height: say.suggestions.isEmpty ? 16 + CassetteSpacing.s + 72 : nil, alignment: .top)
                 if say.suggestions.isEmpty, data.isReady, !isDragging, let next = data.upNext.first {
                     WaveNextLine(track: next, onHoverRef: { hoverRef = $0 })
@@ -262,15 +262,14 @@ private struct WaveWideLayout: View {
             }
             .frame(height: WaveMetrics.sayHeight, alignment: .top)
             .padding(.top, CassetteSpacing.xl)
-            WaveAskField(text: $askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: $askText) { askFocused = false } })
+            WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
+                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, CassetteSpacing.l)
         }
-        .onChange(of: data.state?.isDefault) { _, isDefault in
-            // «Как обычно» сбрасывает и вопрос в поле.
-            if isDefault == true, !data.isAsking { askText = "" }
-        }
     }
+
+    /// Черновик в модели волны, как у листа курса на iPhone.
+    private var askText: Binding<String> { actions.askDraft }
 }
 
 /// Левая колонка Mac и весь экран iPhone; на iPhone она же полный плеер для любого источника.

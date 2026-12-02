@@ -573,6 +573,42 @@ struct WaveModelTests {
         #expect(box.answered == 1)
     }
 
+    @Test("черновик «Скажи словами» в модели: закрыл лист — текст на месте; пустеет после ответа, при ошибке остаётся")
+    func askDraftSurvivesSheet() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        // Поле листа пишет в модель: новый лист (вкладка или плеер) получает тот же черновик.
+        func openSheet() -> WaveActions {
+            WaveActions(ask: { await h.model.ask($0) },
+                        askDraft: Binding(get: { h.model.askDraft }, set: { h.model.askDraft = $0 }))
+        }
+        openSheet().askDraft.wrappedValue = "что-то злое для зала"
+        #expect(openSheet().askDraft.wrappedValue == "что-то злое для зала")
+
+        // Ответ с ошибкой пришёл, когда лист уже закрыт: текст остаётся.
+        h.server.setOffline(true)
+        let failing = openSheet()
+        await failing.send("что-то злое для зала", clearing: failing.askDraft).value
+        #expect(openSheet().askDraft.wrappedValue == "что-то злое для зала")
+
+        // Сервер принял: черновик пуст и в следующем листе.
+        h.server.setOffline(false)
+        let sheet = openSheet()
+        await sheet.send("что-то злое для зала", clearing: sheet.askDraft).value
+        #expect(h.model.askDraft.isEmpty)
+        #expect(openSheet().askDraft.wrappedValue.isEmpty)
+    }
+
+    @Test("Return в поле на несколько строк отправляет, вставленные переносы становятся пробелами")
+    func askFieldReturnSends() {
+        #expect(WaveAskField.newlines(old: "джаз", new: "джаз") == nil)
+        let typed = WaveAskField.newlines(old: "джаз", new: "джаз\n")
+        #expect(typed?.text == "джаз" && typed?.send == true)
+        let pasted = WaveAskField.newlines(old: "", new: "спокойнее\nпод учёбу")
+        #expect(pasted?.text == "спокойнее под учёбу" && pasted?.send == false)
+    }
+
     @Test("nudge updates the state and the tail, the playing track stays")
     func nudgeKeepsPlayingTrack() async {
         let h = makeHarness()
