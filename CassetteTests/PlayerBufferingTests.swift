@@ -89,6 +89,19 @@ struct PlayerBufferingTests {
         #expect(spy.snapshots.last?.playbackRate == 1)
     }
 
+    @Test("a late .bufferring that the engine already left for .playing does not open the wait")
+    func staleBufferingIsIgnored() async throws {
+        let (_, player, state, _) = try await makePlayer(delay: .zero)
+
+        // The engine went bufferring (1) → playing (2), but the tasks carrying them arrived reversed.
+        await player.handleAudioStateChanged(.playing, change: 2)
+        await player.handleAudioStateChanged(.bufferring, change: 1)
+        await player.bufferingTask?.value
+
+        #expect(!state.isBuffering)
+        #expect(state.playbackState == .playing)
+    }
+
     @Test("a wait shorter than the delay never shows and pushes nothing")
     func shortWaitStaysHidden() async throws {
         let (_, player, state, spy) = try await makePlayer(delay: .seconds(3600))

@@ -152,6 +152,8 @@ actor PlayerService: PlayerServiceProtocol {
     private var soundWait = 0
     /// Raises `state.isBuffering` once the wait outlasts `bufferingIndicatorDelay`. Readable by tests.
     private(set) var bufferingTask: Task<Void, Never>?
+    /// Number of the newest engine state the wait has followed (see `handleAudioStateChanged`).
+    private var lastEngineChange = 0
 
     init(
         state: PlayerState,
@@ -2356,9 +2358,19 @@ actor PlayerService: PlayerServiceProtocol {
 
     // MARK: - Delegate callbacks
 
-    /// Called by AudioStreamingDelegate when AudioPlayer's state changes.
-    func handleAudioStateChanged(_ newState: AudioPlayerState) async {
-        await updateSoundWait(for: newState)
+    /// Called by AudioStreamingDelegate when AudioPlayer's state changes. `change` numbers the engine's
+    /// changes in their real order: each arrives in its own Task and may overtake the one before, and a
+    /// `.bufferring` handled after the `.playing` that followed it would leave the wait shown for the
+    /// whole song. The wait follows only the newest; nil (tests) always applies.
+    func handleAudioStateChanged(_ newState: AudioPlayerState, change: Int? = nil) async {
+        if let change {
+            if change > lastEngineChange {
+                lastEngineChange = change
+                await updateSoundWait(for: newState)
+            }
+        } else {
+            await updateSoundWait(for: newState)
+        }
         switch newState {
         case .playing:
             guard let info = pendingRestoreInfo else { break }
@@ -2842,6 +2854,8 @@ extension PlayerService {
 /// Bridges AudioPlayerDelegate callbacks (dispatched on main via asyncOnMain) to PlayerService (actor).
 final class AudioStreamingDelegate: AudioPlayerDelegate, @unchecked Sendable {
     weak var service: PlayerService?
+    /// Counts engine state changes; touched only on main, where AudioStreaming calls the delegate.
+    private var stateChanges = 0
 
     func audioPlayerDidStartPlaying(player: AudioPlayer, with entryId: AudioEntryId) {}
 
@@ -2859,7 +2873,9 @@ final class AudioStreamingDelegate: AudioPlayerDelegate, @unchecked Sendable {
             Logger.player.warning("[NET-AUDIO] buffer underrun — state: playing → bufferring")
         }
         guard let service else { return }
-        Task { await service.handleAudioStateChanged(newState) }
+        stateChanges += 1
+        let change = stateChanges
+        Task { await service.handleAudioStateChanged(newState, change: change) }
     }
 
     func audioPlayerDidFinishPlaying(
