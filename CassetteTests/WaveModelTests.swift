@@ -267,7 +267,8 @@ struct WaveModelTests {
     /// Окно «Вернуть» по умолчанию не закрывается само: «Не нравится» уходит только по commitPendingDislike.
     private func makeHarness(dislikeUndoWindow: Duration = .seconds(3600),
                              libraryReachable: (@MainActor () async -> Bool)? = nil,
-                             clock: Clock = Clock()) -> Harness {
+                             clock: Clock? = nil) -> Harness {
+        let clock = clock ?? Clock()
         let server = WaveServerStub()
         let transport = WaveStubTransport { try await server.handle($0) }
         let client = WaveClient(transport: transport, cacheDirectory: nil, endpoint: { WaveAPIFixtures.endpoint })
@@ -377,7 +378,7 @@ struct WaveModelTests {
         await gate.arrived()
         await h.model.reset()
         gate.open()
-        await ask.value
+        _ = await ask.value
 
         #expect(h.model.state?.answer == nil)
     }
@@ -547,7 +548,7 @@ struct WaveModelTests {
         #expect(h.model.isAsking)
         await h.model.ask("ещё раз")
         gate.open()
-        await first.value
+        _ = await first.value
 
         #expect(!h.model.isAsking)
         #expect(h.transport.requests.filter { $0.url?.lastPathComponent == "ask" }.count == 1)
