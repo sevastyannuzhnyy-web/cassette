@@ -21,6 +21,10 @@ struct WaveScreenData {
     var pendingCourse: String?
     /// Что заиграет следующим, пока волна играет (WaveModel.next).
     var next: WaveTrack?
+    /// До включения сервер не ответил: курс не повернуть, пока не ответит (WaveModel.prepareFailed).
+    var prepareFailed = false
+    /// Волна в ошибке, Navidrome отвечает: рядом с «Повторить» «Перемешать медиатеку».
+    var canShuffleLibrary = false
 
     /// Экран волны: курс, «Не нравится», «почему». Иначе тот же плеер для любого источника.
     var isWave: Bool { playerQueue == nil }
@@ -81,12 +85,16 @@ extension WaveScreenData {
 struct WaveActions {
     var start: () -> Void = {}
     var retry: () -> Void = {}
+    /// Волна недоступна, Navidrome жив: случайные песни медиатеки.
+    var shuffleLibrary: () -> Void = {}
     var nudge: (WaveNudge) -> Void = { _ in }
     var setCourse: (WavePoint) -> Void = { _ in }
     var setDraft: (WavePoint?) -> Void = { _ in }
     var reset: () -> Void = {}
     /// True, если сервер принял вопрос.
     var ask: (String) async -> Bool = { _ in false }
+    /// Черновик поля «Скажи словами» (WaveModel.askDraft): живёт в модели, не в листе.
+    var askDraft: Binding<String> = .constant("")
     var toggleLike: () -> Void = {}
     var dislike: () -> Void = {}
     var skip: () -> Void = {}

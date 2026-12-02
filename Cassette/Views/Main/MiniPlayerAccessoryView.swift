@@ -89,7 +89,9 @@ struct MiniPlayerAccessoryView: View {
                 }
             }
             Spacer(minLength: 0)
+            // Зона 44 выходит за строку, не раздвигая её.
             playPauseButton(isPlaying: isPlaying, isAvailable: isAvailable)
+                .frame(height: 36)
         }
         .padding(.horizontal, CassetteSpacing.m)
         .padding(.vertical, CassetteSpacing.s)
@@ -131,7 +133,9 @@ struct MiniPlayerAccessoryView: View {
 
                 Spacer(minLength: 0)
 
-                HStack(spacing: CassetteSpacing.s) {
+                // Зоны нажатия 44 вплотную: центры значков на прежнем расстоянии, промах между ними
+                // попадает в кнопку, а не открывает плеер. Строка остаётся в 36, зона выходит за неё.
+                HStack(spacing: 0) {
                     playPauseButton(isPlaying: isPlaying, isAvailable: isAvailable)
                     if isAvailable && !isLiveStream {
                         Button {
@@ -142,6 +146,7 @@ struct MiniPlayerAccessoryView: View {
                                 .font(.title3)
                                 .foregroundStyle(typoColor)
                                 .frame(width: 36, height: 36)
+                                .cassetteHitTarget()
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Skip to next")
@@ -198,6 +203,7 @@ struct MiniPlayerAccessoryView: View {
                 .opacity(isAvailable ? 1.0 : 0.3)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 36, height: 36)
+                .cassetteHitTarget()
         }
         .buttonStyle(.borderless)
         .disabled(!isAvailable)

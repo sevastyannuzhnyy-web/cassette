@@ -25,8 +25,15 @@ final class WaveModel {
     private(set) var isAsking = false
     /// Курс, пока человек тянет точку (до отпускания), чтобы карта двигалась без сети.
     var draftCourse: (x: Double, y: Double)?
+    /// Набранное в «Скажи словами» и не отправленное: одно на лист курса с вкладки, из плеера и Mac,
+    /// переживает закрытие листа. Пустеет после ответа сервера на «Отправить» или по «Очистить».
+    var askDraft = ""
     /// True, когда текущее воспроизведение запущено волной (а не альбомом/плейлистом).
     private(set) var isPlayingWave = false
+    /// prepare не дотянул state или свежую карту: сервер не ответил, recover() дотянет.
+    private(set) var prepareFailed = false
+    /// Волна в ошибке, а Navidrome отвечает: экран предлагает перемешать медиатеку.
+    private(set) var canShuffleLibrary = false
 
     /// Трек, на котором стоит плеер, пока волна у него. Меняется, как только плеер сдвинул индекс
     /// (до загрузки звука и до ответа сервера), поэтому экран меняется по нажатию и не откатывается.
@@ -109,6 +116,14 @@ final class WaveModel {
     @ObservationIgnored private let player: (any PlayerServiceProtocol)?
     @ObservationIgnored private let favorites: (any FavoritesServiceProtocol)?
     @ObservationIgnored private let toast: ToastService?
+    /// Отвечает ли Navidrome (ping через SwiftSonic), когда не отвечает волна.
+    @ObservationIgnored private let libraryReachable: (@MainActor () async -> Bool)?
+    /// Автоповтор не чаще раза за столько секунд.
+    @ObservationIgnored private let recoveryInterval: TimeInterval
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var lastRecovery: Date?
+    @ObservationIgnored private var isPreparing = false
+    @ObservationIgnored private var hasFreshMap = false
 
     // Отбрасывание поздних ответов: epoch меняется при входе в волну и уходе из неё, actionSeq на
     // каждое действие человека, eventSeq на каждое событие синхронизации.
@@ -155,6 +170,8 @@ final class WaveModel {
     @ObservationIgnored private(set) var eventTask: Task<Void, Never>?
     /// Хвост цепочки правок очереди плеера.
     @ObservationIgnored private(set) var tailTask: Task<Void, Never>?
+    /// Проверка Navidrome после ошибки волны. Тесты ждут её.
+    @ObservationIgnored private(set) var libraryProbeTask: Task<Void, Never>?
 
     /// Окно «Вернуть» после «Не нравится»: отмены на сервере нет (docs/wave-api.md), поэтому событие
     /// disliked уходит только когда окно закрылось. В тестах короткое или бесконечное.
@@ -176,6 +193,9 @@ final class WaveModel {
         favorites = nil
         toast = nil
         dislikeUndoWindow = .seconds(5)
+        libraryReachable = nil
+        recoveryInterval = 0
+        now = Date.init
     }
 
     init(
@@ -183,13 +203,19 @@ final class WaveModel {
         playerService: any PlayerServiceProtocol,
         favoritesService: any FavoritesServiceProtocol,
         toastService: ToastService,
-        dislikeUndoWindow: Duration = .seconds(5)
+        dislikeUndoWindow: Duration = .seconds(5),
+        libraryReachable: (@MainActor () async -> Bool)? = nil,
+        recoveryInterval: TimeInterval = 10,
+        now: @escaping () -> Date = Date.init
     ) {
         self.client = client
         self.player = playerService
         self.favorites = favoritesService
         self.toast = toastService
         self.dislikeUndoWindow = dislikeUndoWindow
+        self.libraryReachable = libraryReachable
+        self.recoveryInterval = recoveryInterval
+        self.now = now
         // Постят с главного потока (FavoritesService через MainActor.run), object всегда nil.
         favoritesObserver = NotificationCenter.default.addObserver(
             forName: .cassetteFavoriteDidChange, object: nil, queue: nil
@@ -218,17 +244,61 @@ final class WaveModel {
 
     /// Экран открыт до «Включить волну»: карта (сначала из кэша) и state, чтобы показать,
     /// с чего начнётся волна. Ничего не играет; если за это время нажали «Включить», state не трогает.
+    /// Сервер не ответил: prepareFailed, и следующий вызов (recover, снова открытый экран) дотянет недостающее.
     func prepare() async {
-        guard let client, phase == .idle, state == nil else { return }
+        guard let client, phase == .idle, !isPreparing, state == nil || !hasFreshMap else { return }
+        isPreparing = true
+        defer { isPreparing = false }
         if map == nil { map = await client.cachedMap() }
-        if let fresh = try? await client.state(), phase == .idle, state == nil { setState(fresh) }
-        if let fresh = try? await client.map(), map != fresh { map = fresh }
+        var failed = false
+        if state == nil {
+            do {
+                let fresh = try await client.state()
+                if phase == .idle, state == nil { setState(fresh) }
+            } catch {
+                Logger.wave.error("Wave prepare state failed: \(WaveLog.describe(error), privacy: .public)")
+                failed = true
+            }
+        }
+        if !hasFreshMap {
+            do {
+                let fresh = try await client.map()
+                hasFreshMap = true
+                if map != fresh { map = fresh }
+            } catch {
+                Logger.wave.error("Wave prepare map failed: \(WaveLog.describe(error), privacy: .public)")
+                failed = true
+            }
+        }
+        prepareFailed = failed
     }
 
     /// «Повторить» после ошибки: продолжает с того же места.
     func retry() async {
         guard case .failed = phase else { return }
         await load(continuePlaying: true)
+    }
+
+    /// Сеть вернулась или приложение снова на экране. Волна в ошибке повторяет запрос с того же места,
+    /// как «Повторить», но музыку сама не включает: волна, которая не играла, возвращается к «Включить
+    /// волну» с курсом и очередью. До включения дотягивает то, что не успел prepare. Не чаще раза
+    /// в recoveryInterval, чтобы не долбить сервер.
+    func recover() async {
+        guard client != nil else { return }
+        let failed: Bool
+        switch phase {
+        case .failed: failed = true
+        case .idle where prepareFailed: failed = false
+        default: return
+        }
+        let time = now()
+        if let lastRecovery, time.timeIntervalSince(lastRecovery) < recoveryInterval { return }
+        lastRecovery = time
+        if failed {
+            await load(continuePlaying: true, mayStartPlaying: false)
+        } else {
+            await prepare()
+        }
     }
 
     /// Чипы «Энергичнее / Спокойнее / Только моё / Незнакомое» и стрелки ↑↓ на iOS.
@@ -416,7 +486,8 @@ final class WaveModel {
 
     // MARK: - Loading
 
-    private func load(continuePlaying: Bool) async {
+    /// `mayStartPlaying` false (автоповтор): волну, которая не играет, не включает, только state и карта.
+    private func load(continuePlaying: Bool, mayStartPlaying: Bool = true) async {
         guard let client else { return }
         phase = .loading
         epoch += 1
@@ -433,16 +504,21 @@ final class WaveModel {
                 return
             }
             setState(fresh)
+            prepareFailed = false
             if continuePlaying, isPlayingWave, playerIsOnWaveTrack {
                 await syncTail()
-            } else {
+                phase = .ready
+            } else if mayStartPlaying {
                 try await playWave(fresh)
+                phase = .ready
+            } else {
+                // Включалась раньше в этой сессии — «Продолжить волну», иначе «Включить волну».
+                phase = waveIds.isEmpty ? .idle : .ready
             }
-            phase = .ready
         } catch {
             Logger.wave.error("Wave start failed: \(WaveLog.describe(error), privacy: .public)")
             if loadEpoch == epoch {
-                phase = .failed(Self.message(for: error))
+                fail(Self.message(for: error))
             } else if phase == .loading {
                 phase = state == nil ? .idle : .ready
             }
@@ -451,6 +527,7 @@ final class WaveModel {
         // Карта вторична: её ошибка не мешает играть.
         do {
             let fresh = try await mapTask.value
+            hasFreshMap = true
             if map != fresh { map = fresh }
         } catch {
             Logger.wave.error("Wave map refresh failed: \(WaveLog.describe(error), privacy: .public)")
@@ -558,7 +635,7 @@ final class WaveModel {
         guard !(error is CancellationError), ticket.epoch == epoch else { return }
         Logger.wave.error("Wave request failed: \(WaveLog.describe(error), privacy: .public)")
         if case WaveClientError.unauthorized = error {
-            phase = .failed(Self.authFailedMessage)
+            fail(Self.authFailedMessage)
             return
         }
         if case WaveClientError.badRequest = error {
@@ -566,11 +643,24 @@ final class WaveModel {
             return
         }
         guard state != nil else {
-            phase = .failed(Self.message(for: error))
+            fail(Self.message(for: error))
             return
         }
         // Фоновое событие без тоста: следующее обновит очередь.
         if ticket.isAction { toast?.showError(Self.unavailableMessage) }
+    }
+
+    /// Волна в ошибке. Пока ответа Navidrome нет, «Перемешать медиатеку» не предлагается.
+    private func fail(_ message: String) {
+        phase = .failed(message)
+        canShuffleLibrary = false
+        libraryProbeTask?.cancel()
+        guard let libraryReachable else { return }
+        libraryProbeTask = Task { [weak self] in
+            let alive = await libraryReachable()
+            guard let self, !Task.isCancelled, case .failed = self.phase else { return }
+            self.canShuffleLibrary = alive
+        }
     }
 
     nonisolated static func message(for error: Error) -> String {

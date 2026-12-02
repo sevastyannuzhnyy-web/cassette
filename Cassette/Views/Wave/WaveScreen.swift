@@ -27,7 +27,8 @@ struct WaveWiring {
             phase: model.phase, map: model.map, state: model.state, isAsking: model.isAsking,
             draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
             isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
-            pendingCourse: model.pendingCourse?.label, next: model.next
+            pendingCourse: model.pendingCourse?.label, next: model.next,
+            prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary
         )
     }
 
@@ -36,6 +37,13 @@ struct WaveWiring {
         return WaveActions(
             start: { Task { await model.start() } },
             retry: { Task { await model.retry() } },
+            shuffleLibrary: {
+                Task {
+                    do { try await player.playSmartShuffle() } catch {
+                        toasts?.showError(SmartShuffleControl.errorMessage(from: error))
+                    }
+                }
+            },
             // Подпись курса меняется в момент нажатия (pendingCourse), хаптика тут же.
             nudge: { dir in
                 HapticFeedback.light.trigger()
@@ -55,6 +63,7 @@ struct WaveWiring {
                 Task { await model.reset() }
             },
             ask: { text in await model.ask(text) },
+            askDraft: Binding(get: { model.askDraft }, set: { model.askDraft = $0 }),
             // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
             toggleLike: {
                 let current = model.current
@@ -109,8 +118,8 @@ private struct WaveScreenWired: View {
         #endif
     }
 
+    /// Ошибку говорит строка под картой, подзаголовок окна её не повторяет.
     private func subtitle(_ data: WaveScreenData) -> String {
-        if data.failure != nil { return "Сервер не отвечает" }
         guard let label = data.state?.course.label, !label.isEmpty else { return "" }
         return label.prefix(1).uppercased() + label.dropFirst()
     }
@@ -193,9 +202,8 @@ struct WaveHeadline {
         } else if let first = data.current {
             // Предлог держится за следующим словом, дефис в имени («blink-182») строку не рвёт.
             artist = "Начнёт с\u{00A0}" + WaveText.nextLine(first).replacingOccurrences(of: "-", with: "-\u{2060}")
-        } else if data.failure != nil {
-            artist = "Сервер волны недоступен"
         } else {
+            // Ошибку говорит одна строка под шапкой (WaveSay), здесь её не повторяем.
             artist = "Музыка под курс из твоей библиотеки"
         }
         let count = data.state?.queue.count ?? 0
@@ -216,7 +224,6 @@ private struct WaveWideLayout: View {
     let player: PlayerState?
     let accent: Color
 
-    @State private var askText = ""
     @FocusState private var askFocused: Bool
     @State private var hoverRef: String?
     @State private var isDragging = false
@@ -242,7 +249,7 @@ private struct WaveWideLayout: View {
     }
 
     private var steer: some View {
-        let suggesting = askFocused && askText.isEmpty && data.canSteer && !data.isAsking
+        let suggesting = askFocused && askText.wrappedValue.isEmpty && data.canSteer && !data.isAsking
         let say = WaveSay.make(data, isDragging: isDragging, suggesting: suggesting)
         return VStack(spacing: 0) {
             WaveMapView(data: data, actions: actions, metrics: .mac, accent: accent,
@@ -251,7 +258,7 @@ private struct WaveWideLayout: View {
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                 WaveSayView(say: say, actions: actions, lineHeight: 24, maxLines: 3,
                             onHoverRef: { hoverRef = $0 },
-                            onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) { askFocused = false } })
+                            onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
                     .frame(height: say.suggestions.isEmpty ? 16 + CassetteSpacing.s + 72 : nil, alignment: .top)
                 if say.suggestions.isEmpty, data.isReady, !isDragging, let next = data.upNext.first {
                     WaveNextLine(track: next, onHoverRef: { hoverRef = $0 })
@@ -259,15 +266,14 @@ private struct WaveWideLayout: View {
             }
             .frame(height: WaveMetrics.sayHeight, alignment: .top)
             .padding(.top, CassetteSpacing.xl)
-            WaveAskField(text: $askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: $askText) { askFocused = false } })
+            WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
+                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, CassetteSpacing.l)
         }
-        .onChange(of: data.state?.isDefault) { _, isDefault in
-            // «Как обычно» сбрасывает и вопрос в поле.
-            if isDefault == true, !data.isAsking { askText = "" }
-        }
     }
+
+    /// Черновик в модели волны, как у листа курса на iPhone.
+    private var askText: Binding<String> { actions.askDraft }
 }
 
 /// Левая колонка Mac и весь экран iPhone; на iPhone она же полный плеер для любого источника.
@@ -375,6 +381,10 @@ struct WaveNowColumn: View {
             if let why, loadingStatus == nil {
                 WavePhoneWhy(say: why)
                     .padding(.top, CassetteSpacing.s)
+                if why.showsRetry {
+                    WavePhoneFailureActions(say: why, actions: actions)
+                        .padding(.top, CassetteSpacing.m)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -504,6 +514,44 @@ private struct WavePhoneWhy: View {
             }
         }
         return out
+    }
+}
+
+/// iPhone: под ошибкой явное «Повторить» и, если Navidrome отвечает, «Перемешать медиатеку»,
+/// чтобы музыка играла и без волны. Не влезают в строку — встают друг под другом.
+private struct WavePhoneFailureActions: View {
+    let say: WaveSay
+    let actions: WaveActions
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CassetteSpacing.s) { buttons }
+            VStack(alignment: .leading, spacing: CassetteSpacing.s) { buttons }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        capsule("Повторить", prominent: true, action: actions.retry)
+        if say.showsShuffle {
+            capsule("Перемешать медиатеку", prominent: false, action: actions.shuffleLibrary)
+        }
+    }
+
+    private func capsule(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .font(.cassetteWaveMeta.weight(.semibold))
+                .foregroundStyle(prominent ? WaveColors.onLabel : WaveColors.label)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, CassetteSpacing.l)
+                .frame(minHeight: CassetteHitTarget.minimum)
+                .background(prominent ? WaveColors.label : WaveColors.fill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(WavePressStyle())
     }
 }
 

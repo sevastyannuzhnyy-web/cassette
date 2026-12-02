@@ -17,6 +17,8 @@ struct WaveSay {
     /// Подпись курса у «Как обычно»: отдельно от заголовка текста, чтобы «почему» не выглядело описанием курса.
     var course: String?
     var showsRetry = false
+    /// Рядом с «Повторить»: волна молчит, Navidrome отвечает.
+    var showsShuffle = false
     var steps: [String] = []
     var suggestions: [String] = []
 
@@ -30,8 +32,9 @@ struct WaveSay {
 
     static func make(_ data: WaveScreenData, isDragging: Bool, suggesting: Bool, maxLength: Int? = nil) -> WaveSay {
         if let failure = data.failure {
-            return WaveSay(label: "Сервер не отвечает", mark: .failure,
-                           words: WaveText.words(failure), key: "failed:\(failure)", showsRetry: true)
+            // Что случилось, говорит текст; подпись его не повторяет.
+            return WaveSay(label: "Связь", mark: .failure, words: WaveText.words(failure), key: "failed:\(failure)",
+                           showsRetry: true, showsShuffle: data.canShuffleLibrary)
         }
         if data.isLoading {
             return WaveSay(label: "Включаю волну", mark: .spinner, key: "loading", steps: ["Загружаю карту и очередь"])
@@ -159,6 +162,19 @@ struct WaveSayView: View {
                     .buttonStyle(WaveCapsuleButtonStyle())
                     .help(Text(verbatim: "Вернуть курс «как обычно»"))
                 }
+                if say.showsShuffle {
+                    Button(action: actions.shuffleLibrary) {
+                        Text(verbatim: "Перемешать медиатеку")
+                            .font(.cassetteWaveLabel)
+                            .foregroundStyle(WaveColors.label)
+                            .lineLimit(1)
+                            .padding(.horizontal, 13)
+                            .frame(height: 26)
+                            .background(WaveColors.fill, in: Capsule())
+                            .cassetteHitTarget()
+                    }
+                    .buttonStyle(WavePressStyle())
+                }
                 if say.showsRetry {
                     Button(action: actions.retry) {
                         Text(verbatim: "Повторить")
@@ -167,7 +183,7 @@ struct WaveSayView: View {
                             .padding(.horizontal, 13)
                             .frame(height: 26)
                             .background(WaveColors.label, in: Capsule())
-                            .contentShape(Capsule())
+                            .cassetteHitTarget()
                     }
                     .buttonStyle(WavePressStyle())
                 }
@@ -257,7 +273,8 @@ struct WaveNextLine: View {
     }
 }
 
-/// Поле «Скажи словами, что включить». Enter или ↑ — отправить, Esc — очистить, потом снять фокус.
+/// Поле «Скажи словами, что включить». Растёт по тексту до 4 строк, дальше прокрутка внутри;
+/// «Отправить» и «Очистить» прижаты к нижней строке. Enter или ↑ — отправить, Esc — очистить, потом снять фокус.
 struct WaveAskField: View {
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
@@ -269,64 +286,101 @@ struct WaveAskField: View {
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        HStack(spacing: CassetteSpacing.s) {
+        HStack(alignment: .bottom, spacing: CassetteSpacing.s) {
             Image(systemName: "bubble.left")
                 .font(.system(size: 17))
                 .foregroundStyle(WaveColors.secondary)
                 .padding(.leading, CassetteSpacing.xs)
-            TextField(text: $text, prompt: Text(verbatim: enabled ? "Скажи словами, что включить" : "Повернуть получится, когда сервер ответит")
-                .foregroundStyle(WaveColors.secondary)) {
+                .frame(height: height)
+            TextField(text: $text, prompt: nil, axis: .vertical) {
                 Text(verbatim: "Скажи словами, что включить")
             }
+            .lineLimit(1...4)
             .textFieldStyle(.plain)
             .font(.cassetteWaveBody)
             .foregroundStyle(WaveColors.label)
+            // Подсказка своя: системная в поле на несколько строк переносится и раздувает пустое поле.
+            .overlay(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text(verbatim: enabled ? "Скажи словами, что включить" : "Повернуть получится, когда сервер ответит")
+                        .font(.cassetteWaveBody)
+                        .foregroundStyle(WaveColors.secondary)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, CassetteSpacing.m)
+            .frame(minHeight: height)
             .focused(focused)
             .disabled(!enabled)
             .submitLabel(.send)
             .onSubmit(send)
+            .onChange(of: text) { old, new in
+                guard let fixed = Self.newlines(old: old, new: new) else { return }
+                text = fixed.text
+                if fixed.send { send() }
+            }
             .onKeyPress(.escape) {
                 if text.isEmpty { focused.wrappedValue = false } else { text = "" }
                 return .handled
             }
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(WaveColors.secondary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(WaveRoundButtonStyle())
-                .accessibilityLabel(Text(verbatim: "Очистить"))
-            }
-            Button(action: send) {
-                ZStack {
-                    Circle().fill(WaveColors.label)
-                    if isAsking {
-                        ProgressView().controlSize(.small).tint(WaveColors.onLabel)
-                    } else {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(WaveColors.onLabel)
+            // Зоны нажатия 44 вплотную: значки стоят, как стояли, промах между ними не уходит в поле.
+            HStack(spacing: 0) {
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(WaveColors.secondary)
+                            .frame(width: 28, height: 28)
+                            .cassetteHitTarget()
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: "Очистить"))
                 }
-                .frame(width: WaveMetrics.sendSize, height: WaveMetrics.sendSize)
-                .contentShape(Circle())
+                Button(action: send) {
+                    ZStack {
+                        Circle().fill(WaveColors.label)
+                        if isAsking {
+                            ProgressView().controlSize(.small).tint(WaveColors.onLabel)
+                        } else {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(WaveColors.onLabel)
+                        }
+                    }
+                    .frame(width: WaveMetrics.sendSize, height: WaveMetrics.sendSize)
+                    .cassetteHitTarget()
+                }
+                .buttonStyle(WavePressStyle())
+                .disabled(trimmed.isEmpty || isAsking || !enabled)
+                .opacity(trimmed.isEmpty && !isAsking ? 0 : isAsking ? 0.6 : 1)
+                .accessibilityLabel(Text(verbatim: "Отправить"))
             }
-            .buttonStyle(WavePressStyle())
-            .disabled(trimmed.isEmpty || isAsking || !enabled)
-            .opacity(trimmed.isEmpty && !isAsking ? 0 : isAsking ? 0.6 : 1)
-            .accessibilityLabel(Text(verbatim: "Отправить"))
+            .frame(height: height)
         }
         .padding(.leading, CassetteSpacing.m)
-        .padding(.trailing, (height - WaveMetrics.sendSize) / 2)
-        .frame(height: height)
-        .background(Color.white.opacity(focused.wrappedValue ? 0.1 : 0.08), in: Capsule())
-        .overlay(Capsule().strokeBorder(WaveColors.label.opacity(focused.wrappedValue ? 0.38 : 0), lineWidth: 2))
+        // Круг «Отправить» на прежнем месте: зона шире круга на (44 − sendSize) / 2 с каждой стороны.
+        .padding(.trailing, max(0, (height - CassetteHitTarget.minimum) / 2))
+        .frame(minHeight: height)
+        // В одну строку капсула, выше — скруглённый прямоугольник с тем же радиусом.
+        .background(Color.white.opacity(focused.wrappedValue ? 0.1 : 0.08), in: fieldShape)
+        .overlay(fieldShape.strokeBorder(WaveColors.label.opacity(focused.wrappedValue ? 0.38 : 0), lineWidth: 2))
         .opacity(enabled ? 1 : 0.5)
         .animation(.easeOut(duration: 0.12), value: text.isEmpty)
         .animation(.easeOut(duration: 0.12), value: focused.wrappedValue)
+    }
+
+    /// В поле на несколько строк Return вставляет перенос: набранный Return отправляет, как в однострочном,
+    /// а вставленный текст с переносами становится одной строкой и сам не уходит. nil — переносов нет.
+    nonisolated static func newlines(old: String, new: String) -> (text: String, send: Bool)? {
+        guard new.contains("\n") else { return nil }
+        let typedReturn = new.count == old.count + 1
+        return (new.replacingOccurrences(of: "\n", with: typedReturn ? "" : " "), typedReturn)
+    }
+
+    private var fieldShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: height / 2, style: .continuous)
     }
 
     private func send() {

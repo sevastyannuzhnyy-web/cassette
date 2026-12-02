@@ -1413,6 +1413,11 @@ struct AirPlayRouteButton: UIViewRepresentable {
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {
         uiView.tintColor = UIColor(tintColor)
     }
+    /// Сам AVRoutePickerView берёт размер значка (22×18), и тап ловит только он: здесь вид во всю
+    /// зону 44×44, значок остаётся по центру тем же.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: AVRoutePickerView, context: Context) -> CGSize? {
+        CGSize(width: CassetteHitTarget.minimum, height: CassetteHitTarget.minimum)
+    }
 }
 #else
 struct AirPlayRouteButton: View {

@@ -16,11 +16,11 @@ enum WaveBlockVariant: String {
         .flatMap { WaveBlockVariant(rawValue: $0.uppercased()) } ?? .a
 }
 
-/// Подпись курса для кнопок: «Как обычно», «Энергичнее», «Сервер не отвечает».
+/// Подпись курса для кнопок: «Как обычно», «Энергичнее».
 enum WaveCourseText {
     static func label(_ data: WaveScreenData) -> String {
-        let raw = data.failure != nil ? "сервер не отвечает"
-            : (data.pendingCourse ?? data.state?.course.label ?? WaveModel.resetLabel)
+        // Ошибку говорит экран волны, плашка её не повторяет.
+        let raw = data.pendingCourse ?? data.state?.course.label ?? WaveModel.resetLabel
         return raw.prefix(1).uppercased() + raw.dropFirst()
     }
 
@@ -44,7 +44,9 @@ enum WaveCourseText {
     /// Почему курс сейчас не повернуть (вместо серых стрелок); nil — можно.
     static func blocked(_ data: WaveScreenData) -> String? {
         if data.canSteer { return nil }
-        return data.failure != nil ? "Повернуть получится, когда сервер ответит" : "Повернуть можно после загрузки"
+        // До включения сервер не ответил: загрузки не будет, пока он не ответит.
+        let down = data.failure != nil || (data.isIdle && data.prepareFailed)
+        return down ? "Повернуть получится, когда сервер ответит" : "Повернуть можно после загрузки"
     }
 
     /// Ширина строки системным шрифтом стиля `style` с учётом Dynamic Type.
