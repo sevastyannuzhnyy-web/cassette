@@ -27,7 +27,7 @@ struct WaveWiring {
             phase: model.phase, map: model.map, state: model.state, isAsking: model.isAsking,
             draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
             isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
-            pendingCourse: model.pendingCourse?.label
+            pendingCourse: model.pendingCourse?.label, next: model.next
         )
     }
 

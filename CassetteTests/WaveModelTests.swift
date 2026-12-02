@@ -729,6 +729,8 @@ struct WaveModelTests {
         await settle(h)
         #expect(h.model.userQueued == ["mine-a", "mine-b"])
         #expect(Array(h.player.upcomingIds.prefix(2)) == ["mine-a", "mine-b"])
+        // «Дальше:» на плашке курса — то, что правда заиграет следующим.
+        #expect(h.model.next?.id == "mine-a")
 
         await h.model.nudge(.up)
         await settle(h)
