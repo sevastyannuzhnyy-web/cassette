@@ -53,6 +53,11 @@ struct MainTabView: View {
     #endif
 
     #if os(iOS)
+    /// Вкладка «Волна» без мини-плеера: строка того, что играет не из волны, открывает плеер сама.
+    private var fullPlayerLink: WaveFullPlayerLink {
+        WaveFullPlayerLink(open: { showingFullPlayer = true }, zoomID: fullPlayerZoomID, zoom: playerZoom)
+    }
+
     /// iPhone: плеер в виде волны для любого источника; радио и iPad — прежний FullPlayerView.
     @ViewBuilder
     private var fullPlayer: some View {
@@ -147,9 +152,11 @@ struct MainTabView: View {
                     .modifier(WaveCourseToolbar { showingCourseSheet = true })
             }
             .environment(\.openWaveCourse, { showingCourseSheet = true })
+            .environment(\.openFullPlayer, fullPlayerLink)
         } else {
             WaveScreen()
                 .environment(\.openWaveCourse, { showingCourseSheet = true })
+                .environment(\.openFullPlayer, fullPlayerLink)
         }
         #else
         WaveScreen()
