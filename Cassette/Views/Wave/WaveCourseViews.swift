@@ -58,7 +58,8 @@ struct WaveCourseSheet: View {
     /// «Как обычно» слева — действие, поэтому стеклянная кнопка, как крестик справа; курс уже обычный —
     /// кнопка гаснет, но остаётся на месте. Без иконки: с ней кнопка шире половины и сдвигает заголовок.
     private var header: some View {
-        let canReset = !isDefault && data.canSteer
+        // Нажали «Как обычно» — кнопка гаснет сразу, не дожидаясь ответа.
+        let canReset = !isDefault && data.canSteer && data.pendingCourse != WaveModel.resetLabel
         return HStack(spacing: CassetteSpacing.s) {
             Button(action: actions.reset) {
                 Text(verbatim: "Как обычно")

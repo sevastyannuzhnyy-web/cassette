@@ -16,13 +16,6 @@ struct PhonePlayerView: View {
 
     @State private var palette = WaveRoomPalette.neutral
     @State private var showingCourse = false
-    /// Сердце меняется по нажатию, пока звезда идёт до сервера.
-    @State private var pendingLike: PendingLike?
-
-    private struct PendingLike {
-        let id: String
-        let liked: Bool
-    }
 
     var body: some View {
         if let container {
@@ -31,7 +24,7 @@ struct PhonePlayerView: View {
             let isWave = model.isPlayingWave
             let wiring = WaveWiring(container: container, model: model, toasts: toasts)
             let data = isWave ? wiring.data : playerData(player, model: model)
-            let actions = isWave ? wiring.actions : playerActions(container, data: data)
+            let actions = isWave ? wiring.actions : playerActions(container, model: model, data: data)
             let page = ZStack {
                 WaveRoomBackground(palette: palette)
                     .id(palette)
@@ -48,9 +41,6 @@ struct PhonePlayerView: View {
                         page.modifier(WaveCourseToolbar { showingCourse = true })
                     }
                 } else {
-            // Полный плеер открыт поверх корня: свои тосты («Вернуть» после «Не нравится») здесь.
-            .toastOverlay()
-            .onDisappear { model.commitPendingDislike() }
                     page
                 }
             }
@@ -58,6 +48,9 @@ struct PhonePlayerView: View {
             .environment(\.colorScheme, .dark)
             .environment(\.openWaveCourse, { showingCourse = true })
             .sheet(isPresented: $showingCourse) { WaveCourseSheetHost() }
+            // Полный плеер открыт поверх корня: свои тосты («Вернуть» после «Не нравится») здесь.
+            .toastOverlay()
+            .onDisappear { model.commitPendingDislike() }
             .task(id: data.current?.coverId) {
                 await WaveRoomPalette.follow(data.current?.coverId, palette: $palette, colorExtractor: colorExtractor,
                                              artworkCache: artworkCache, reduceMotion: reduceMotion)
@@ -88,29 +81,18 @@ struct PhonePlayerView: View {
 
     private func playerData(_ player: PlayerState, model: WaveModel) -> WaveScreenData {
         let id = player.queue.indices.contains(player.currentIndex) ? player.queue[player.currentIndex].id : nil
-        let liked = id.map { id in pendingLike.flatMap { $0.id == id ? $0.liked : nil } ?? model.isLiked(songId: id) } ?? false
+        // Пока звезда идёт до сервера, сердце — то, что нажали (WaveModel.pendingLike).
+        let liked = id.map { model.isLiked(songId: $0) } ?? false
         return .player(queue: player.queue, currentIndex: player.currentIndex, liked: liked)
     }
 
-    private func playerActions(_ container: AppContainer, data: WaveScreenData) -> WaveActions {
-        let service = container.playerService, favorites = container.favoritesService, toasts = toasts
+    private func playerActions(_ container: AppContainer, model: WaveModel, data: WaveScreenData) -> WaveActions {
+        let service = container.playerService, toasts = toasts
         return WaveActions(
+            // То же правило, что у волны: сердце сразу, повтор во время запроса не снимает, ошибку покажет модель.
             toggleLike: {
                 guard let id = data.current?.id else { return }
-                let wasLiked = data.isCurrentLiked
-                pendingLike = PendingLike(id: id, liked: !wasLiked)
-                Task {
-                    do {
-                        if wasLiked {
-                            try await favorites.unstar(itemType: .song, itemId: id)
-                        } else {
-                            try await favorites.star(itemType: .song, itemId: id)
-                        }
-                    } catch {
-                        toasts.showError(wasLiked ? "Не удалось убрать из любимого" : "Не удалось добавить в любимое")
-                    }
-                    if pendingLike?.id == id { pendingLike = nil }
-                }
+                Task { await model.toggleLike(songId: id) }
             },
             skip: {
                 Task {
