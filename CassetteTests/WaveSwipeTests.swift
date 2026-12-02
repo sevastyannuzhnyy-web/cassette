@@ -92,6 +92,17 @@ struct WaveSwipeTests {
     func minimumCover() {
         #expect(WavePhoneLayout.plan(height: 300, width: 327, info: longInfo, bottom: controls).cover == WavePhoneLayout.minCover)
     }
+
+    @Test("крупный шрифт: обложка ужимается ниже 160, чтобы низ колонки не уехал под плашку")
+    func accessibilityCoverShrinks() {
+        let height = 6 + 18 + 6 + longInfo + controls + 120
+        let plan = WavePhoneLayout.plan(height: height, width: 327, info: longInfo, bottom: controls,
+                                        minCover: WavePhoneLayout.accessibilityMinCover)
+        #expect(plan.cover == 120)
+        #expect(WavePhoneLayout.plan(height: 300, width: 327, info: longInfo, bottom: controls,
+                                     minCover: WavePhoneLayout.accessibilityMinCover).cover
+                == WavePhoneLayout.accessibilityMinCover)
+    }
 }
 
 @Suite("Wave course label")

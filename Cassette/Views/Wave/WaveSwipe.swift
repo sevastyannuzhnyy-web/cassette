@@ -80,8 +80,12 @@ enum WavePhoneLayout {
     static let coverGap: CGFloat = 18
     static let bottomGap: CGFloat = 6
     static let minCover: CGFloat = 160
+    /// Крупный шрифт специальных возможностей: текст, ошибка с кнопками и строка «сейчас играет»
+    /// не помещаются под обложкой в 160, и низ колонки уезжал под плашку «Курс».
+    static let accessibilityMinCover: CGFloat = 96
 
-    static func plan(height: CGFloat, width: CGFloat, info: CGFloat, bottom: CGFloat) -> Plan {
+    static func plan(height: CGFloat, width: CGFloat, info: CGFloat, bottom: CGFloat,
+                     minCover: CGFloat = minCover) -> Plan {
         let room = height - top - coverGap - bottomGap - info - bottom
         let cover = max(minCover, min(width, room))
         let extra = max(0, room - cover) / 3
@@ -98,6 +102,7 @@ struct WavePhoneStack: Layout {
     var holdsStart = false
     /// Громкость и ряд инструментов под кнопками при игре.
     var toolsHeight: CGFloat = 0
+    var minCover: CGFloat = WavePhoneLayout.minCover
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -111,7 +116,8 @@ struct WavePhoneStack: Layout {
         let progress = subviews[3].sizeThatFits(free).height
         let playing = progress + WaveMetrics.transportHeight + toolsHeight
         let bottom = max(subviews[2].sizeThatFits(free).height, playing)
-        let plan = WavePhoneLayout.plan(height: bounds.height, width: width, info: info, bottom: bottom)
+        let plan = WavePhoneLayout.plan(height: bounds.height, width: width, info: info, bottom: bottom,
+                                       minCover: minCover)
         var y = bounds.minY + plan.top
         subviews[0].place(at: CGPoint(x: bounds.midX, y: y), anchor: .top,
                           proposal: ProposedViewSize(width: plan.cover, height: plan.cover))
