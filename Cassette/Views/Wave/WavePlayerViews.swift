@@ -44,12 +44,14 @@ struct PhonePlayerView: View {
                     page
                 }
             }
+            // Полный плеер открыт поверх корня: свои тосты («Вернуть» после «Не нравится») здесь.
+            // Внизу громкость и ряд инструментов, поэтому тост сверху, под полоской «свернуть».
+            .preference(key: ToastAtTopKey.self, value: true)
+            .toastOverlay()
             .safeAreaInset(edge: .top, spacing: 0) { grabber }
             .environment(\.colorScheme, .dark)
             .environment(\.openWaveCourse, { showingCourse = true })
             .sheet(isPresented: $showingCourse) { WaveCourseSheetHost() }
-            // Полный плеер открыт поверх корня: свои тосты («Вернуть» после «Не нравится») здесь.
-            .toastOverlay()
             .onDisappear { model.commitPendingDislike() }
             .task(id: data.current?.coverId) {
                 await WaveRoomPalette.follow(data.current?.coverId, palette: $palette, colorExtractor: colorExtractor,
@@ -143,7 +145,7 @@ struct WavePlayerTools: View {
                     Spacer()
                 }
                 AirPlayRouteButton(tintColor: WaveColors.label)
-                    .frame(width: 44, height: 44)
+                    .cassetteHitTarget()
                     .accessibilityLabel(Text(verbatim: "AirPlay"))
                 Spacer()
                 tool("list.bullet", label: "Очередь") { sheet = .queue }
@@ -268,7 +270,7 @@ private struct WaveQueueModes: View {
 
     var body: some View {
         let service = container?.playerService
-        HStack(spacing: CassetteSpacing.m) {
+        WaveEqualRow(spacing: CassetteSpacing.m) {
             mode("shuffle", title: "Перемешать", isOn: player.isShuffled,
                  value: player.isShuffled ? "включено" : "выключено") {
                 Task { await service?.toggleShuffle() }
@@ -301,7 +303,7 @@ private struct WaveQueueModes: View {
             Label { Text(verbatim: title) } icon: {
                 Image(systemName: symbol).contentTransition(.symbolEffect(.replace))
             }
-            .fontWeight(.semibold)
+            .font(.cassetteCellTitle)
             .foregroundStyle(isOn ? WaveColors.onLabel : WaveColors.label)
             .lineLimit(1)
             .frame(maxWidth: .infinity)
@@ -320,6 +322,48 @@ private struct WaveQueueModes: View {
                 button.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(WaveColors.label)
             } else {
                 button.buttonStyle(.bordered).buttonBorderShape(.capsule)
+            }
+        }
+    }
+}
+
+/// Кнопки поровну в ряд, если каждая влезает в свою долю целиком; иначе (крупный шрифт) друг под другом
+/// во всю ширину. Подпись не режется многоточием ни в одном из видов.
+private struct WaveEqualRow: Layout {
+    var spacing: CGFloat
+
+    private func fitsRow(width: CGFloat, subviews: Subviews) -> Bool {
+        guard !subviews.isEmpty else { return true }
+        let share = (width - spacing * CGFloat(subviews.count - 1)) / CGFloat(subviews.count)
+        return subviews.allSatisfy { $0.sizeThatFits(.unspecified).width <= share }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = proposal.width ?? (ideal.map(\.width).max() ?? 0)
+        if fitsRow(width: width, subviews: subviews) {
+            let share = (width - spacing * CGFloat(max(0, subviews.count - 1))) / CGFloat(max(1, subviews.count))
+            let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: share, height: nil)).height }.max() ?? 0
+            return CGSize(width: width, height: height)
+        }
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, subviews.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if fitsRow(width: bounds.width, subviews: subviews) {
+            let share = (bounds.width - spacing * CGFloat(max(0, subviews.count - 1))) / CGFloat(max(1, subviews.count))
+            for (i, subview) in subviews.enumerated() {
+                let x = bounds.minX + CGFloat(i) * (share + spacing)
+                subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: share, height: bounds.height))
+            }
+        } else {
+            var y = bounds.minY
+            for subview in subviews {
+                let size = ProposedViewSize(width: bounds.width, height: nil)
+                subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: size)
+                y += subview.sizeThatFits(size).height + spacing
             }
         }
     }

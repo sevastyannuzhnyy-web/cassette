@@ -1403,20 +1403,56 @@ private struct BottomToolbar: View {
 struct AirPlayRouteButton: UIViewRepresentable {
     var tintColor: Color = Color.white.opacity(0.7)
 
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let view = AVRoutePickerView()
+    func makeUIView(context: Context) -> AirPlayRoutePickerView {
+        let view = AirPlayRoutePickerView()
         view.activeTintColor = UIColor(Color.cassetteAccent)
         view.tintColor = UIColor(tintColor)
         view.backgroundColor = .clear
         return view
     }
-    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {
+    func updateUIView(_ uiView: AirPlayRoutePickerView, context: Context) {
         uiView.tintColor = UIColor(tintColor)
     }
-    /// Сам AVRoutePickerView берёт размер значка (22×18), и тап ловит только он: здесь вид во всю
-    /// зону 44×44, значок остаётся по центру тем же.
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: AVRoutePickerView, context: Context) -> CGSize? {
+    /// Вид во всю зону 44×44 (CassetteHitTarget), значок остаётся по центру тем же.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: AirPlayRoutePickerView, context: Context) -> CGSize? {
         CGSize(width: CassetteHitTarget.minimum, height: CassetteHitTarget.minimum)
+    }
+}
+
+/// AVRoutePickerView, у которого кнопка выбора — вся его рамка. Внутренняя кнопка системы размером
+/// со значок (22×18) и ловит только его: тап в любом месте рамки уходит в неё, а для VoiceOver
+/// кнопка «AirPlay» — сам вид во всю рамку.
+final class AirPlayRoutePickerView: AVRoutePickerView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        accessibilityLabel = "AirPlay"
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    private var routeButton: UIButton? {
+        var stack = subviews
+        while !stack.isEmpty {
+            let view = stack.removeFirst()
+            if let button = view as? UIButton { return button }
+            stack.append(contentsOf: view.subviews)
+        }
+        return nil
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard isUserInteractionEnabled, !isHidden, alpha > 0.01, self.point(inside: point, with: event) else { return nil }
+        return routeButton ?? super.hitTest(point, with: event)
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard let routeButton else { return false }
+        routeButton.sendActions(for: .touchUpInside)
+        return true
     }
 }
 #else
