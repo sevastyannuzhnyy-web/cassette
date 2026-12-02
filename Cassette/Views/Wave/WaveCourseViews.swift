@@ -11,13 +11,12 @@ struct WaveCourseSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var askText = ""
     @FocusState private var askFocused: Bool
     @State private var hoverRef: String?
     @State private var isDragging = false
 
     var body: some View {
-        let suggesting = askFocused && askText.isEmpty && data.canSteer && !data.isAsking
+        let suggesting = askFocused && askText.wrappedValue.isEmpty && data.canSteer && !data.isAsking
         var say = WaveSay.make(data, isDragging: isDragging, suggesting: suggesting)
         say.showsReset = false
         return VStack(spacing: 0) {
@@ -27,12 +26,15 @@ struct WaveCourseSheet: View {
                 WaveMapView(data: data, actions: actions, metrics: .phone, accent: palette.accent,
                             highlightTrackId: hoverRef, isDragging: $isDragging)
             }
-            WaveSayView(say: say, actions: actions, lineHeight: 20, maxLines: 3, scrollsSuggestions: true,
-                        onSuggestion: { s in askText = s; actions.send(s, clearing: $askText) { askFocused = false } })
-                .frame(height: 84, alignment: .top)
-                .padding(.top, 14)
-            WaveAskField(text: $askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: $askText) { askFocused = false } })
+            // Текст целиком, с переносом, до пяти строк («С чего начну» с тремя песнями), карта уступает место;
+            // с клавиатурой три строки и прокрутка внутри, чтобы растущее поле не уехало под клавиатуру.
+            WaveHugHeight(minHeight: 84) {
+                WaveSayView(say: say, actions: actions, lineHeight: 20, maxLines: askFocused ? 3 : 5, scrollsSuggestions: true,
+                            onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
+            }
+            .padding(.top, 14)
+            WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
+                         enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, 6)
             if !askFocused, !data.upNext.isEmpty {
                 next
@@ -50,10 +52,10 @@ struct WaveCourseSheet: View {
         .environment(\.colorScheme, .dark)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onChange(of: data.state?.isDefault) { _, isDefault in
-            if isDefault == true, !data.isAsking { askText = "" }
-        }
     }
+
+    /// Черновик живёт в модели волны: закрыл лист посреди набора, открыл снова — текст на месте.
+    private var askText: Binding<String> { actions.askDraft }
 
     /// «Как обычно» слева — действие, поэтому стеклянная кнопка, как крестик справа; курс уже обычный —
     /// кнопка гаснет, но остаётся на месте. Без иконки: с ней кнопка шире половины и сдвигает заголовок.
@@ -87,7 +89,7 @@ struct WaveCourseSheet: View {
                     .foregroundStyle(WaveColors.label)
                     .frame(width: 36, height: 36)
                     .waveGlassCircle()
-                    .contentShape(Circle())
+                    .cassetteHitTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: "Закрыть"))
@@ -136,6 +138,24 @@ private struct WaveSquareCap: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 0
         return CGSize(width: width, height: min(width, max(proposal.height ?? width, Self.minHeight)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+}
+
+/// Высота по содержимому (не меньше `minHeight`), а не сколько дадут: короткий текст не отнимает место
+/// у карты, длинный упирается в свой предел строк и прокручивается внутри.
+private struct WaveHugHeight: Layout {
+    let minHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let ideal = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: max(minHeight, ideal))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

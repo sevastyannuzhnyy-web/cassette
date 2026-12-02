@@ -249,15 +249,21 @@ struct WaveModelTests {
         let transport: WaveStubTransport
     }
 
+    /// Часы автоповтора: время двигает тест, реальные часы не ждём.
+    final class Clock { var now = Date(timeIntervalSince1970: 0) }
+
     /// Окно «Вернуть» по умолчанию не закрывается само: «Не нравится» уходит только по commitPendingDislike.
-    private func makeHarness(dislikeUndoWindow: Duration = .seconds(3600)) -> Harness {
+    private func makeHarness(dislikeUndoWindow: Duration = .seconds(3600),
+                             libraryReachable: (@MainActor () async -> Bool)? = nil,
+                             clock: Clock = Clock()) -> Harness {
         let server = WaveServerStub()
         let transport = WaveStubTransport { try await server.handle($0) }
         let client = WaveClient(transport: transport, cacheDirectory: nil, endpoint: { WaveAPIFixtures.endpoint })
         let player = WaveFakePlayer()
         let favorites = WaveFakeFavorites()
         let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: ToastService(),
-                              dislikeUndoWindow: dislikeUndoWindow)
+                              dislikeUndoWindow: dislikeUndoWindow,
+                              libraryReachable: libraryReachable, recoveryInterval: 10, now: { clock.now })
         player.observer = model
         return Harness(model: model, player: player, server: server, favorites: favorites, transport: transport)
     }
@@ -378,6 +384,109 @@ struct WaveModelTests {
         #expect(h.model.isPlayingWave)
     }
 
+    @Test("автоповтор: волна в ошибке оживает, но сама не включается — экран возвращается к «Включить волну»")
+    func recoverDoesNotStartPlaying() async {
+        let h = makeHarness()
+        h.server.setOffline(true)
+        await h.model.start()
+        #expect(h.model.phase == .failed(WaveModel.unavailableMessage))
+
+        h.server.setOffline(false)
+        await h.model.recover()
+        #expect(h.model.phase == .idle)
+        #expect(h.model.current?.id == "t1")
+        #expect(h.model.map == WaveAPIFixtures.map)
+        #expect(h.player.playCalls.isEmpty)
+        #expect(!h.model.isPlayingWave)
+        #expect(h.server.events.isEmpty)
+    }
+
+    @Test("автоповтор посреди игры: тот же трек, хвост от сервера, плеер не перезапускается")
+    func recoverMidWaveContinues() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.server.setFailure(.init(status: 401))
+        await h.model.nudge(.up)
+        #expect(h.model.phase == .failed(WaveModel.authFailedMessage))
+
+        h.server.setFailure(nil)
+        await h.model.recover()
+        #expect(h.model.phase == .ready)
+        #expect(h.player.playCalls.count == 1)
+        #expect(h.player.state.currentTrack?.id == "t1")
+    }
+
+    @Test("автоповтор не чаще раза в интервал: повтор раньше срока не идёт к серверу")
+    func recoverRespectsInterval() async {
+        let clock = Clock()
+        let h = makeHarness(clock: clock)
+        h.server.setOffline(true)
+        await h.model.start()
+        let stateRequests = { h.transport.requests.filter { $0.url?.lastPathComponent == "state" }.count }
+        #expect(stateRequests() == 1)
+
+        await h.model.recover()
+        #expect(stateRequests() == 2)
+        #expect(h.model.phase == .failed(WaveModel.unavailableMessage))
+
+        clock.now += 9
+        await h.model.recover()
+        #expect(stateRequests() == 2)
+
+        clock.now += 1
+        h.server.setOffline(false)
+        await h.model.recover()
+        #expect(stateRequests() == 3)
+        #expect(h.model.phase == .idle)
+    }
+
+    @Test("prepare без сервера: курс и карта подтягиваются автоповтором, ничего не играет")
+    func prepareFailureIsRecovered() async {
+        let h = makeHarness()
+        h.server.setOffline(true)
+        await h.model.prepare()
+        #expect(h.model.prepareFailed)
+        #expect(h.model.state == nil)
+        #expect(h.model.phase == .idle)
+
+        h.server.setOffline(false)
+        await h.model.recover()
+        #expect(!h.model.prepareFailed)
+        #expect(h.model.current?.id == "t1")
+        #expect(h.model.map == WaveAPIFixtures.map)
+        #expect(h.model.phase == .idle)
+        #expect(h.player.playCalls.isEmpty)
+        #expect(h.server.events.isEmpty)
+    }
+
+    @Test("автоповтор без ошибки не трогает сервер")
+    func recoverIdleIsQuiet() async {
+        let h = makeHarness()
+        await h.model.recover()
+        await h.model.start()
+        await settle(h)
+        let before = h.transport.requests.count
+        await h.model.recover()
+        #expect(h.transport.requests.count == before)
+        #expect(h.model.phase == .ready)
+    }
+
+    @Test("волна в ошибке: «Перемешать медиатеку», только если Navidrome отвечает")
+    func shuffleOfferFollowsLibrary() async {
+        let h = makeHarness(libraryReachable: { true })
+        h.server.setOffline(true)
+        await h.model.start()
+        await h.model.libraryProbeTask?.value
+        #expect(h.model.canShuffleLibrary)
+
+        let dead = makeHarness(libraryReachable: { false })
+        dead.server.setOffline(true)
+        await dead.model.start()
+        await dead.model.libraryProbeTask?.value
+        #expect(!dead.model.canShuffleLibrary)
+    }
+
     @Test("401 → failed with the auth message")
     func unauthorized() async {
         let h = makeHarness()
@@ -475,6 +584,42 @@ struct WaveModelTests {
         await actions.send("тише", clearing: field) { box.answered += 1 }.value
         #expect(box.text == "тише")
         #expect(box.answered == 1)
+    }
+
+    @Test("черновик «Скажи словами» в модели: закрыл лист — текст на месте; пустеет после ответа, при ошибке остаётся")
+    func askDraftSurvivesSheet() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        // Поле листа пишет в модель: новый лист (вкладка или плеер) получает тот же черновик.
+        func openSheet() -> WaveActions {
+            WaveActions(ask: { await h.model.ask($0) },
+                        askDraft: Binding(get: { h.model.askDraft }, set: { h.model.askDraft = $0 }))
+        }
+        openSheet().askDraft.wrappedValue = "что-то злое для зала"
+        #expect(openSheet().askDraft.wrappedValue == "что-то злое для зала")
+
+        // Ответ с ошибкой пришёл, когда лист уже закрыт: текст остаётся.
+        h.server.setOffline(true)
+        let failing = openSheet()
+        await failing.send("что-то злое для зала", clearing: failing.askDraft).value
+        #expect(openSheet().askDraft.wrappedValue == "что-то злое для зала")
+
+        // Сервер принял: черновик пуст и в следующем листе.
+        h.server.setOffline(false)
+        let sheet = openSheet()
+        await sheet.send("что-то злое для зала", clearing: sheet.askDraft).value
+        #expect(h.model.askDraft.isEmpty)
+        #expect(openSheet().askDraft.wrappedValue.isEmpty)
+    }
+
+    @Test("Return в поле на несколько строк отправляет, вставленные переносы становятся пробелами")
+    func askFieldReturnSends() {
+        #expect(WaveAskField.newlines(old: "джаз", new: "джаз") == nil)
+        let typed = WaveAskField.newlines(old: "джаз", new: "джаз\n")
+        #expect(typed?.text == "джаз" && typed?.send == true)
+        let pasted = WaveAskField.newlines(old: "", new: "спокойнее\nпод учёбу")
+        #expect(pasted?.text == "спокойнее под учёбу" && pasted?.send == false)
     }
 
     @Test("nudge updates the state and the tail, the playing track stays")
