@@ -125,6 +125,15 @@ extension EnvironmentValues {
     @Entry var waveRenderHints = WaveRenderHints()
     /// iPhone: открыть лист «Курс волны» (ставит MainTabView). nil — листа нет (превью, снимки).
     @Entry var openWaveCourse: (() -> Void)? = nil
+    /// iPhone: открыть полный плеер с вкладки «Волна» (ставит MainTabView). nil — плеера нет (превью, снимки).
+    @Entry var openFullPlayer: WaveFullPlayerLink? = nil
+}
+
+/// Полный плеер с вкладки «Волна»: как открыть и откуда растёт его zoom-переход.
+struct WaveFullPlayerLink {
+    let open: () -> Void
+    let zoomID: String
+    let zoom: Namespace.ID
 }
 
 // MARK: - Цвета и размеры

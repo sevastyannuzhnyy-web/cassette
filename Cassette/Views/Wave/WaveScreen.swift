@@ -171,7 +171,9 @@ struct WaveHeadline {
     let isNew: Bool
 
     init(_ data: WaveScreenData) {
-        if !data.isIdle, let t = data.current {
+        // Плеер играет не волну: шапка как в покое, а не голова очереди волны крупно, будто звучит она.
+        let playingElsewhere = data.isWave && data.isReady && !data.isPlayingWave
+        if !data.isIdle, !playingElsewhere, let t = data.current {
             title = t.title
             titleId = t.id
             showsTail = true
@@ -286,7 +288,8 @@ struct WaveNowColumn: View {
         let head = WaveHeadline(data)
         Group {
             if compact {
-                WavePhoneStack(holdsStart: showsStart, toolsHeight: phoneToolsHeight) {
+                // Со строкой «сейчас играет» блок встаёт с места прогресса, иначе на место строки кнопок.
+                WavePhoneStack(holdsStart: showsStart && !showsElsewhere, toolsHeight: phoneToolsHeight) {
                     phoneCover
                     info(head)
                     controls
@@ -314,6 +317,12 @@ struct WaveNowColumn: View {
     /// Вместо прогресса и кнопок «Включить волну» или «Продолжить волну».
     private var showsStart: Bool {
         data.isIdle || (data.isReady && !data.isPlayingWave)
+    }
+
+    /// iPhone, вкладка «Волна»: плеер играет не волну. Над «Включить/Продолжить волну» строка того, что звучит.
+    private var showsElsewhere: Bool {
+        compact && showsStart && data.isWave && !data.isPlayingWave
+            && (player?.currentTrack != nil || player?.isLiveStream == true)
     }
 
     /// iPhone: громкость и ряд инструментов под кнопками при игре (WavePlayerTools).
@@ -383,7 +392,12 @@ struct WaveNowColumn: View {
             let title = data.isIdle ? "Включить волну" : "Продолжить волну"
             Group {
                 if compact {
-                    WavePhoneStartBlock(title: title, data: data, actions: actions, tint: accent)
+                    VStack(spacing: CassetteSpacing.m) {
+                        if showsElsewhere, let player {
+                            WavePlayingElsewhereRow(player: player)
+                        }
+                        WavePhoneStartBlock(title: title, data: data, actions: actions, tint: accent)
+                    }
                 } else {
                     WaveStartButton(title: title, enabled: true, action: actions.start)
                 }
