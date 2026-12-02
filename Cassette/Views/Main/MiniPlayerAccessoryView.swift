@@ -177,13 +177,17 @@ struct MiniPlayerAccessoryView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: 3)
+                // Waiting for sound: the bar stands, so it dims rather than look like a frozen song.
+                .opacity(playerState.isBuffering ? 0.4 : 1)
+                .animation(.easeInOut(duration: 0.2), value: playerState.isBuffering)
                 .accessibilityHidden(true)
             }
         }
     }
 
     private func playPauseButton(isPlaying: Bool, isAvailable: Bool) -> some View {
-        Button {
+        let isBuffering = container?.playerState.isBuffering == true
+        return Button {
             HapticFeedback.medium.trigger()
             Task {
                 // The origin tag only labels audio-session diagnostic lines.
@@ -201,6 +205,9 @@ struct MiniPlayerAccessoryView: View {
                 .font(.title3)
                 .foregroundStyle(typoColor)
                 .opacity(isAvailable ? 1.0 : 0.3)
+                // Waiting for sound: a spinner in the glyph's place; a tap still pauses.
+                .opacity(isBuffering ? 0 : 1)
+                .overlay { if isBuffering { ProgressView().tint(typoColor) } }
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 36, height: 36)
                 .cassetteHitTarget()
@@ -208,6 +215,7 @@ struct MiniPlayerAccessoryView: View {
         .buttonStyle(.borderless)
         .disabled(!isAvailable)
         .accessibilityLabel(isPlaying ? "Pause" : "Play")
+        .accessibilityValue(isBuffering ? Text(verbatim: "Загружается") : Text(verbatim: ""))
     }
 
     private var swipeSkipGesture: some Gesture {

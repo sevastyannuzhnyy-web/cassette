@@ -164,7 +164,8 @@ struct WavePlayerTools: View {
             Group {
                 switch sheet {
                 case .lyrics: WaveLyricsSheet(player: player)
-                case .queue: WaveQueueSheet(player: player)
+                // Порядок волны задаёт сервер, у радио очереди нет: перемешивание и повтор только у остальных.
+                case .queue: WaveQueueSheet(player: player, showsModes: !data.isWave && !player.isLiveStream)
                 }
             }
             // Текст песни белый, как в FullPlayerView: лист тёмный, в цвет комнаты, как «Курс волны».
@@ -234,20 +235,93 @@ private struct WaveLyricsSheet: View {
 /// Очередь листом: тот же список «Дальше», что в FullPlayerView.
 private struct WaveQueueSheet: View {
     let player: PlayerState
+    /// Шапка «Перемешать» и «Повтор» над списком.
+    var showsModes = false
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            InlineQueueList(playerState: player)
-                .scrollContentBackground(.hidden)
-                .containerBackground(.clear, for: .navigation)
-                .navigationTitle(Text(verbatim: "Дальше"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { closeItem(dismiss) }
+            VStack(spacing: 0) {
+                if showsModes {
+                    WaveQueueModes(player: player)
+                }
+                InlineQueueList(playerState: player)
+            }
+            .scrollContentBackground(.hidden)
+            .containerBackground(.clear, for: .navigation)
+            .navigationTitle(Text(verbatim: "Дальше"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { closeItem(dismiss) }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+}
+
+/// Шапка листа «Дальше», как в Apple Music: «Перемешать» и «Повтор» (выкл, всё, одна песня).
+/// Включённая кнопка залита. Состояние держит PlayerService.
+private struct WaveQueueModes: View {
+    let player: PlayerState
+
+    @Environment(\.appContainer) private var container
+
+    var body: some View {
+        let service = container?.playerService
+        HStack(spacing: CassetteSpacing.m) {
+            mode("shuffle", title: "Перемешать", isOn: player.isShuffled,
+                 value: player.isShuffled ? "включено" : "выключено") {
+                Task { await service?.toggleShuffle() }
+            }
+            mode(player.repeatMode.systemImage, title: "Повтор", isOn: player.repeatMode != .off,
+                 value: repeatValue) {
+                let next = player.repeatMode.next
+                Task { await service?.setRepeatMode(next) }
+            }
+        }
+        .padding(.horizontal, CassetteSpacing.l)
+        .padding(.vertical, CassetteSpacing.s)
+    }
+
+    private var repeatValue: String {
+        switch player.repeatMode {
+        case .off: "выключен"
+        case .all: "всё"
+        case .one: "одна песня"
+        }
+    }
+
+    @ViewBuilder
+    private func mode(_ symbol: String, title: String, isOn: Bool, value: String,
+                      action: @escaping () -> Void) -> some View {
+        let button = Button {
+            HapticFeedback.light.trigger()
+            action()
+        } label: {
+            Label { Text(verbatim: title) } icon: {
+                Image(systemName: symbol).contentTransition(.symbolEffect(.replace))
+            }
+            .fontWeight(.semibold)
+            .foregroundStyle(isOn ? WaveColors.onLabel : WaveColors.label)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+        }
+        .controlSize(.large)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(Text(verbatim: value))
+        if #available(iOS 26.0, *) {
+            if isOn {
+                button.buttonStyle(.glassProminent).tint(WaveColors.label)
+            } else {
+                button.buttonStyle(.glass)
+            }
+        } else {
+            if isOn {
+                button.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(WaveColors.label)
+            } else {
+                button.buttonStyle(.bordered).buttonBorderShape(.capsule)
+            }
+        }
     }
 }
 

@@ -17,6 +17,9 @@ final class PlayerState {
     var queue: [DisplayableSong] = []
     var currentIndex: Int = 0
     var playbackState: PlaybackState = .idle
+    /// Playback is on but no sound yet (track start, skip, buffer underrun) for longer than a short
+    /// grace period. Separate from `playbackState`, which stays `.playing`: pause, likes and CarPlay read it.
+    var isBuffering: Bool = false
     var position: TimeInterval = 0
     var duration: TimeInterval = 0
     var repeatMode: RepeatMode = .off
