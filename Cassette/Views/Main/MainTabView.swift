@@ -50,6 +50,11 @@ struct MainTabView: View {
     private var showsMiniPlayer: Bool {
         hasTrack && !isPhoneWaveTab
     }
+
+    /// Волна играет на вкладке «Волна»: под кнопками громкость и ряд инструментов, тост встаёт сверху.
+    private var toastAtTop: Bool {
+        isPhoneWaveTab && container?.waveModel.isPlayingWave == true
+    }
     #endif
 
     #if os(iOS)
@@ -75,6 +80,7 @@ struct MainTabView: View {
             tabs
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .preference(key: ToastAboveCoursePlaqueKey.self, value: showsCoursePlaque)
+                .preference(key: ToastAtTopKey.self, value: toastAtTop)
                 .bottomAccessory(isEnabled: showsCoursePlaque || showsMiniPlayer) {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }
@@ -98,6 +104,7 @@ struct MainTabView: View {
             // .ultraThinMaterial pre-26). The zoom transition stays — it's iOS 18+.
             tabs
                 .preference(key: ToastAboveCoursePlaqueKey.self, value: showsCoursePlaque)
+                .preference(key: ToastAtTopKey.self, value: toastAtTop)
                 .safeAreaInset(edge: .bottom) {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }

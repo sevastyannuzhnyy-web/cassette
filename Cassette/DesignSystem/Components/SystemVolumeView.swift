@@ -112,15 +112,13 @@ private final class SystemVolumeObserver {
 private struct HiddenVolumeWriter: UIViewRepresentable {
     let observer: SystemVolumeObserver
 
-    func makeUIView(context: Context) -> MPVolumeView {
-        let view = MPVolumeView(frame: .zero)
-        view.isUserInteractionEnabled = false
-        return view
+    func makeUIView(context: Context) -> VolumeWriterHost {
+        VolumeWriterHost()
     }
 
-    func updateUIView(_ uiView: MPVolumeView, context: Context) {
+    func updateUIView(_ uiView: VolumeWriterHost, context: Context) {
         guard let target = observer.userTarget,
-              let slider = uiView.subviews.compactMap({ $0 as? UISlider }).first else { return }
+              let slider = uiView.volumeView.subviews.compactMap({ $0 as? UISlider }).first else { return }
         if abs(slider.value - target) > 0.001 {
             slider.setValue(target, animated: false)
         }
@@ -129,6 +127,29 @@ private struct HiddenVolumeWriter: UIViewRepresentable {
         Task { @MainActor [observer] in
             if observer.userTarget == target { observer.userTarget = nil }
         }
+    }
+}
+
+/// Holds the writer's MPVolumeView out of the accessibility tree. On its own the MPVolumeView exposes its slider
+/// and its route button ("AirPlay", 22×18) as invisible elements over the player, and neither SwiftUI's
+/// `accessibilityHidden` nor the flag on the MPVolumeView itself removes them; a plain parent's flag does.
+private final class VolumeWriterHost: UIView {
+    let volumeView = MPVolumeView(frame: .zero)
+
+    init() {
+        super.init(frame: .zero)
+        volumeView.isUserInteractionEnabled = false
+        addSubview(volumeView)
+        accessibilityElementsHidden = true
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override var accessibilityElements: [Any]? {
+        get { [] }
+        set {}
     }
 }
 #endif
