@@ -11,6 +11,7 @@ struct WaveCourseSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var askFocused: Bool
     @State private var hoverRef: String?
     @State private var isDragging = false
@@ -26,10 +27,13 @@ struct WaveCourseSheet: View {
                 WaveMapView(data: data, actions: actions, metrics: .phone, accent: palette.accent,
                             highlightTrackId: hoverRef, isDragging: $isDragging)
             }
-            // Текст целиком, с переносом, до пяти строк («С чего начну» с тремя песнями), карта уступает место;
+            // Текст целиком, с переносом («С чего начну» с тремя длинными песнями), карта уступает место;
             // с клавиатурой три строки и прокрутка внутри, чтобы растущее поле не уехало под клавиатуру.
+            // На крупном шрифте целиком текст съел бы карту: пять строк и прокрутка, как было.
             WaveHugHeight(minHeight: 84) {
-                WaveSayView(say: say, actions: actions, lineHeight: 20, maxLines: askFocused ? 3 : 5, scrollsSuggestions: true,
+                WaveSayView(say: say, actions: actions, lineHeight: 20,
+                            maxLines: askFocused ? 3 : (dynamicTypeSize.isAccessibilitySize ? 5 : nil),
+                            scrollsSuggestions: true, actionsBelow: true,
                             onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
             }
             .padding(.top, 14)

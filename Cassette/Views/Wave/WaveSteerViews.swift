@@ -73,7 +73,7 @@ struct WaveSay {
         if data.isIdle {
             // Коротко (iPhone): один трек и куда поворачивать.
             let short = maxLength != nil
-            let first = Array((data.state?.queue ?? []).prefix(short ? 1 : 3))
+            let first = Array(data.queue.prefix(short ? 1 : 3))
             if !first.isEmpty {
                 var text = short ? "Начну с " : "Начну с того, что подобрано под курс: "
                 var refs: [(range: Range<String.Index>, id: String)] = []
@@ -106,9 +106,13 @@ struct WaveSayView: View {
     let say: WaveSay
     let actions: WaveActions
     var lineHeight: CGFloat
-    var maxLines: Int = 3
+    /// Предел строк текста, дальше прокрутка внутри; nil — текст целиком, высота по содержимому.
+    var maxLines: Int? = 3
     /// iPhone: подсказки одной строкой с прокруткой вбок, чтобы блок не рос и не наезжал на поле.
     var scrollsSuggestions = false
+    /// iPhone: «Повторить» и «Перемешать медиатеку» под текстом, как на экране волны, а не в строке
+    /// подписи: вдвоём рядом с подписью они в ширину листа не влезают.
+    var actionsBelow = false
     var onHoverRef: (String?) -> Void = { _ in }
     var onSuggestion: (String) -> Void = { _ in }
 
@@ -162,7 +166,7 @@ struct WaveSayView: View {
                     .buttonStyle(WaveCapsuleButtonStyle())
                     .help(Text(verbatim: "Вернуть курс «как обычно»"))
                 }
-                if say.showsShuffle {
+                if say.showsShuffle, !actionsBelow {
                     Button(action: actions.shuffleLibrary) {
                         Text(verbatim: "Перемешать медиатеку")
                             .font(.cassetteWaveLabel)
@@ -175,7 +179,7 @@ struct WaveSayView: View {
                     }
                     .buttonStyle(WavePressStyle())
                 }
-                if say.showsRetry {
+                if say.showsRetry, !actionsBelow {
                     Button(action: actions.retry) {
                         Text(verbatim: "Повторить")
                             .font(.cassetteWaveLabel)
@@ -204,17 +208,28 @@ struct WaveSayView: View {
             }
 
             if !say.words.isEmpty {
-                // Текст не режется: влез в `maxLines` строк — стоит как есть, длиннее — прокручивается
-                // в своей зоне, полоса прокрутки мигает на новом тексте, чтобы было видно, что есть ещё.
-                ViewThatFits(in: .vertical) {
-                    words
-                    ScrollView(.vertical) { words }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollIndicatorsFlash(trigger: say.key)
+                Group {
+                    if let maxLines {
+                        // Текст не режется: влез в `maxLines` строк — стоит как есть, длиннее — прокручивается
+                        // в своей зоне, полоса прокрутки мигает на новом тексте, чтобы было видно, что есть ещё.
+                        ViewThatFits(in: .vertical) {
+                            words
+                            ScrollView(.vertical) { words }
+                                .scrollBounceBehavior(.basedOnSize)
+                                .scrollIndicatorsFlash(trigger: say.key)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: lineHeight * CGFloat(maxLines), alignment: .topLeading)
+                    } else {
+                        words
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: lineHeight * CGFloat(maxLines), alignment: .topLeading)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: say.words.map { $0.map(\.text).joined() }.joined(separator: " ")))
+            }
+
+            if actionsBelow, say.showsRetry {
+                WavePhoneFailureActions(say: say, actions: actions)
+                    .padding(.top, CassetteSpacing.xs)
             }
 
             if !say.suggestions.isEmpty {
@@ -284,6 +299,9 @@ struct WaveAskField: View {
     let onSubmit: (String) -> Void
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var placeholder: String {
+        enabled ? "Скажи словами, что включить" : "Повернуть получится, когда сервер ответит"
+    }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: CassetteSpacing.s) {
@@ -292,17 +310,20 @@ struct WaveAskField: View {
                 .foregroundStyle(WaveColors.secondary)
                 .padding(.leading, CassetteSpacing.xs)
                 .frame(height: height)
-            TextField(text: $text, prompt: nil, axis: .vertical) {
-                Text(verbatim: "Скажи словами, что включить")
+            // Подсказка своя: системная в поле на несколько строк переносится и раздувает пустое поле.
+            // Пустой prompt, иначе iOS рисует метку поля второй подсказкой под своей; имя для VoiceOver
+            // задано явно: с пустым prompt поле его теряет.
+            TextField(text: $text, prompt: Text(verbatim: ""), axis: .vertical) {
+                Text(verbatim: placeholder)
             }
+            .accessibilityLabel(Text(verbatim: placeholder))
             .lineLimit(1...4)
             .textFieldStyle(.plain)
             .font(.cassetteWaveBody)
             .foregroundStyle(WaveColors.label)
-            // Подсказка своя: системная в поле на несколько строк переносится и раздувает пустое поле.
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
-                    Text(verbatim: enabled ? "Скажи словами, что включить" : "Повернуть получится, когда сервер ответит")
+                    Text(verbatim: placeholder)
                         .font(.cassetteWaveBody)
                         .foregroundStyle(WaveColors.secondary)
                         .lineLimit(1)

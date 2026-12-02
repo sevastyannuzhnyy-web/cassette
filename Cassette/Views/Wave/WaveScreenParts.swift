@@ -25,17 +25,26 @@ struct WaveScreenData {
     var prepareFailed = false
     /// Волна в ошибке, Navidrome отвечает: рядом с «Повторить» «Перемешать медиатеку».
     var canShuffleLibrary = false
+    /// Песни с «Не нравится» (WaveModel.hiddenIds): шапка, «С чего начну» и счётчик их не показывают,
+    /// даже пока ответ сервера ещё со старой очередью.
+    var hiddenIds: Set<String> = []
 
     /// Экран волны: курс, «Не нравится», «почему». Иначе тот же плеер для любого источника.
     var isWave: Bool { playerQueue == nil }
 
+    /// Очередь волны без песен с «Не нравится».
+    var queue: [WaveTrack] {
+        let queue = state?.queue ?? []
+        return hiddenIds.isEmpty ? queue : queue.filter { !hiddenIds.contains($0.id) }
+    }
+
     var current: WaveTrack? {
         if let playerQueue { return playerQueue.first }
-        return WaveModel.current(queue: state?.queue ?? [], playing: isPlayingWave ? playing : nil)
+        return WaveModel.current(queue: queue, playing: isPlayingWave ? playing : nil)
     }
     var upNext: [WaveTrack] {
         if let playerQueue { return Array(playerQueue.dropFirst()) }
-        return WaveModel.upNext(queue: state?.queue ?? [], after: current)
+        return WaveModel.upNext(queue: queue, after: current)
     }
 
     var isIdle: Bool { phase == .idle }
