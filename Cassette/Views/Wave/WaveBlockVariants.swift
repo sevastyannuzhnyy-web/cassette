@@ -29,6 +29,18 @@ enum WaveCourseText {
         data.failure == nil && data.pendingCourse != nil
     }
 
+    /// Ждём ответ сервера на поворот: стрелка, «Как обычно», карта или «Скажи словами».
+    static func isWaiting(_ data: WaveScreenData) -> Bool {
+        data.failure == nil && (data.pendingCourse != nil || data.isAsking || data.draft != nil)
+    }
+
+    /// «Дальше: Название · Исполнитель», пока волна играет; nil — волна не играет или дальше пусто.
+    static func next(_ data: WaveScreenData) -> String? {
+        guard data.failure == nil, data.isWave, data.isPlayingWave, let next = data.next else { return nil }
+        let title = WaveText.splitTitle(next.title).main
+        return next.artist.isEmpty ? "Дальше: \(title)" : "Дальше: \(title) · \(next.artist)"
+    }
+
     /// Почему курс сейчас не повернуть (вместо серых стрелок); nil — можно.
     static func blocked(_ data: WaveScreenData) -> String? {
         if data.canSteer { return nil }
@@ -143,6 +155,7 @@ struct WaveCourseMiniPlayer: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: "Курс: \(WaveCourseText.label(data).lowercased())"))
+            .accessibilityValue(Text(verbatim: isInline ? "" : WaveCourseText.next(data) ?? ""))
             .accessibilityHint(Text(verbatim: "Открыть карту курса"))
 
             if showsArrows {
@@ -157,9 +170,22 @@ struct WaveCourseMiniPlayer: View {
     /// Стрелки только когда курс можно повернуть; пока волна грузится, вместо них строка «почему нет».
     private var showsArrows: Bool { !isInline && data.canSteer }
 
-    /// Вторая строка: «Курс волны» или почему не повернуть (ошибку уже говорит подпись курса).
-    private var subtitle: String {
-        data.failure == nil ? WaveCourseText.blocked(data) ?? "Курс волны" : "Курс волны"
+    /// Вторая строка: почему не повернуть, спиннер, пока ждём ответ на поворот, «Дальше: …», пока волна
+    /// играет, иначе «Курс волны» (ошибку уже говорит подпись курса). Смена — наплывом.
+    private var subtitle: some View {
+        let text = subtitleText
+        return ZStack(alignment: .leading) {
+            if let text {
+                Text(verbatim: text)
+                    .font(.footnote)
+                    .foregroundStyle(WaveColors.secondary)
+                    .truncationMode(.tail)
+            } else {
+                WaveSpinner(size: 14)
+            }
+        }
+        .id(text)
+        .transition(.opacity)
     }
 
     /// Подпись курса и «Курс волны»; не влезает в строку — подпись в две строки без второй.
@@ -173,14 +199,13 @@ struct WaveCourseMiniPlayer: View {
                 Text(verbatim: label)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(labelColor)
+                    .minimumScaleFactor(0.85)
                 if !isInline {
-                    Text(verbatim: subtitle)
-                        .font(.footnote)
-                        .foregroundStyle(WaveColors.secondary)
+                    subtitle
                 }
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.85)
+            .animation(.easeInOut(duration: 0.25), value: subtitleText)
         } else {
             Text(verbatim: label)
                 .font(.footnote.weight(.semibold))
@@ -188,6 +213,13 @@ struct WaveCourseMiniPlayer: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
         }
+    }
+
+    /// Текст второй строки; nil — спиннер.
+    private var subtitleText: String? {
+        if data.failure != nil { return "Курс волны" }
+        if let blocked = WaveCourseText.blocked(data) { return blocked }
+        return WaveCourseText.isWaiting(data) ? nil : WaveCourseText.next(data) ?? "Курс волны"
     }
 
     /// Упёрлись в край карты: стрелка в эту сторону гаснет совсем, место за ней остаётся.
@@ -233,7 +265,9 @@ struct WaveCourseMenu<MenuLabel: View>: View {
                     }
                 }
             } header: {
-                Text(verbatim: "Курс: \(WaveCourseText.label(data).lowercased())")
+                // Второй строкой то, что заиграет следующим (как на плашке A).
+                let next = WaveCourseText.isWaiting(data) ? nil : WaveCourseText.next(data)
+                Text(verbatim: "Курс: \(WaveCourseText.label(data).lowercased())" + (next.map { "\n\($0)" } ?? ""))
             }
             if let onOpen {
                 item("Карта курса", symbol: "map", action: onOpen)
@@ -303,21 +337,32 @@ struct WaveCourseToolbar: ViewModifier {
     /// Подпись курса; пока волна грузится, под ней почему стрелок нет (ошибку говорит сама подпись).
     private func title(_ data: WaveScreenData) -> some View {
         let label = WaveCourseText.label(data)
-        let note = data.failure == nil ? WaveCourseText.blocked(data) : nil
+        let blocked = data.failure == nil ? WaveCourseText.blocked(data) : nil
+        let waiting = blocked == nil && WaveCourseText.isWaiting(data)
+        // Под подписью: почему не повернуть, спиннер, пока ждём ответ, или что заиграет следующим.
+        let note = blocked ?? (waiting ? nil : WaveCourseText.next(data))
         return VStack(spacing: 0) {
             Text(verbatim: label)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(WaveCourseText.isPending(data) ? WaveColors.secondary : WaveColors.label)
-                .lineLimit(note == nil ? 2 : 1)
-            if let note {
-                Text(verbatim: note)
-                    .font(.caption)
-                    .foregroundStyle(WaveColors.secondary)
-                    .lineLimit(1)
+                .lineLimit(note == nil && !waiting ? 2 : 1)
+                .minimumScaleFactor(0.8)
+            ZStack {
+                if let note {
+                    Text(verbatim: note)
+                        .font(.caption)
+                        .foregroundStyle(WaveColors.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } else if waiting {
+                    WaveSpinner(size: 12)
+                }
             }
+            .id(note ?? (waiting ? "" : nil))
+            .transition(.opacity)
         }
         .multilineTextAlignment(.center)
-        .minimumScaleFactor(0.8)
+        .animation(.easeInOut(duration: 0.25), value: note ?? (waiting ? "" : nil))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Курс: \(label.lowercased())" + (note.map { ". \($0)" } ?? "")))
     }

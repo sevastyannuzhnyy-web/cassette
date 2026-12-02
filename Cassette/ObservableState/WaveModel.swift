@@ -36,6 +36,13 @@ final class WaveModel {
     var current: WaveTrack? { Self.current(queue: state?.queue ?? [], playing: isPlayingWave ? playing : nil) }
     var upNext: [WaveTrack] { Self.upNext(queue: state?.queue ?? [], after: current) }
 
+    /// Что заиграет следующим, пока волна играет: песня за играющей в очереди плеера (бывает и своя).
+    var next: WaveTrack? {
+        guard isPlayingWave, let ps = player?.state, ps.queue.indices.contains(ps.currentIndex + 1) else { return nil }
+        let song = ps.queue[ps.currentIndex + 1]
+        return knownTracks[song.id] ?? WaveTrack(song: song)
+    }
+
     /// Играющий трек в свежей версии из очереди сервера, если он там есть.
     nonisolated static func current(queue: [WaveTrack], playing: WaveTrack?) -> WaveTrack? {
         guard let playing else { return queue.first }
