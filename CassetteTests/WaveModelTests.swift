@@ -14,7 +14,11 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     weak var observer: WaveModel?
     var playCalls: [[String]] = []
     var playError: Error?
+    /// «Дальше» без сети: плеер не смог переключить.
+    var skipError: Error?
     var suspendCalls: [Bool] = []
+    /// Срабатывает один раз перед appendToQueue: человек правит очередь, пока волна ждёт плеер.
+    var beforeAppend: (@MainActor () async -> Void)?
 
     func play(tracks: [DisplayableSong], startIndex: Int) async throws {
         if let playError { throw playError }
@@ -25,11 +29,18 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     }
 
     func skipToNext() async throws {
+        if let skipError { throw skipError }
         guard state.currentIndex + 1 < state.queue.count else { return }
         move(to: state.currentIndex + 1)
     }
 
-    func appendToQueue(_ tracks: [DisplayableSong]) async { state.queue.append(contentsOf: tracks) }
+    func appendToQueue(_ tracks: [DisplayableSong]) async {
+        if let hook = beforeAppend {
+            beforeAppend = nil
+            await hook()
+        }
+        state.queue.append(contentsOf: tracks)
+    }
 
     func removeFromQueue(at index: Int) async {
         guard state.queue.indices.contains(index), index != state.currentIndex else { return }
@@ -247,6 +258,7 @@ struct WaveModelTests {
         let server: WaveServerStub
         let favorites: WaveFakeFavorites
         let transport: WaveStubTransport
+        let toast: ToastService
     }
 
     /// Часы автоповтора: время двигает тест, реальные часы не ждём.
@@ -261,11 +273,13 @@ struct WaveModelTests {
         let client = WaveClient(transport: transport, cacheDirectory: nil, endpoint: { WaveAPIFixtures.endpoint })
         let player = WaveFakePlayer()
         let favorites = WaveFakeFavorites()
-        let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: ToastService(),
+        let toast = ToastService()
+        let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: toast,
                               dislikeUndoWindow: dislikeUndoWindow,
                               libraryReachable: libraryReachable, recoveryInterval: 10, now: { clock.now })
         player.observer = model
-        return Harness(model: model, player: player, server: server, favorites: favorites, transport: transport)
+        return Harness(model: model, player: player, server: server, favorites: favorites, transport: transport,
+                       toast: toast)
     }
 
     /// Сдвиг плеера + разбор синхронизации, как это сделал бы наблюдатель.
@@ -722,6 +736,153 @@ struct WaveModelTests {
         #expect(h.server.events.contains("disliked:t1"))
         #expect(!h.server.events.contains("disliked:t2"))
         #expect(!h.server.events.contains { $0.hasPrefix("skipped") })
+    }
+
+    @Test("«Дальше» и сразу «Не нравится»: отметка за песню на экране, а не за ту, что ещё звучит")
+    func dislikeAfterSkipMarksTheShownTrack() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        // «Дальше»: индекс уже на t2, звук и currentTrack ещё t1.
+        h.player.beginMove(to: 1)
+        h.model.playerStateDidChange()
+        #expect(h.model.current?.id == "t2")
+
+        await h.model.dislike()
+        await settle(h)
+        h.model.commitPendingDislike()
+        await settle(h)
+
+        #expect(h.server.events.contains("disliked:t2"))
+        #expect(!h.server.events.contains("disliked:t1"))
+        #expect(h.player.state.currentTrack?.id == "t3")
+    }
+
+    @Test("два быстрых «Не нравится», пока экран ещё на той же песне: одна отметка, один пропуск")
+    func repeatedDislikeOnSameTrackIsIgnored() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        // Наблюдатель ещё не донёс сдвиг плеера до экрана между двумя тапами.
+        h.player.observer = nil
+        await h.model.dislike()
+        let second = await h.model.dislike()
+        h.player.observer = h.model
+        await settle(h)
+        h.model.commitPendingDislike()
+        await settle(h)
+
+        #expect(!second)
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.server.events.filter { $0.hasPrefix("disliked") } == ["disliked:t1"])
+    }
+
+    @Test("«Не нравится», пока волна не играет: шапка сразу без песни, «Продолжить волну» её не включает")
+    func dislikeWhileNotPlayingHidesTrackAndCommitsOnContinue() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        try await h.player.play(tracks: [WaveAPIFixtures.track("album1").displayableSong], startIndex: 0)
+        await settle(h)
+        #expect(!h.model.isPlayingWave)
+        let head = try #require(h.model.current?.id)
+
+        await h.model.dislike()
+        #expect(h.model.current?.id != head)
+        #expect(!h.model.upNext.contains { $0.id == head })
+
+        await h.model.start()
+        await settle(h)
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.state.currentTrack?.id != head)
+        #expect(!(h.player.playCalls.last ?? []).contains(head))
+        #expect(h.server.events.contains("disliked:\(head)"))
+    }
+
+    @Test("«Не нравится» без сети: ошибка переключения не вытесняет тост с «Вернуть»")
+    func dislikeOfflineKeepsUndoToast() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.player.skipError = URLError(.notConnectedToInternet)
+
+        await h.model.dislike()
+
+        #expect(h.toast.current?.action == .undoDislike(trackId: "t1"))
+        await h.model.undoDislike()
+        h.model.commitPendingDislike()
+        await settle(h)
+        #expect(!h.server.events.contains { $0.hasPrefix("disliked") })
+    }
+
+    @Test("«Не нравится» на своей песне: просто дальше, без disliked и без «Вернуть»")
+    func dislikeOnUserSongOnlySkips() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.player.playNext(WaveAPIFixtures.track("mine-a").displayableSong)
+        await settle(h)
+        try await h.player.skipToNext()
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "mine-a")
+        let before = h.server.events
+
+        await h.model.dislike()
+        await settle(h)
+        h.model.commitPendingDislike()
+        await settle(h)
+
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.toast.current?.action == nil)
+        #expect(h.toast.current?.message.hasPrefix("Пропускаю") == true)
+        #expect(!h.server.events.contains { $0.hasPrefix("disliked") })
+        #expect(h.server.events.dropFirst(before.count).allSatisfy { !$0.hasSuffix(":mine-a") })
+    }
+
+    @Test("«Повторить» после ошибки, пока играет своя песня: она не обрывается")
+    func retryKeepsUserSong() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.player.playNext(WaveAPIFixtures.track("mine-a").displayableSong)
+        await settle(h)
+        try await h.player.skipToNext()
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "mine-a")
+
+        h.server.setFailure(.init(status: 401))
+        await h.model.nudge(.up)
+        #expect(h.model.phase == .failed(WaveModel.authFailedMessage))
+        h.server.setFailure(nil)
+        await h.model.retry()
+        await settle(h)
+
+        #expect(h.model.phase == .ready)
+        #expect(h.player.playCalls.count == 1)
+        #expect(h.player.state.currentTrack?.id == "mine-a")
+    }
+
+    @Test("песня, добавленная посреди правки хвоста, становится своей и не срезается")
+    func userSongAddedDuringTailEditSurvives() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        // Ответ на started:t2 сдвигает очередь сервера: волна дописывает хвост, а человек в этот момент
+        // добавляет свою песню.
+        h.player.beforeAppend = { await h.player.addToQueue(WaveAPIFixtures.track("mine-a").displayableSong) }
+        try await h.player.skipToNext()
+        await settle(h)
+        await h.model.tailTask?.value
+        #expect(h.model.userQueued == ["mine-a"])
+        #expect(h.player.upcomingIds.first == "mine-a")
+
+        await h.model.nudge(.up)
+        await settle(h)
+        #expect(h.player.upcomingIds.first == "mine-a")
+        #expect(Array(h.player.upcomingIds.dropFirst()) == Array(h.server.queueIds.dropFirst()))
     }
 
     @Test("skip moves the player on and the sync reports skipped once")

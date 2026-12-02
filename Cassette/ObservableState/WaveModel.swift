@@ -40,8 +40,14 @@ final class WaveModel {
     private(set) var playing: WaveTrack?
 
     /// Что играет: пока волна у плеера — его трек, иначе голова очереди сервера («Начнёт с»).
-    var current: WaveTrack? { Self.current(queue: state?.queue ?? [], playing: isPlayingWave ? playing : nil) }
-    var upNext: [WaveTrack] { Self.upNext(queue: state?.queue ?? [], after: current) }
+    var current: WaveTrack? { Self.current(queue: visibleQueue, playing: isPlayingWave ? playing : nil) }
+    var upNext: [WaveTrack] { Self.upNext(queue: visibleQueue, after: current) }
+
+    /// Очередь сервера без песен с «Не нравится»: шапка меняется по нажатию, не дожидаясь сервера.
+    private var visibleQueue: [WaveTrack] {
+        let queue = state?.queue ?? []
+        return hiddenIds.isEmpty ? queue : queue.filter { !hiddenIds.contains($0.id) }
+    }
 
     /// Что заиграет следующим, пока волна играет: песня за играющей в очереди плеера (бывает и своя).
     var next: WaveTrack? {
@@ -183,6 +189,9 @@ final class WaveModel {
         let position: TimeInterval
     }
     @ObservationIgnored private var pendingDislike: PendingDislike?
+    /// Песни с «Не нравится» за сессию (и в окне «Вернуть»): волна их не показывает и не ставит,
+    /// даже если ответ сервера ещё со старой очередью. «Вернуть» снимает.
+    private var hiddenIds: Set<String> = []
     /// Отсчёт окна «Вернуть». Тесты ждут его.
     @ObservationIgnored private(set) var dislikeTask: Task<Void, Never>?
 
@@ -392,10 +401,19 @@ final class WaveModel {
     /// commitPendingDislike(). True, если было что отметить.
     @discardableResult
     func dislike() async -> Bool {
-        guard let trackId = currentTrackId else { return false }
+        // Повторный тап, пока экран ещё на той же песне: вторая отметка и второй пропуск не нужны.
+        guard let trackId = currentTrackId, pendingDislike?.trackId != trackId else { return false }
+        let track = knownTracks[trackId] ?? (current?.id == trackId ? current : nil)
+        // Свою песню человек поставил сам: волне о ней не сообщаем, просто дальше.
+        if isPlayingWave, userIds.contains(trackId) {
+            let title = track.map { " «\(WaveText.splitTitle($0.title).main)»" } ?? ""
+            toast?.show("Пропускаю\(title)", style: .info, duration: 2.5, coverArtId: track?.coverId)
+            await skip()
+            return true
+        }
         // Второе «Не нравится» подряд: первое уходит сразу, окно открывается для второго.
         commitPendingDislike()
-        let track = knownTracks[trackId] ?? (current?.id == trackId ? current : nil)
+        hiddenIds.insert(trackId)
         let ps = player?.state
         pendingDislike = PendingDislike(trackId: trackId, index: isPlayingWave ? ps?.currentIndex : nil,
                                         position: ps?.position ?? 0)
@@ -414,24 +432,28 @@ final class WaveModel {
             guard !Task.isCancelled, self?.pendingDislike?.trackId == trackId else { return }
             self?.commitPendingDislike()
         }
-        if isPlayingWave { await skip() }
+        // Ошибка переключения не вытесняет тост с «Вернуть»: он важнее, и «Вернуть» работает без сети.
+        if isPlayingWave { await skip(showsError: false) }
         return true
     }
 
     /// Отправляет отложенное «Не нравится» сейчас: окно закрылось, второе «Не нравится», ушли с экрана
     /// или из волны, приложение ушло в фон. Решение не теряется, тост с «Вернуть» убирается.
-    func commitPendingDislike() {
-        guard let pending = pendingDislike else { return }
+    /// Задача отправки, если было что отправить: уход в фон держит приложение живым до её конца.
+    @discardableResult
+    func commitPendingDislike() -> Task<Bool, Never>? {
+        guard let pending = pendingDislike else { return nil }
         pendingDislike = nil
         dislikeTask?.cancel()
         toast?.dismiss(action: .undoDislike(trackId: pending.trackId))
-        enqueueEvent(.disliked, trackId: pending.trackId, isAction: true, evenAfterLeaving: true)
+        return enqueueEvent(.disliked, trackId: pending.trackId, isAction: true, evenAfterLeaving: true)
     }
 
     /// «Вернуть»: событие не уходит, песня остаётся в волне и снова играет с того же места. Без сети тоже.
     func undoDislike() async {
         guard let pending = pendingDislike else { return }
         pendingDislike = nil
+        hiddenIds.remove(pending.trackId)
         dislikeTask?.cancel()
         toast?.show("Вернул", style: .success, duration: 2.5)
         guard let player, isPlayingWave else { return }
@@ -464,7 +486,8 @@ final class WaveModel {
         lastDuration = now.duration
         guard let id = lastTrackId else { return }
         rememberLike(of: id)
-        enqueueEvent(.started, trackId: id, isAction: false)
+        // Своя песня событий волне не шлёт.
+        if !userIds.contains(id) { enqueueEvent(.started, trackId: id, isAction: false) }
         await syncTail()
     }
 
@@ -475,12 +498,16 @@ final class WaveModel {
 
     /// «Дальше». Событие skipped уходит через синхронизацию с плеером.
     func skip() async {
+        await skip(showsError: true)
+    }
+
+    private func skip(showsError: Bool) async {
         guard let player, isPlayingWave else { return }
         do {
             try await player.skipToNext()
         } catch {
             Logger.wave.error("Wave skip failed: \(WaveLog.describe(error), privacy: .public)")
-            toast?.showError("Не удалось переключить песню")
+            if showsError { toast?.showError("Не удалось переключить песню") }
         }
     }
 
@@ -489,6 +516,8 @@ final class WaveModel {
     /// `mayStartPlaying` false (автоповтор): волну, которая не играет, не включает, только state и карта.
     private func load(continuePlaying: Bool, mayStartPlaying: Bool = true) async {
         guard let client else { return }
+        // «Не нравится» в окне «Вернуть», пока волна не играла: решение уходит до того, как волна заиграет.
+        commitPendingDislike()
         phase = .loading
         epoch += 1
         let loadEpoch = epoch
@@ -536,8 +565,9 @@ final class WaveModel {
 
     /// Ставит очередь волны в плеер и начинает queue[0].
     private func playWave(_ fresh: WaveState) async throws {
-        guard let player, !fresh.queue.isEmpty else { throw WaveClientError.invalidResponse }
-        let songs = fresh.queue.map(\.displayableSong)
+        let queue = fresh.queue.filter { !hiddenIds.contains($0.id) }
+        guard let player, !queue.isEmpty else { throw WaveClientError.invalidResponse }
+        let songs = queue.map(\.displayableSong)
         await player.setAutoExtendSuspended(true)
         waveIds.formUnion(songs.map(\.id))
         anchorId = songs[0].id
@@ -673,14 +703,17 @@ final class WaveModel {
 
     // MARK: - Player sync
 
+    /// Песня, которую видит экран: пока волна играет — под индексом плеера (`playing`), а не currentTrack,
+    /// который после «Дальше» ещё старый до загрузки звука.
     private var currentTrackId: String? {
-        if isPlayingWave, let id = player?.state.currentTrack?.id { return id }
+        if isPlayingWave, let id = playing?.id ?? player?.state.currentTrack?.id { return id }
         return current?.id
     }
 
+    /// Плеер на песне этой волны, волновой или своей: «Повторить» её не обрывает.
     private var playerIsOnWaveTrack: Bool {
         guard let id = player?.state.currentTrack?.id else { return false }
-        return waveIds.contains(id)
+        return waveIds.contains(id) || userIds.contains(id)
     }
 
     /// play/skipToNext сначала двигают currentIndex и только после resolve ставят currentTrack:
@@ -866,7 +899,7 @@ final class WaveModel {
     }
 
     private func replaceTail() async {
-        guard let player, isPlayingWave, let queue = state?.queue else { return }
+        guard let player, isPlayingWave, let queue = state?.queue.filter({ !hiddenIds.contains($0.id) }) else { return }
         let ps = player.state
         // Посреди смены трека хвост считался бы от старого: следующий задвоится. Доправит state на started.
         guard let playing = ps.currentTrack, Self.isSettled(ps, on: playing.id) else { return }
@@ -878,9 +911,15 @@ final class WaveModel {
         }
         _ = noteQueueEdits(ps)
         isEditingTail = true
+        // Очередь, какой её оставляет правка. Человек мог добавить песню, пока правка ждала плеер: она
+        // видна разницей фактической очереди с ожидаемой и становится своей, а не срезается следующей правкой.
+        var expected = ps.queue.map(\.id)
         defer {
             isEditingTail = false
-            seenQueue = player.state.queue.map(\.id)
+            if isPlayingWave {
+                seenQueue = expected
+                if noteQueueEdits(player.state) { scheduleTailSync() }
+            }
         }
         // Свои песни сразу за играющей в порядке добавления; сыгранные и убранные из списка уходят.
         let tail = Array(ps.queue.dropFirst(ps.currentIndex + 1))
@@ -898,13 +937,19 @@ final class WaveModel {
         let existing = tail.map(\.id)
         let common = zip(existing, desired.map(\.id)).prefix { $0 == $1 }.count
         // С конца, перечитывая плеер: если трек сменился посреди правки, следующий state доправит.
+        // Очередь разошлась с ожидаемой (правка человека посреди): дальше не режем, доправит повторная правка.
         while isPlayingWave,
               Self.isSettled(player.state, on: playing.id),
-              player.state.queue.count > player.state.currentIndex + 1 + common {
-            await player.removeFromQueue(at: player.state.queue.count - 1)
+              player.state.queue.map(\.id) == expected,
+              expected.count > player.state.currentIndex + 1 + common {
+            await player.removeFromQueue(at: expected.count - 1)
+            expected.removeLast()
         }
-        guard isPlayingWave, Self.isSettled(player.state, on: playing.id), common < desired.count else { return }
-        await player.appendToQueue(Array(desired[common...]))
+        guard isPlayingWave, Self.isSettled(player.state, on: playing.id), player.state.queue.map(\.id) == expected,
+              common < desired.count else { return }
+        let added = Array(desired[common...])
+        await player.appendToQueue(added)
+        expected += added.map(\.id)
     }
 }
 
