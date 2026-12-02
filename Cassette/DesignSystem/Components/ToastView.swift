@@ -28,7 +28,7 @@ struct ToastView: View {
                 // С «Вернуть» человек должен узнать песню целиком: до двух строк, а не многоточие.
                 Text(LocalizedStringKey(toast.message))
                     .font(.cassetteCellTitle)
-                    .lineLimit(toast.action == nil ? 1 : (typeSize.isAccessibilitySize ? 4 : 2))
+                    .lineLimit(toast.action == nil ? 1 : (typeSize.isAccessibilitySize ? nil : 2))
                 if let subtitle = toast.subtitle {
                     Text(LocalizedStringKey(subtitle))
                         .font(.cassetteCaption)
