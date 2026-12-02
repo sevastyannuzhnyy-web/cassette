@@ -10,6 +10,8 @@ import SwiftSonic
 /// (мини-плеера на этой вкладке нет). Тап по строке открывает полный плеер. У радио только пауза.
 struct WavePlayingElsewhereRow: View {
     let player: PlayerState
+    /// Под ошибкой с кнопками места нет: на крупном шрифте всё равно одна строка, иначе низ уезжает под плашку «Курс».
+    var singleLine = false
 
     @Environment(\.appContainer) private var container
     @Environment(\.openFullPlayer) private var fullPlayer
@@ -44,7 +46,7 @@ struct WavePlayingElsewhereRow: View {
                     }
                     // Крупный шрифт: название и исполнитель в две строки, значки кнопок растут не дальше
                     // xxxLarge (`glyphCap`), чтобы тексту осталась ширина.
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize && !singleLine ? 2 : 1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
