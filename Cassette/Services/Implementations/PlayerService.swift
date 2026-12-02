@@ -143,6 +143,15 @@ actor PlayerService: PlayerServiceProtocol {
     private var currentPlaySegmentStart: Date?
     /// Set to true by handleEndOfTrack before a natural completion transition; reset after recording.
     private var wasTrackCompletedNaturally: Bool = false
+    /// How long playback may wait for sound before `state.isBuffering` shows it: a cached or fast
+    /// start stays below it, so the spinner does not flash.
+    private let bufferingIndicatorDelay: Duration
+    /// Playback is on and waiting for sound (start, skip, underrun); cleared when the engine plays or stops.
+    private var isAwaitingSound = false
+    /// Numbers each wait, so a late timer of a closed wait cannot show the next one early.
+    private var soundWait = 0
+    /// Raises `state.isBuffering` once the wait outlasts `bufferingIndicatorDelay`. Readable by tests.
+    private(set) var bufferingTask: Task<Void, Never>?
 
     init(
         state: PlayerState,
@@ -158,9 +167,11 @@ actor PlayerService: PlayerServiceProtocol {
         crossfadeSettings: CrossfadeSettings,
         toastService: ToastService,
         statsService: StatsService,
-        listenBrainzService: ListenBrainzService
+        listenBrainzService: ListenBrainzService,
+        bufferingIndicatorDelay: Duration = .milliseconds(300)
     ) {
         self.state = state
+        self.bufferingIndicatorDelay = bufferingIndicatorDelay
         self.mediaResolver = mediaResolver
         self.serverService = serverService
         self.sessionService = sessionService
@@ -292,15 +303,18 @@ actor PlayerService: PlayerServiceProtocol {
             state.currentRadio = nil
             state.playbackState = .loading
         }
+        beginAwaitingSound()
 
         let song = tracks[startIndex]
         let source: MediaSource
         do {
             source = try await mediaResolver.resolve(songId: song.id, serverId: serverId)
         } catch let e as CassetteError {
+            _ = await endAwaitingSound()
             await MainActor.run { state.playbackState = .error(e) }
             throw e
         } catch {
+            _ = await endAwaitingSound()
             await MainActor.run { state.playbackState = .idle }
             throw error
         }
@@ -436,6 +450,8 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
         enqueuePlaybackReport(.starting, track: song, position: startingPosition)
+        // Before play(): the engine's .playing must find the wait already open, or it would never close.
+        beginAwaitingSound()
         audioPlayer.play(url: source.url, headers: source.customHeaders)
         if fadingInAllowed {
             performFadeIn(duration: crossfadeConfig.duration)
@@ -463,13 +479,15 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error, privacy: .public)")
             artworkHeaders = [:]
         }
+        // Still waiting for sound: the lock screen clock stands until it starts.
+        let startRate: Float = await MainActor.run { state.isBuffering } ? 0 : 1
         let snapshot = NowPlayingSnapshot(
             title: song.title,
             artist: song.artist,
             album: song.albumName,
             duration: duration,
             position: 0,
-            playbackRate: 1.0,
+            playbackRate: startRate,
             artworkURL: artworkURL,
             artworkHeaders: artworkHeaders,
             coverArtId: song.coverArtId,
@@ -539,6 +557,7 @@ actor PlayerService: PlayerServiceProtocol {
             state.duration = 0
         }
 
+        beginAwaitingSound()
         audioPlayer.play(url: source.url, headers: source.customHeaders)
 
         await MainActor.run {
@@ -556,13 +575,14 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error, privacy: .public)")
             artworkHeaders = [:]
         }
+        let startRate: Float = await MainActor.run { state.isBuffering } ? 0 : 1
         await nowPlayingService?.update(with: NowPlayingSnapshot(
             title: station.name,
             artist: String(localized: "Live Radio"),
             album: nil,
             duration: 0,
             position: 0,
-            playbackRate: 1.0,
+            playbackRate: startRate,
             artworkURL: nil,
             artworkHeaders: artworkHeaders,
             coverArtId: station.coverArt,
@@ -1075,6 +1095,8 @@ actor PlayerService: PlayerServiceProtocol {
         sessionActivationRetryTask = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
+        // A pause while waiting for sound is a pause: the spinner gives way to play.
+        _ = await endAwaitingSound()
         await MainActor.run { state.playbackState = .paused }
         await pushPositionSnapshot(rate: 0.0)
         stopProgressTimer()
@@ -1133,6 +1155,7 @@ actor PlayerService: PlayerServiceProtocol {
             let freshSource = await refreshedColdStartSource() ?? source
             currentSource = freshSource
             AudioSessionLog.log("[CMD] resume path=cold-start → play(url:) origin=\(PlaybackCommandOrigin.current.rawValue)")
+            beginAwaitingSound()
             audioPlayer.play(url: freshSource.url, headers: freshSource.customHeaders)
         } else {
             // AudioStreaming's resume() only acts from its paused state; any other state makes it a silent no-op.
@@ -1205,6 +1228,7 @@ actor PlayerService: PlayerServiceProtocol {
         liveStreamStallTask?.cancel()
         liveStreamStallTask = nil
         audioPlayer.stop()
+        _ = await endAwaitingSound()
         let (stoppedTrack, stoppedPosition) = await MainActor.run { (state.currentTrack, state.position) }
         if let stoppedTrack {
             enqueuePlaybackReport(.stopped, track: stoppedTrack, position: stoppedPosition)
@@ -2334,6 +2358,7 @@ actor PlayerService: PlayerServiceProtocol {
 
     /// Called by AudioStreamingDelegate when AudioPlayer's state changes.
     func handleAudioStateChanged(_ newState: AudioPlayerState) async {
+        await updateSoundWait(for: newState)
         switch newState {
         case .playing:
             guard let info = pendingRestoreInfo else { break }
@@ -2379,12 +2404,68 @@ actor PlayerService: PlayerServiceProtocol {
     /// Called by AudioStreamingDelegate on unexpected errors.
     func handleAudioError(_ error: AudioPlayerError) async {
         Logger.player.error("[PLAYER] AudioStreaming unexpected error: \(error.localizedDescription, privacy: .public)")
+        _ = await endAwaitingSound()
         let isLive = await MainActor.run { state.isLiveStream }
         if isLive {
             let name = await MainActor.run { state.currentRadio?.name ?? "" }
             await handleLiveStreamFailure(stationName: name, error: nil)
         } else {
             await MainActor.run { state.playbackState = .error(.timeout) }
+        }
+    }
+
+    // MARK: - Waiting for sound
+
+    /// The engine's word on sound: `.bufferring` opens the wait (underrun, or a start the player did
+    /// not open itself), `.playing` and every stop close it. `playbackState` is never touched here.
+    private func updateSoundWait(for engineState: AudioPlayerState) async {
+        switch engineState {
+        case .bufferring:
+            // The muted seek of a restore that ends paused is not a wait the listener hears.
+            guard pendingRestoreInfo?.pause != true else { return }
+            beginAwaitingSound()
+        case .running:
+            break
+        default:
+            // Sound is back after a visible wait: the lock screen clock runs again.
+            if await endAwaitingSound(), engineState == .playing {
+                await pushPositionSnapshot()
+            }
+        }
+    }
+
+    /// Opens the wait for sound. Idempotent: the grace period runs from the first call (play() opens
+    /// it before resolving, startPlayback() again before the engine starts).
+    private func beginAwaitingSound() {
+        guard !isAwaitingSound else { return }
+        isAwaitingSound = true
+        soundWait &+= 1
+        let wait = soundWait
+        let delay = bufferingIndicatorDelay
+        bufferingTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            await self.showAwaitingSound(wait)
+        }
+    }
+
+    private func showAwaitingSound(_ wait: Int) async {
+        guard isAwaitingSound, wait == soundWait else { return }
+        await MainActor.run { state.isBuffering = true }
+        // The wait may have closed during the hop; the close pushes the right rate itself.
+        guard isAwaitingSound, wait == soundWait else { return }
+        await pushPositionSnapshot(rate: 0)
+    }
+
+    /// Closes the wait. True when it had been shown (`state.isBuffering` was on).
+    private func endAwaitingSound() async -> Bool {
+        guard isAwaitingSound else { return false }
+        isAwaitingSound = false
+        bufferingTask?.cancel()
+        return await MainActor.run {
+            let wasShown = state.isBuffering
+            state.isBuffering = false
+            return wasShown
         }
     }
 
@@ -2520,10 +2601,11 @@ actor PlayerService: PlayerServiceProtocol {
     /// Guards ensure we only push during live playback — not during transitions, live streams,
     /// or when elapsed is out of range — so we never send a stale or impossible position.
     private func periodicNowPlayingPush(elapsed: TimeInterval) async {
-        let (playbackState, duration, isLiveStream, hasTrack) = await MainActor.run {
-            (state.playbackState, state.duration, state.isLiveStream, state.currentTrack != nil)
+        let (playbackState, duration, isLiveStream, hasTrack, isBuffering) = await MainActor.run {
+            (state.playbackState, state.duration, state.isLiveStream, state.currentTrack != nil, state.isBuffering)
         }
-        guard case .playing = playbackState, !isLiveStream, hasTrack else { return }
+        // While waiting for sound the lock screen holds rate 0 (showAwaitingSound).
+        guard case .playing = playbackState, !isLiveStream, hasTrack, !isBuffering else { return }
         guard elapsed >= 0, duration > 0, elapsed <= duration else { return }
         await nowPlayingService?.pushPosition(elapsed: elapsed, rate: 1.0, duration: duration)
     }
