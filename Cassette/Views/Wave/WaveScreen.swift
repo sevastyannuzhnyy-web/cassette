@@ -553,33 +553,43 @@ struct WavePhoneFailureActions: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: CassetteSpacing.s) { buttons }
-            VStack(alignment: .leading, spacing: CassetteSpacing.s) { buttons }
+            HStack(spacing: CassetteSpacing.s) { buttons(fixed: true) }
+            VStack(alignment: .leading, spacing: CassetteSpacing.s) { buttons(fixed: false) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
-    private var buttons: some View {
-        capsule("Повторить", prominent: true, action: actions.retry)
+    private func buttons(fixed: Bool) -> some View {
+        capsule("Повторить", prominent: true, fixed: fixed, action: actions.retry)
         if say.showsShuffle {
-            capsule("Перемешать медиатеку", prominent: false, action: actions.shuffleLibrary)
+            capsule("Перемешать медиатеку", prominent: false, fixed: fixed, action: actions.shuffleLibrary)
         }
     }
 
-    private func capsule(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+    /// В ряд подписи в одну строку; в колонке (крупный шрифт) переносятся, иначе капсула
+    /// шире экрана и раздвигает за край всю колонку вместе с текстом ошибки.
+    private func capsule(_ title: String, prominent: Bool, fixed: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(verbatim: title)
                 .font(.cassetteWaveMeta.weight(.semibold))
                 .foregroundStyle(prominent ? WaveColors.onLabel : WaveColors.label)
-                .lineLimit(1)
-                .fixedSize()
+                .lineLimit(fixed ? 1 : 2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: fixed, vertical: true)
+                .padding(.vertical, fixed ? 0 : CassetteSpacing.xs)
                 .padding(.horizontal, CassetteSpacing.l)
                 .frame(minHeight: CassetteHitTarget.minimum)
-                .background(prominent ? WaveColors.label : WaveColors.fill, in: Capsule())
-                .contentShape(Capsule())
+                .background(prominent ? WaveColors.label : WaveColors.fill, in: shape(fixed: fixed))
+                .contentShape(shape(fixed: fixed))
         }
         .buttonStyle(WavePressStyle())
+    }
+
+    /// Две строки в капсуле срезало бы её скруглениями, поэтому в колонке углы меньше.
+    private func shape(fixed: Bool) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: fixed ? CassetteCornerRadius.pill : CassetteCornerRadius.hero,
+                         style: .continuous)
     }
 }
 
