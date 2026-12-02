@@ -13,6 +13,7 @@ struct WavePlayingElsewhereRow: View {
 
     @Environment(\.appContainer) private var container
     @Environment(\.openFullPlayer) private var fullPlayer
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let isLive = player.isLiveStream
@@ -41,7 +42,9 @@ struct WavePlayingElsewhereRow: View {
                                 .foregroundStyle(WaveColors.secondary)
                         }
                     }
-                    .lineLimit(1)
+                    // Крупный шрифт: название и исполнитель в две строки, значки кнопок растут не дальше
+                    // xxxLarge (`glyphCap`), чтобы тексту осталась ширина.
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
@@ -58,6 +61,7 @@ struct WavePlayingElsewhereRow: View {
                 } label: {
                     Image(systemName: "forward.fill")
                         .font(.title3)
+                        .dynamicTypeSize(Self.glyphCap)
                         .foregroundStyle(WaveColors.label)
                         .cassetteHitTarget()
                 }
@@ -71,6 +75,8 @@ struct WavePlayingElsewhereRow: View {
         .waveGlassCapsule()
         .cassetteMatchedTransitionSource(id: fullPlayer?.zoomID, in: fullPlayer?.zoom)
     }
+
+    private static let glyphCap: PartialRangeThrough<DynamicTypeSize> = ...DynamicTypeSize.xxxLarge
 
     /// Как у мини-плеера: пока звука нет, крутилка на месте значка, нажатие всё равно ставит паузу.
     private func playPause(isAvailable: Bool) -> some View {
@@ -90,6 +96,7 @@ struct WavePlayingElsewhereRow: View {
         } label: {
             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                 .font(.title3)
+                .dynamicTypeSize(Self.glyphCap)
                 .foregroundStyle(WaveColors.label)
                 .opacity(isBuffering ? 0 : isAvailable ? 1 : 0.3)
                 .overlay { if isBuffering { ProgressView().tint(WaveColors.label) } }

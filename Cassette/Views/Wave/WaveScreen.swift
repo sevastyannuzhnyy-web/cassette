@@ -28,7 +28,8 @@ struct WaveWiring {
             draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
             isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
             pendingCourse: model.pendingCourse?.label, next: model.next,
-            prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary
+            prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary,
+            hiddenIds: model.hiddenIds
         )
     }
 
@@ -184,8 +185,9 @@ struct WaveHeadline {
     let isNew: Bool
 
     init(_ data: WaveScreenData) {
-        // Плеер играет не волну: шапка как в покое, а не голова очереди волны крупно, будто звучит она.
-        let playingElsewhere = data.isWave && data.isReady && !data.isPlayingWave
+        // Плеер играет не волну (и при ошибке волны): шапка как в покое, а не голова очереди волны
+        // крупно, будто звучит она.
+        let playingElsewhere = data.isWave && (data.isReady || data.failure != nil) && !data.isPlayingWave
         if !data.isIdle, !playingElsewhere, let t = data.current {
             title = t.title
             titleId = t.id
@@ -208,7 +210,7 @@ struct WaveHeadline {
             // Ошибку говорит одна строка под шапкой (WaveSay), здесь её не повторяем.
             artist = "Музыка под курс из твоей библиотеки"
         }
-        let count = data.state?.queue.count ?? 0
+        let count = data.queue.count
         meta = count > 0 ? "В очереди \(count) \(Self.songs(count))" : ""
     }
 
@@ -299,7 +301,7 @@ struct WaveNowColumn: View {
         Group {
             if compact {
                 // Со строкой «сейчас играет» блок встаёт с места прогресса, иначе на место строки кнопок.
-                WavePhoneStack(holdsStart: showsStart && !showsElsewhere, toolsHeight: phoneToolsHeight) {
+                WavePhoneStack(holdsStart: showsStart && !showsElsewhere && !failedElsewhere, toolsHeight: phoneToolsHeight) {
                     phoneCover
                     info(head)
                     controls
@@ -331,8 +333,17 @@ struct WaveNowColumn: View {
 
     /// iPhone, вкладка «Волна»: плеер играет не волну. Над «Включить/Продолжить волну» строка того, что звучит.
     private var showsElsewhere: Bool {
-        compact && showsStart && data.isWave && !data.isPlayingWave
-            && (player?.currentTrack != nil || player?.isLiveStream == true)
+        compact && showsStart && data.isWave && !data.isPlayingWave && playerHasSomething
+    }
+
+    /// iPhone: волна в ошибке, а плеер играет другое («Перемешать медиатеку», альбом). Вместо серых кнопок
+    /// волны строка того, что звучит: ошибка с «Повторить» остаётся над ней и не заслоняет играющее.
+    private var failedElsewhere: Bool {
+        compact && data.failure != nil && data.isWave && !data.isPlayingWave && playerHasSomething
+    }
+
+    private var playerHasSomething: Bool {
+        player?.currentTrack != nil || player?.isLiveStream == true
     }
 
     /// iPhone: громкость и ряд инструментов под кнопками при игре (WavePlayerTools).
@@ -417,6 +428,9 @@ struct WaveNowColumn: View {
                 }
             }
             .transition(WaveMotion.swap(reduceMotion: reduceMotion))
+        } else if failedElsewhere, let player {
+            WavePlayingElsewhereRow(player: player)
+                .transition(WaveMotion.swap(reduceMotion: reduceMotion))
         } else {
             VStack(spacing: 0) {
                 progressSlot
@@ -532,8 +546,8 @@ private struct WavePhoneWhy: View {
 }
 
 /// iPhone: под ошибкой явное «Повторить» и, если Navidrome отвечает, «Перемешать медиатеку»,
-/// чтобы музыка играла и без волны. Не влезают в строку — встают друг под другом.
-private struct WavePhoneFailureActions: View {
+/// чтобы музыка играла и без волны (экран волны и лист курса). Не влезают в строку — встают друг под другом.
+struct WavePhoneFailureActions: View {
     let say: WaveSay
     let actions: WaveActions
 

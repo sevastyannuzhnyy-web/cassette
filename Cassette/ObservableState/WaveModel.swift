@@ -44,6 +44,7 @@ final class WaveModel {
     var upNext: [WaveTrack] { Self.upNext(queue: visibleQueue, after: current) }
 
     /// Очередь сервера без песен с «Не нравится»: шапка меняется по нажатию, не дожидаясь сервера.
+    /// Экран фильтрует так же (WaveScreenData.queue).
     private var visibleQueue: [WaveTrack] {
         let queue = state?.queue ?? []
         return hiddenIds.isEmpty ? queue : queue.filter { !hiddenIds.contains($0.id) }
@@ -191,7 +192,7 @@ final class WaveModel {
     @ObservationIgnored private var pendingDislike: PendingDislike?
     /// Песни с «Не нравится» за сессию (и в окне «Вернуть»): волна их не показывает и не ставит,
     /// даже если ответ сервера ещё со старой очередью. «Вернуть» снимает.
-    private var hiddenIds: Set<String> = []
+    private(set) var hiddenIds: Set<String> = []
     /// Отсчёт окна «Вернуть». Тесты ждут его.
     @ObservationIgnored private(set) var dislikeTask: Task<Void, Never>?
 
