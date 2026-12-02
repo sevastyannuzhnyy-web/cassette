@@ -355,6 +355,40 @@
         }
       }
     },
+    "%lld songs playing next, then back to the Wave" : {
+      "localizations" : {
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Включу %lld песни следующими, потом вернусь к волне"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Включу %lld песен следующими, потом вернусь к волне"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Включу %lld песню следующей, потом вернусь к волне"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Включу %lld песни следующими, потом вернусь к волне"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld tracks" : {
       "localizations" : {
         "ru" : {
@@ -4195,6 +4229,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Позиция"
+          }
+        }
+      }
+    },
+    "Playing next, then back to the Wave" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включу следующей, потом вернусь к волне"
           }
         }
       }

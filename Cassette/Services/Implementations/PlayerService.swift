@@ -1416,7 +1416,7 @@ actor PlayerService: PlayerServiceProtocol {
             await saveSession()
             if !songs.isEmpty {
                 await presentQueueConfirmation(
-                    String(localized: "\(songs.count) songs playing next"),
+                    waveQueueConfirmation(songs.count) ?? String(localized: "\(songs.count) songs playing next"),
                     coverArtId: songs.first?.coverArtId
                 )
             }
@@ -1436,9 +1436,18 @@ actor PlayerService: PlayerServiceProtocol {
         guard !songs.isEmpty,
               await MainActor.run(body: { !state.isLiveStream }) else { return }
         await presentQueueConfirmation(
-            String(localized: "\(songs.count) songs added to queue"),
+            waveQueueConfirmation(songs.count) ?? String(localized: "\(songs.count) songs added to queue"),
             coverArtId: songs.first?.coverArtId
         )
+    }
+
+    /// While the Wave plays, the user's songs go right after the current one (WaveModel keeps them
+    /// there) and the Wave resumes after them — both Play Next and Add to Queue say so.
+    private func waveQueueConfirmation(_ count: Int) -> String? {
+        guard isAutoExtendSuspended else { return nil }
+        return count == 1
+            ? String(localized: "Playing next, then back to the Wave")
+            : String(localized: "\(count) songs playing next, then back to the Wave")
     }
 
     func addToQueue(_ song: DisplayableSong) async {
