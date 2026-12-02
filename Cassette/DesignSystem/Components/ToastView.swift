@@ -24,9 +24,10 @@ struct ToastView: View {
             leading
 
             VStack(alignment: .leading, spacing: 1) {
+                // С «Вернуть» человек должен узнать песню целиком: до двух строк, а не многоточие.
                 Text(LocalizedStringKey(toast.message))
                     .font(.cassetteCellTitle)
-                    .lineLimit(1)
+                    .lineLimit(toast.action == nil ? 1 : 2)
                 if let subtitle = toast.subtitle {
                     Text(LocalizedStringKey(subtitle))
                         .font(.cassetteCaption)

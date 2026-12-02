@@ -295,13 +295,16 @@ struct WaveNowColumn: View {
     let why: WaveSay?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let head = WaveHeadline(data)
         Group {
             if compact {
                 // Со строкой «сейчас играет» блок встаёт с места прогресса, иначе на место строки кнопок.
-                WavePhoneStack(holdsStart: showsStart && !showsElsewhere && !failedElsewhere, toolsHeight: phoneToolsHeight) {
+                WavePhoneStack(holdsStart: showsStart && !showsElsewhere && !failedElsewhere, toolsHeight: phoneToolsHeight,
+                               minCover: typeSize.isAccessibilitySize
+                                   ? WavePhoneLayout.accessibilityMinCover : WavePhoneLayout.minCover) {
                     phoneCover
                     info(head)
                     controls
@@ -482,6 +485,8 @@ private struct WavePhoneWhy: View {
     @Environment(\.openWaveCourse) private var openCourse
     /// Половина высоты прописной шрифта текста: на ней центр точки и спиннера, вровень с первой строкой.
     @ScaledMetric(relativeTo: .subheadline) private var markLift: CGFloat = 5.5
+    /// Две строки текста ошибки; растёт с Dynamic Type, иначе на крупном шрифте влезало полстроки.
+    @ScaledMetric(relativeTo: .subheadline) private var twoLines: CGFloat = 40
 
     var body: some View {
         if let openCourse {
@@ -515,7 +520,7 @@ private struct WavePhoneWhy: View {
             .truncationMode(.tail)
             .id(say.key)
         }
-        .frame(maxWidth: .infinity, maxHeight: 40, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: twoLines, alignment: .topLeading)
         .contentShape(Rectangle())
     }
 
