@@ -86,7 +86,7 @@ struct WaveCourseSheet: View {
                     .foregroundStyle(WaveColors.label)
                     .frame(width: 36, height: 36)
                     .waveGlassCircle()
-                    .contentShape(Circle())
+                    .cassetteHitTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: "Закрыть"))

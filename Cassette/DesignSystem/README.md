@@ -63,6 +63,22 @@ enum CassetteCornerRadius {
 
 ---
 
+## Hit targets
+
+Every tappable glyph catches taps in at least 44×44 pt. Put `.cassetteHitTarget()` on the button label after
+its visible frame and background: the glyph keeps its size, the frame grows to the minimum and the whole frame
+catches the tap.
+
+```swift
+Button(action: skip) {
+    Image(systemName: "forward.fill")
+        .frame(width: 36, height: 36)
+        .cassetteHitTarget()
+}
+```
+
+---
+
 ## Typography
 
 All font styles are `Font` extensions defined in `CassetteTypography.swift`. Use them instead of `.font(.title2)` + `.fontWeight(.semibold)` pairs.
