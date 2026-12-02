@@ -89,6 +89,8 @@ struct WaveActions {
     var reset: () -> Void = {}
     /// True, если сервер принял вопрос.
     var ask: (String) async -> Bool = { _ in false }
+    /// Черновик поля «Скажи словами» (WaveModel.askDraft): живёт в модели, не в листе.
+    var askDraft: Binding<String> = .constant("")
     var toggleLike: () -> Void = {}
     var dislike: () -> Void = {}
     var skip: () -> Void = {}
