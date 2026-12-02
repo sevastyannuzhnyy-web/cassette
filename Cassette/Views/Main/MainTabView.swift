@@ -69,6 +69,7 @@ struct MainTabView: View {
         if #available(iOS 26.0, *) {
             tabs
                 .tabBarMinimizeBehavior(.onScrollDown)
+                .preference(key: ToastAboveCoursePlaqueKey.self, value: showsCoursePlaque)
                 .bottomAccessory(isEnabled: showsCoursePlaque || showsMiniPlayer) {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }
@@ -91,6 +92,7 @@ struct MainTabView: View {
             // the accessory container would otherwise provide (glass falls back to
             // .ultraThinMaterial pre-26). The zoom transition stays — it's iOS 18+.
             tabs
+                .preference(key: ToastAboveCoursePlaqueKey.self, value: showsCoursePlaque)
                 .safeAreaInset(edge: .bottom) {
                     if showsCoursePlaque {
                         WaveCourseAccessoryHost { showingCourseSheet = true }

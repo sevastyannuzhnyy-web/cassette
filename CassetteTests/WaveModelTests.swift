@@ -74,7 +74,7 @@ final class WaveFakePlayer: PlayerServiceProtocol {
             state.position = 0
         }
     }
-    func seek(to position: TimeInterval) async {}
+    func seek(to position: TimeInterval) async { state.position = position }
     func setRepeatMode(_ mode: RepeatMode) async {}
     func toggleShuffle() async {}
     func playNext(_ song: DisplayableSong) async {}
@@ -239,13 +239,15 @@ struct WaveModelTests {
         let transport: WaveStubTransport
     }
 
-    private func makeHarness() -> Harness {
+    /// Окно «Вернуть» по умолчанию не закрывается само: «Не нравится» уходит только по commitPendingDislike.
+    private func makeHarness(dislikeUndoWindow: Duration = .seconds(3600)) -> Harness {
         let server = WaveServerStub()
         let transport = WaveStubTransport { try await server.handle($0) }
         let client = WaveClient(transport: transport, cacheDirectory: nil, endpoint: { WaveAPIFixtures.endpoint })
         let player = WaveFakePlayer()
         let favorites = WaveFakeFavorites()
-        let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: ToastService())
+        let model = WaveModel(client: client, playerService: player, favoritesService: favorites, toastService: ToastService(),
+                              dislikeUndoWindow: dislikeUndoWindow)
         player.observer = model
         return Harness(model: model, player: player, server: server, favorites: favorites, transport: transport)
     }
@@ -487,23 +489,89 @@ struct WaveModelTests {
         #expect(h.model.state?.course.y == 0.8)
     }
 
-    @Test("dislike reports disliked, moves on, and does not also report skipped")
+    @Test("dislike moves on at once, reports disliked when the undo window closes, never skipped")
     func dislikeMovesOn() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let h = makeHarness(dislikeUndoWindow: .milliseconds(1))
+        await h.model.start()
+        await settle(h)
+
+        await h.model.dislike()
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "t2")
+
+        await h.model.dislikeTask?.value
+        await settle(h)
+        #expect(h.server.events == ["started:t1", "started:t2", "disliked:t1"])
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("«Не нравится»: пока окно «Вернуть» открыто, событие не уходит; commit отправляет его сразу")
+    func dislikeWaitsForUndoWindow() async {
+
+        await h.model.dislike()
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t2")
+
+        await h.model.undoDislike()
+        await settle(h)
+        await h.model.dislikeTask?.value
+        h.model.commitPendingDislike()
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.player.state.position == 42)
+        #expect(h.model.current?.id == "t1")
+        #expect(h.model.isPlayingWave)
+        #expect(!h.server.events.contains { $0.hasPrefix("disliked") || $0.hasPrefix("skipped") })
+        #expect(h.server.events.last == "started:t1")
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.server.events == ["started:t1", "started:t2"])
+
+        // Ушёл с экрана или свернул приложение.
+        h.model.commitPendingDislike()
+        await settle(h)
+        #expect(h.server.events == ["started:t1", "started:t2", "disliked:t1"])
+        h.model.commitPendingDislike()
+        await settle(h)
+        #expect(h.server.events.filter { $0.hasPrefix("disliked") }.count == 1)
+    }
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    @Test("«Вернуть»: disliked не уходит, прошлая песня снова играет с того же места")
+    func undoDislikeKeepsTrack() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.player.state.position = 42
+        await settle(h)
+
+        await h.model.dislike()
+        await settle(h)
+    }
+
+    @Test("skip moves the player on and the sync reports skipped once")
+    func skipReportsOnce() async {
+        let h = makeHarness()
+    @Test("второе «Не нравится» подряд: первое уходит сразу, окно открыто для второго")
+    func secondDislikeCommitsFirst() async {
         let h = makeHarness()
         await h.model.start()
         await settle(h)
 
         await h.model.dislike()
         await settle(h)
+        await h.model.dislike()
+        await settle(h)
 
-        #expect(h.player.state.currentTrack?.id == "t2")
-        #expect(h.server.events == ["started:t1", "disliked:t1", "started:t2"])
-        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+        #expect(h.player.state.currentTrack?.id == "t3")
+        #expect(h.server.events.contains("disliked:t1"))
+        #expect(!h.server.events.contains("disliked:t2"))
+        #expect(!h.server.events.contains { $0.hasPrefix("skipped") })
     }
 
-    @Test("skip moves the player on and the sync reports skipped once")
-    func skipReportsOnce() async {
-        let h = makeHarness()
         await h.model.start()
         await settle(h)
         await h.model.skip()

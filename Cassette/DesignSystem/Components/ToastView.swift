@@ -13,6 +13,11 @@ struct ToastView: View {
     var onAction: () -> Void = {}
     /// Край, от которого тост въезжает: снизу, а на Волне мака сверху.
     var edge: Edge = .bottom
+    /// Фокус VoiceOver пришёл на тост (true) или ушёл: пока он там, тост не уходит.
+    var onFocus: (Bool) -> Void = { _ in }
+
+    private enum Part: Hashable { case message, action }
+    @AccessibilityFocusState private var focus: Part?
 
     var body: some View {
         HStack(spacing: CassetteSpacing.s) {
@@ -30,6 +35,8 @@ struct ToastView: View {
                 }
             }
             .multilineTextAlignment(.leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityFocused($focus, equals: .message)
 
             // Chevron only when the toast is tappable (e.g. add-to-playlist → opens the playlist);
             // an undo toast names its action instead.
@@ -39,7 +46,7 @@ struct ToastView: View {
                     .font(.cassetteCaption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.leading, CassetteSpacing.s)
-            case .restorePin:
+            case .restorePin, .undoDislike:
                 Button(action: onAction) {
                     Text(verbatim: "Вернуть")
                         .font(.cassetteCaption.weight(.semibold))
@@ -48,6 +55,7 @@ struct ToastView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, CassetteSpacing.s)
+                .accessibilityFocused($focus, equals: .action)
             case nil:
                 EmptyView()
             }
@@ -61,6 +69,7 @@ struct ToastView: View {
         .shadow(radius: 8, y: 2)
         .padding(.horizontal, CassetteSpacing.l)
         .transition(.move(edge: edge).combined(with: .opacity))
+        .onChange(of: focus != nil) { _, focused in onFocus(focused) }
     }
 
     /// Leading element: the cover thumbnail (Apple-Music pill) when the toast carries a `coverArtId`,
@@ -89,10 +98,19 @@ struct ToastTopBandKey: PreferenceKey {
     }
 }
 
+/// iPhone: на вкладке «Волна» над таббаром плашка «Курс» (MainTabView): тост встаёт над ней.
+struct ToastAboveCoursePlaqueKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 struct ToastOverlay: ViewModifier {
     @Environment(ToastService.self) private var toastService
     @Environment(\.appContainer) private var container
     @State private var topBand: CGFloat?
+    @State private var aboveCoursePlaque = false
 
     /// Mirrors MainTabView.hasTrack — true while the mini player bar is on screen.
     private var miniPlayerVisible: Bool {
@@ -107,7 +125,10 @@ struct ToastOverlay: ViewModifier {
     /// while idle would sit under it.
     private var bottomInset: CGFloat {
         #if os(iOS)
-        miniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin + CassetteSpacing.s : CassetteSpacing.l
+        // Плашка «Курс» на вкладке «Волна» видна и без трека и выше мини-плеера: тост над ней,
+        // иначе он закрывает подпись курса.
+        if aboveCoursePlaque { return CassetteSpacing.miniPlayerBottomMargin + CassetteSpacing.xxxl }
+        return miniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin + CassetteSpacing.s : CassetteSpacing.l
         #else
         CassetteMacOSLayout.playerBarReservedHeight + CassetteSpacing.s
         #endif
@@ -116,6 +137,7 @@ struct ToastOverlay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onPreferenceChange(ToastTopBandKey.self) { topBand = $0 }
+            .onPreferenceChange(ToastAboveCoursePlaqueKey.self) { aboveCoursePlaque = $0 }
             .overlay(alignment: .bottom) {
                 if topBand == nil, let toast = toastService.current {
                     pill(toast, edge: .bottom)
@@ -142,7 +164,8 @@ struct ToastOverlay: ViewModifier {
     }
 
     private func pill(_ toast: ToastService.Toast, edge: Edge) -> some View {
-        ToastView(toast: toast, onAction: { handleTap(toast) }, edge: edge)
+        ToastView(toast: toast, onAction: { handleTap(toast) }, edge: edge,
+                  onFocus: { toastService.hold($0) })
             .id(toast.id)
             // Only tappable toasts intercept touches; plain ones stay non-interactive so
             // taps pass through to the content underneath (unchanged behaviour).
@@ -160,6 +183,8 @@ struct ToastOverlay: ViewModifier {
             postNavigateToPlaylist(playlistId: id, name: name, coverArtId: coverArtId)
         case let .restorePin(snapshot):
             PinActions.restore(snapshot, container: container)
+        case .undoDislike:
+            Task { await container?.waveModel.undoDislike() }
         }
     }
 }

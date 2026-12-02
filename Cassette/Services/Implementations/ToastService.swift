@@ -12,6 +12,8 @@ enum ToastAction: Equatable, Sendable {
     case navigateToPlaylist(id: String, name: String, coverArtId: String?)
     /// «Вернуть» после открепления: ставит закреплённое обратно на прежнее место.
     case restorePin(PinSnapshot)
+    /// «Вернуть» после «Не нравится» в волне: событие ещё не ушло, WaveModel.undoDislike его отменяет.
+    case undoDislike(trackId: String)
 }
 
 @MainActor
@@ -56,11 +58,29 @@ final class ToastService {
     }
 
     private(set) var current: Toast?
+    /// На тосте фокус VoiceOver: он не уходит, пока фокус не снимут.
+    private(set) var isHeld = false
     private var dismissTask: Task<Void, Never>?
 
     func show(_ message: String, subtitle: String? = nil, style: Style = .info, duration: TimeInterval = 3.0, coverArtId: String? = nil, action: ToastAction? = nil) {
-        dismissTask?.cancel()
         current = Toast(message: message, subtitle: subtitle, style: style, duration: duration, coverArtId: coverArtId, action: action)
+        isHeld = false
+        scheduleDismiss(after: duration)
+    }
+
+    /// Фокус VoiceOver пришёл на тост или ушёл с него. Ушёл — отсчёт начинается заново.
+    func hold(_ held: Bool) {
+        guard let current, held != isHeld else { return }
+        isHeld = held
+        if held {
+            dismissTask?.cancel()
+        } else {
+            scheduleDismiss(after: current.duration)
+        }
+    }
+
+    private func scheduleDismiss(after duration: TimeInterval) {
+        dismissTask?.cancel()
         dismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(duration))
             guard !Task.isCancelled else { return }
@@ -89,8 +109,15 @@ final class ToastService {
 
     func dismiss() {
         dismissTask?.cancel()
+        isHeld = false
         withAnimation(.easeOut(duration: 0.3)) {
             current = nil
         }
+    }
+
+    /// Убирает тост, только если на экране тост с этим действием (его действие уже не нужно).
+    func dismiss(action: ToastAction) {
+        guard current?.action == action else { return }
+        dismiss()
     }
 }
