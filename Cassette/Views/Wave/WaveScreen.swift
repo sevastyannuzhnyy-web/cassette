@@ -432,7 +432,7 @@ struct WaveNowColumn: View {
             }
             .transition(WaveMotion.swap(reduceMotion: reduceMotion))
         } else if failedElsewhere, let player {
-            WavePlayingElsewhereRow(player: player)
+            WavePlayingElsewhereRow(player: player, singleLine: true)
                 .transition(WaveMotion.swap(reduceMotion: reduceMotion))
         } else {
             VStack(spacing: 0) {
