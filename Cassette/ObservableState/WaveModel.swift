@@ -123,7 +123,8 @@ final class WaveModel {
         client: WaveClient,
         playerService: any PlayerServiceProtocol,
         favoritesService: any FavoritesServiceProtocol,
-        toastService: ToastService
+        toastService: ToastService,
+        dislikeUndoWindow: Duration = .seconds(5)
     ) {
         self.client = client
         self.player = playerService
@@ -136,12 +137,26 @@ final class WaveModel {
             guard let self else { return }
             if Thread.isMainThread {
                 MainActor.assumeIsolated { self.favoritesDidChange() }
+    /// Окно «Вернуть» после «Не нравится»: отмены на сервере нет (docs/wave-api.md), поэтому событие
+    /// disliked уходит только когда окно закрылось. В тестах короткое или бесконечное.
+    @ObservationIgnored private let dislikeUndoWindow: Duration
+    /// «Не нравится», которое ещё можно вернуть: где и с какого места играла песня.
+    private struct PendingDislike {
+        let trackId: String
+        let index: Int?
+        let position: TimeInterval
+    }
+    @ObservationIgnored private var pendingDislike: PendingDislike?
+    /// Отсчёт окна «Вернуть». Тесты ждут его.
+    @ObservationIgnored private(set) var dislikeTask: Task<Void, Never>?
+
             } else {
                 Task { @MainActor in self.favoritesDidChange() }
             }
         }
     }
 
+        dislikeUndoWindow = .seconds(5)
     deinit {
         if let favoritesObserver { NotificationCenter.default.removeObserver(favoritesObserver) }
     }
@@ -154,6 +169,7 @@ final class WaveModel {
         if phase == .ready, isPlayingWave { return }
         await load(continuePlaying: false)
     }
+        self.dislikeUndoWindow = dislikeUndoWindow
 
     /// Экран открыт до «Включить волну»: карта (сначала из кэша) и state, чтобы показать,
     /// с чего начнётся волна. Ничего не играет; если за это время нажали «Включить», state не трогает.
@@ -229,14 +245,84 @@ final class WaveModel {
         return await sent?.value ?? false
     }
 
-    /// «Не нравится»: трек уходит навсегда, играет следующий. True, если сервер принял событие.
+    /// «Не нравится»: сразу играет следующий, а внизу тост с «Вернуть». Событие (трек уходит навсегда,
+    /// у владельца сервера и из библиотеки) уходит, когда окно «Вернуть» закрылось, раньше — по
+    /// commitPendingDislike(). True, если было что отметить.
     @discardableResult
     func dislike() async -> Bool {
         guard let trackId = currentTrackId else { return false }
         if isPlayingWave { dislikedId = trackId }
-        let sent = enqueueEvent(.disliked, trackId: trackId, isAction: true)
+        let action = ToastAction.undoDislike(trackId: trackId)
+        let title = track.map { "«\(WaveText.splitTitle($0.title).main)»" } ?? "эту песню"
+        toast?.show("Больше не включу \(title)", style: .info, duration: Self.seconds(dislikeUndoWindow),
+                    coverArtId: track?.coverId, action: action)
+        let window = dislikeUndoWindow
+        dislikeTask = Task { [weak self] in
+            try? await Task.sleep(for: window)
+            // VoiceOver на тосте: он не уходит, и «Вернуть» ещё можно нажать.
+            while !Task.isCancelled, let toast = self?.toast, toast.isHeld, toast.current?.action == action {
+                try? await Task.sleep(for: window)
+            }
+            guard !Task.isCancelled, self?.pendingDislike?.trackId == trackId else { return }
+            self?.commitPendingDislike()
+        }
         if isPlayingWave { await skip() }
-        return await sent?.value ?? false
+        return true
+    }
+
+    /// Отправляет отложенное «Не нравится» сейчас: окно закрылось, второе «Не нравится», ушли с экрана
+    /// или из волны, приложение ушло в фон. Решение не теряется, тост с «Вернуть» убирается.
+    func commitPendingDislike() {
+        guard let pending = pendingDislike else { return }
+        pendingDislike = nil
+        dislikeTask?.cancel()
+        toast?.dismiss(action: .undoDislike(trackId: pending.trackId))
+        enqueueEvent(.disliked, trackId: pending.trackId, isAction: true, evenAfterLeaving: true)
+    }
+
+    /// «Вернуть»: событие не уходит, песня остаётся в волне и снова играет с того же места. Без сети тоже.
+    func undoDislike() async {
+        guard let pending = pendingDislike else { return }
+        pendingDislike = nil
+        dislikeTask?.cancel()
+        toast?.show("Вернул", style: .success, duration: 2.5)
+        guard let player, isPlayingWave else { return }
+        dislikedId = nil
+        let ps = player.state
+        let index: Int? = if let i = pending.index, ps.queue.indices.contains(i), ps.queue[i].id == pending.trackId {
+            i
+        } else {
+            ps.queue.lastIndex { $0.id == pending.trackId }
+        }
+        guard let index, ps.currentTrack?.id != pending.trackId || ps.currentIndex != index else { return }
+        // Та же очередь с прежним индексом: голова та же, волна остаётся у плеера. Сменой трека правит
+        // сама волна, поэтому за ушедший по ошибке трек skipped не уходит, started за вернувшийся — да.
+        isDrivingPlayer = true
+        do {
+            try await player.play(tracks: ps.queue, startIndex: index)
+            if pending.position > 0 { await player.seek(to: pending.position) }
+        } catch {
+            isDrivingPlayer = false
+            Logger.wave.error("Wave undo dislike failed: \(WaveLog.describe(error), privacy: .public)")
+            toast?.showError("Не удалось включить песню")
+            return
+        }
+        isDrivingPlayer = false
+        let now = player.state
+        updatePlaying(now)
+        lastTrackId = now.currentTrack?.id
+        lastIndex = now.currentIndex
+        lastPosition = now.position
+        lastDuration = now.duration
+        guard let id = lastTrackId else { return }
+        rememberLike(of: id)
+        enqueueEvent(.started, trackId: id, isAction: false)
+        await syncTail()
+    }
+
+    nonisolated private static func seconds(_ duration: Duration) -> TimeInterval {
+        let parts = duration.components
+        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
     }
 
     /// «Дальше». Событие skipped уходит через синхронизацию с плеером.
@@ -285,6 +371,12 @@ final class WaveModel {
         }
 
         // Карта вторична: её ошибка не мешает играть.
+        // Второе «Не нравится» подряд: первое уходит сразу, окно открывается для второго.
+        commitPendingDislike()
+        let track = knownTracks[trackId] ?? (current?.id == trackId ? current : nil)
+        let ps = player?.state
+        pendingDislike = PendingDislike(trackId: trackId, index: isPlayingWave ? ps?.currentIndex : nil,
+                                        position: ps?.position ?? 0)
         do {
             let fresh = try await mapTask.value
             if map != fresh { map = fresh }
@@ -353,14 +445,15 @@ final class WaveModel {
 
     /// Отдаёт задачу этого события: true, если сервер его принял.
     @discardableResult
-    private func enqueueEvent(_ type: WaveEvent, trackId: String, isAction: Bool) -> Task<Bool, Never>? {
+    private func enqueueEvent(_ type: WaveEvent, trackId: String, isAction: Bool,
+                              evenAfterLeaving: Bool = false) -> Task<Bool, Never>? {
         guard let client else { return nil }
         if isAction { actionSeq += 1 } else { eventSeq += 1 }
         let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: isAction)
         let previous = eventTask
         let task = Task { [weak self] () -> Bool in
             await previous?.value
-            guard let self, ticket.epoch == self.epoch else { return false }
+            guard let self, evenAfterLeaving || ticket.epoch == self.epoch else { return false }
             do {
                 let fresh = try await client.send(type, trackId: trackId)
                 guard self.isCurrent(ticket) else { return true }
@@ -404,6 +497,7 @@ final class WaveModel {
         // Фоновое событие без тоста: следующее обновит очередь.
         if ticket.isAction { toast?.showError(Self.unavailableMessage) }
     }
+    /// `evenAfterLeaving`: событие уходит, даже если до его очереди из волны ушли (отложенное «Не нравится»).
 
     nonisolated static func message(for error: Error) -> String {
         switch error {
@@ -574,6 +668,7 @@ final class WaveModel {
     }
 }
 
+        commitPendingDislike()
 extension WaveTrack {
     /// Песня плеера как трек волны, когда её нет среди пришедших с сервера: без координат и «почему».
     init(song: DisplayableSong) {

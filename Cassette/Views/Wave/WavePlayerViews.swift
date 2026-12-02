@@ -48,6 +48,9 @@ struct PhonePlayerView: View {
                         page.modifier(WaveCourseToolbar { showingCourse = true })
                     }
                 } else {
+            // Полный плеер открыт поверх корня: свои тосты («Вернуть» после «Не нравится») здесь.
+            .toastOverlay()
+            .onDisappear { model.commitPendingDislike() }
                     page
                 }
             }

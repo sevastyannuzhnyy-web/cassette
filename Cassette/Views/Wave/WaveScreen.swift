@@ -57,14 +57,8 @@ struct WaveWiring {
                                  style: .success, duration: 2.5, coverArtId: current?.coverId)
                 }
             },
-            dislike: {
-                let current = model.current
-                Task {
-                    guard await model.dislike(), let current else { return }
-                    toasts?.show("Больше не включу «\(WaveText.splitTitle(current.title).main)»",
-                                 style: .info, duration: 3.4, coverArtId: current.coverId)
-                }
-            },
+            // Тост с «Вернуть» показывает модель: событие уходит, когда он закрылся.
+            dislike: { Task { await model.dislike() } },
             skip: { Task { await model.skip() } },
             previous: { Task { try? await player.skipToPrevious() } },
             togglePlay: { Task { await player.togglePlayPause() } },
@@ -97,6 +91,8 @@ private struct WaveScreenWired: View {
             #endif
     }
 
+            // Ушёл с экрана до конца окна «Вернуть»: «Не нравится» уходит сразу.
+            .onDisappear { model.commitPendingDislike() }
     private var style: WaveScreenStyle {
         #if os(macOS)
         .wide

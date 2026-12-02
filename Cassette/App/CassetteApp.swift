@@ -179,6 +179,8 @@ struct CassetteApp: App {
             }
             #endif
             guard newPhase == .background, let c = container else { return }
+            // Свернул до конца окна «Вернуть»: «Не нравится» уходит сразу, чтобы решение не потерялось.
+            c.waveModel.commitPendingDislike()
             let snapshot = SessionPayload(
                 currentIndex: c.playerState.currentIndex,
                 currentPosition: c.playerState.position,
