@@ -26,7 +26,8 @@ struct WaveWiring {
         WaveScreenData(
             phase: model.phase, map: model.map, state: model.state, isAsking: model.isAsking,
             draft: model.draftCourse.map { WavePoint(x: $0.x, y: $0.y) },
-            isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing
+            isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
+            prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary
         )
     }
 
@@ -35,6 +36,13 @@ struct WaveWiring {
         return WaveActions(
             start: { Task { await model.start() } },
             retry: { Task { await model.retry() } },
+            shuffleLibrary: {
+                Task {
+                    do { try await player.playSmartShuffle() } catch {
+                        toasts?.showError(SmartShuffleControl.errorMessage(from: error))
+                    }
+                }
+            },
             nudge: { dir in Task { await model.nudge(dir) } },
             setCourse: { p in
                 // Точка остаётся там, куда её поставили, пока сервер не ответит новым курсом.
@@ -105,8 +113,8 @@ private struct WaveScreenWired: View {
         #endif
     }
 
+    /// Ошибку говорит строка под картой, подзаголовок окна её не повторяет.
     private func subtitle(_ data: WaveScreenData) -> String {
-        if data.failure != nil { return "Сервер не отвечает" }
         guard let label = data.state?.course.label, !label.isEmpty else { return "" }
         return label.prefix(1).uppercased() + label.dropFirst()
     }
@@ -189,9 +197,8 @@ struct WaveHeadline {
         } else if let first = data.current {
             // Предлог держится за следующим словом, дефис в имени («blink-182») строку не рвёт.
             artist = "Начнёт с\u{00A0}" + WaveText.nextLine(first).replacingOccurrences(of: "-", with: "-\u{2060}")
-        } else if data.failure != nil {
-            artist = "Сервер волны недоступен"
         } else {
+            // Ошибку говорит одна строка под шапкой (WaveSay), здесь её не повторяем.
             artist = "Музыка под курс из твоей библиотеки"
         }
         let count = data.state?.queue.count ?? 0
@@ -371,6 +378,10 @@ struct WaveNowColumn: View {
             if let why, loadingStatus == nil {
                 WavePhoneWhy(say: why)
                     .padding(.top, CassetteSpacing.s)
+                if why.showsRetry {
+                    WavePhoneFailureActions(say: why, actions: actions)
+                        .padding(.top, CassetteSpacing.m)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -500,6 +511,44 @@ private struct WavePhoneWhy: View {
             }
         }
         return out
+    }
+}
+
+/// iPhone: под ошибкой явное «Повторить» и, если Navidrome отвечает, «Перемешать медиатеку»,
+/// чтобы музыка играла и без волны. Не влезают в строку — встают друг под другом.
+private struct WavePhoneFailureActions: View {
+    let say: WaveSay
+    let actions: WaveActions
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CassetteSpacing.s) { buttons }
+            VStack(alignment: .leading, spacing: CassetteSpacing.s) { buttons }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        capsule("Повторить", prominent: true, action: actions.retry)
+        if say.showsShuffle {
+            capsule("Перемешать медиатеку", prominent: false, action: actions.shuffleLibrary)
+        }
+    }
+
+    private func capsule(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .font(.cassetteWaveMeta.weight(.semibold))
+                .foregroundStyle(prominent ? WaveColors.onLabel : WaveColors.label)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, CassetteSpacing.l)
+                .frame(minHeight: CassetteHitTarget.minimum)
+                .background(prominent ? WaveColors.label : WaveColors.fill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(WavePressStyle())
     }
 }
 

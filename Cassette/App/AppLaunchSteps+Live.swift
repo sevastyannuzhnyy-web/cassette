@@ -72,6 +72,8 @@ extension AppLaunchSteps {
             guard container.serverState.isOnline else { return }
             await container.playerService.handleNetworkRestored()
             await container.listenBrainzService.flushOfflineQueue()
+            // Волна в ошибке сама повторяет запрос (сервер дома по тейлнету, обрывы каждый день).
+            await container.waveModel.recover()
         }
     )
 }
