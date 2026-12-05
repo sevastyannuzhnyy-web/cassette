@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Колода</title>
+<style>
+:root {
+  --ground: #ececf0; --card: #fff; --ink: #1d1d1f; --ink2: #6e6e73; --ink3: #a1a1a6; --hair: rgba(0,0,0,.08); --fill: #f2f2f5;
+  /* Choice colours by position: 0 swipe right, 1 swipe left, 2 down, 3 key 4. */
+  --c0: #24a148; --c1: #ff3b30; --c2: #8e8e93; --c3: #5856d6;
+  --accent: #5856d6; --mark: #ff9f0a;
+  --bar: 56px; --dock: 124px; --cw: 820px; --ch: 640px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+body { background: var(--ground); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+body.list-mode { overflow: auto; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+kbd { font: 600 12px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; border-radius: 6px; background: rgba(255,255,255,.22); }
+
+/* Bar */
+/* The progress sits in the middle while it can; the right side never gives up room its counters and save label need,
+   the deck title gives way first. */
+.bar { position: fixed; inset: 0 0 auto; height: var(--bar); z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 20px; padding: 0 20px; background: rgba(236,236,240,.78); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: .5px solid rgba(0,0,0,.1); }
+.btitle { font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prog { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prog b, .bright b { color: var(--ink); font-weight: 600; }
+.track { width: 220px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.08); display: flex; overflow: hidden; }
+.track i { height: 100%; transition: width .25s var(--ease); }
+.bright { display: flex; justify-content: flex-end; align-items: center; gap: 14px; font-size: 13px; color: var(--ink2); min-width: 0; }
+.meter { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Saving is silent while answers reach the file; a failure is one line with an icon that never wraps onto the counter. */
+.save { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; min-width: 0; }
+.save:empty { display: none; }
+.save svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.save.err { flex: none; font-size: 13px; color: #d70015; cursor: default; } /* the darker system red: 4.5:1 on the bar */
+.save.err b { font-weight: 600; }
+.save .why { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.save.back { color: #17742f; } /* the green of «Да», darkened to 4.5:1 on the bar */
+.seg { display: inline-flex; flex: none; background: rgba(0,0,0,.07); border-radius: 9px; padding: 2px; }
+.seg button { border: 0; background: none; font-size: 13px; font-weight: 400; padding: 4px 12px; border-radius: 7px; cursor: pointer; }
+.seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
+.problems { position: fixed; top: calc(var(--bar) + 8px); left: 50%; transform: translateX(-50%); z-index: 30; width: min(900px, 92vw); max-height: 30vh; overflow: auto; background: #fff3f2; color: #a1150c; border: 1px solid #ffc9c5; border-radius: 12px; padding: 10px 14px; font-size: 13px; }
+.problems ul { margin: 4px 0 0; padding-left: 18px; }
+.problems .pclose { float: right; margin: -4px -6px 0 12px; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 13px; font-weight: 600; padding: 4px 8px; cursor: pointer; }
+.problems .pclose:hover { background: rgba(161,21,12,.08); }
+
+/* Stage and cards */
+.stage { position: fixed; top: var(--bar); bottom: var(--dock); left: 0; right: 0; }
+body.list-mode .stage, body.list-mode .dock { display: none; }
+.card { position: absolute; left: 50%; top: 20px; width: var(--cw); height: var(--ch); margin-left: calc(var(--cw) / -2);
+  background: var(--card); border-radius: 28px; padding: 22px 30px 18px;
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04), 0 24px 60px -20px rgba(28,28,60,.3);
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px;
+  transform-origin: 50% 100%; transition: transform .26s var(--ease), opacity .22s var(--ease), box-shadow .15s, clip-path .26s var(--ease);
+  clip-path: inset(-120px round 0);
+  user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: grab; }
+/* a card wider than the top one is trimmed to its width while it waits in the stack;
+   both states are inset() so rising to the top animates the reveal */
+.card.tuck { clip-path: inset(-120px var(--tuck) 0 var(--tuck) round 0 0 28px 28px); }
+.card textarea { user-select: text; -webkit-user-select: text; cursor: text; }
+/* The card's own text selects and copies like a document; the mouse drags the card by its head, picture and margins. */
+.ctext h2, .ctext .lead, .ctext .block, .ctext .cnote { user-select: text; -webkit-user-select: text; cursor: text; }
+.card.dragging { transition: none; cursor: grabbing; }
+/* The top card and the one under it move with the fingers on every wheel event: in their own layers that is
+   a compositor move, without them each event repaints the whole screen. */
+.card[data-depth="0"], .card[data-depth="1"] { will-change: transform; }
+.card.leaving { pointer-events: none; }
+.card[data-depth="1"] { transform: translateY(16px) scale(.955); }
+.card[data-depth="2"] { transform: translateY(32px) scale(.91); }
+.card[data-depth="3"] { transform: translateY(40px) scale(.88); opacity: 0; }
+.card[data-depth="2"] > * { visibility: hidden; }
+.card.arm0 { box-shadow: 0 0 0 3px var(--c0), 0 24px 60px -20px rgba(28,28,60,.3); }
+.card.arm1 { box-shadow: 0 0 0 3px var(--c1), 0 24px 60px -20px rgba(28,28,60,.3); }
+.card.arm2 { box-shadow: 0 0 0 3px var(--c2), 0 24px 60px -20px rgba(28,28,60,.3); }
+
+.stamp { position: absolute; z-index: 5; top: 24px; padding: 2px 14px; border: 4px solid currentColor; border-radius: 12px; background: rgba(255,255,255,.92); font: 800 36px/1.15 ui-rounded, -apple-system, system-ui, sans-serif; letter-spacing: .03em; text-transform: uppercase; text-align: center; max-width: 46%; opacity: 0; pointer-events: none; transition: opacity .08s; }
+.stamp.long { font-size: 22px; padding: 4px 12px; }
+.dragging .stamp { transition: none; } /* follows the fingers; a fade restarted on every event lags behind them */
+.stamp.s0 { left: 28px; color: var(--c0); transform: rotate(-11deg); }
+.stamp.s1 { right: 28px; color: var(--c1); transform: rotate(11deg); }
+.stamp.s2 { left: 50%; top: auto; bottom: 92px; color: var(--c2); transform: translateX(-50%) rotate(-3deg); }
+
+/* One quiet line of text over the title, no chips: number, kind as a word in its colour, the rest after dots; id on the right.
+   It shows one line: a long area gives way with an ellipsis, tags past the edge wrap onto a hidden second line and
+   drop whole; the full line is in the tooltip. */
+.chead { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; height: 18px; overflow: hidden; font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap; user-select: none; -webkit-user-select: none; }
+.chead > * { flex: none; }
+.badge { font-weight: 600; margin-right: 8px; font-variant-numeric: tabular-nums; }
+.kind { font-size: 13px; font-weight: 600; color: var(--k); white-space: nowrap; user-select: none; -webkit-user-select: none; }
+.tag { overflow: hidden; text-overflow: ellipsis; }
+.tag.long { flex: 1 1 0; min-width: 3em; max-width: max-content; } /* takes the line's room only after the short tags */
+.chead > :not(.badge) + .tag::before { content: "·"; margin: 0 6px; color: var(--ink3); }
+.cid { margin-left: auto; padding-left: 12px; font: 12px ui-monospace, Menlo, monospace; color: var(--ink3); }
+
+.cmain { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; min-height: 0; }
+.has-media .cmain { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+/* pan-y: as a scroller the text would take a sideways finger and cancel the swipe; it keeps only the vertical pan. */
+.ctext { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-right: 10px; margin-right: -10px; scrollbar-width: thin; touch-action: pan-y; }
+.ctext.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); }
+.ctext h2 { font-size: 28px; line-height: 1.18; font-weight: 700; letter-spacing: -.022em; margin: 2px 0 8px; text-wrap: balance; }
+.lead { font-size: 17px; line-height: 1.45; color: var(--ink); margin: 0 0 4px; text-wrap: pretty; }
+/* Without a picture the text keeps a reading width: the card narrows instead of stretching lines. */
+.card.text-only { --tw: min(var(--cw), 860px); width: var(--tw); margin-left: calc(var(--tw) / -2); }
+.block { margin-top: 16px; break-inside: avoid; }
+.blabel { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 4px; }
+.block p, .block ul { margin: 0; font-size: 15px; line-height: 1.55; }
+.block p { white-space: pre-line; }
+.block ul { padding-left: 18px; }
+.block li { margin: 3px 0; }
+.block li::marker { color: var(--ink3); }
+.block.small p, .block.small ul { font-size: 13px; color: var(--ink2); }
+/* A long path, URL or code without spaces breaks inside the card instead of running past its edge. */
+.ctext, .sbox, .listv { overflow-wrap: anywhere; }
+.ctext a, .sbox a, .lsum a { color: var(--accent); }
+details.block summary { cursor: pointer; font-size: 13px; color: var(--ink2); }
+details.block[open] summary { margin-bottom: 4px; }
+.cnote { margin-top: 16px; font-size: 13px; background: rgba(255,149,0,.11); color: #8a5300; border-radius: 10px; padding: 8px 12px; break-inside: avoid; }
+
+.cmedia { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
+.shot { position: relative; margin: 0; overflow: hidden; border-radius: 18px; background: #f5f5f7; box-shadow: inset 0 0 0 1px var(--hair); cursor: zoom-in; }
+/* iOS Safari sends a tap's click to a delegated document listener only for cursor: pointer elements */
+@media (hover: none) { .shot { cursor: pointer; } }
+.shot img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.shot .box { position: absolute; display: none; border: 2.5px solid var(--mark); border-radius: 6px; box-shadow: 0 0 0 9999px rgba(0,0,0,.14); pointer-events: none; }
+.zoom { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 2px 8px rgba(0,0,0,.12); color: var(--ink2); opacity: 0; transition: opacity .12s; }
+.shot:hover .zoom, .shot:focus-visible .zoom { opacity: 1; }
+.zoom svg { width: 14px; height: 14px; }
+.mcap { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--ink3); min-height: 30px; }
+.thumbs { display: flex; gap: 6px; flex: none; }
+.thumbs button { width: 46px; height: 30px; border: 0; padding: 0; border-radius: 6px; overflow: hidden; cursor: pointer; opacity: .55; box-shadow: 0 0 0 1px var(--hair); background: #f5f5f7; }
+.thumbs button.on { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.cfoot { display: flex; gap: 10px; align-items: flex-end; }
+.comment { flex: 1; min-width: 0; height: 42px; max-height: 132px; resize: none; border: 0; border-radius: 14px; background: var(--fill); padding: 10px 14px; font: inherit; font-size: 15px; line-height: 1.5; color: var(--ink); outline: none; transition: box-shadow .12s, background-color .12s; }
+.comment:focus { background: #fff; box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+.comment::placeholder { color: var(--ink3); }
+.cfield { position: relative; flex: 1; min-width: 0; display: flex; }
+/* What ⌘Enter does, at the field's right edge while it has focus; the field and the pills stay where they are. */
+.ckey { position: absolute; right: 14px; bottom: 11px; max-width: 45%; font-size: 13px; line-height: 20px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.ckey b { font-weight: 600; color: var(--ink2); }
+.cfield:focus-within .ckey { opacity: 1; }
+.cfield:focus-within .comment { padding-right: calc(var(--kw, 0px) + 28px); }
+.pill.ask { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.pills { display: flex; gap: 6px; flex: none; }
+.pill { height: 42px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border-radius: 14px; font-size: 13px; font-weight: 600; white-space: nowrap; background: var(--fill); color: var(--ink2); }
+.pill.rec { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.pill.cur { color: var(--c); background: color-mix(in srgb, var(--c) 11%, transparent); }
+.pill.cur::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+
+/* Intro and finish */
+.card.screen { cursor: default; grid-template-rows: minmax(0, 1fr); place-items: center; text-align: center; padding: 36px 40px; }
+.card.screen.intro { cursor: grab; }
+.sbox { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 18px; align-items: center; justify-content: center; min-height: 0; }
+.sbox > * { flex: none; }
+.kicker { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+.screen h1 { font-size: 40px; line-height: 1.08; letter-spacing: -.028em; font-weight: 700; margin: -6px 0 0; text-wrap: balance; }
+.sbox > .sum { flex: 0 1 auto; min-height: 3em; font-size: 15px; line-height: 1.55; color: var(--ink2); text-align: left; white-space: pre-line; overflow: auto; overscroll-behavior: contain; padding-right: 6px; user-select: text; -webkit-user-select: text; scrollbar-width: thin; }
+.sum.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.stats span { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--fill); color: var(--ink2); }
+.stats b { color: var(--ink); }
+.how { display: flex; gap: 14px; align-items: center; text-align: left; font-size: 13px; color: var(--ink2); background: var(--fill); border-radius: 16px; padding: 12px 18px; }
+.how b.c0 { color: var(--c0); } .how b.c1 { color: var(--c1); }
+.pad { width: 58px; height: 40px; flex: none; }
+.pad rect { fill: #fff; stroke: var(--ink3); stroke-width: 1.5; }
+.pad circle { fill: var(--accent); opacity: .85; }
+.fingers { animation: fingers 2.6s var(--ease) .6s 2; }
+@keyframes fingers { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(11px); } 70% { transform: translateX(-11px); } }
+.primary { border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; padding: 12px 24px; cursor: pointer; display: inline-flex; gap: 10px; align-items: center; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 16px -8px rgba(0,0,0,.28); }
+.primary:hover { filter: brightness(1.06); }
+.primary:active { filter: brightness(.92); }
+.ghost { border: 0; background: #fff; border-radius: 12px; padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.05); }
+.ghost:hover { background: #fafafa; }
+.ghost:active { background: #ededf0; }
+.screen .ghost { background: var(--fill); box-shadow: none; }
+.screen .ghost:hover { background: #e9e9ed; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.done .sbox { gap: 14px; }
+.okmark { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--c0); background: color-mix(in srgb, var(--c0) 13%, transparent); }
+.okmark svg { width: 24px; height: 24px; }
+.okmark.open { color: var(--ink2); background: var(--fill); }
+.screen.done h1 { font-size: 28px; line-height: 1.15; margin: 0; }
+.dline { font-size: 17px; line-height: 1.4; color: var(--ink); margin: -6px 0 0; text-wrap: balance; }
+.dline.err { color: #d70015; font-weight: 600; } /* the darker system red: 4.5:1 on white */
+.dsub { font-size: 15px; line-height: 1.45; color: var(--ink2); margin: -6px 0 0; max-width: 460px; text-wrap: balance; }
+.dsum { font-size: 15px; color: var(--ink2); margin: 0; }
+.dsum b { font-weight: 600; color: color-mix(in srgb, var(--c) 80%, #000); font-variant-numeric: tabular-nums; } /* yes-green and no-red darkened to 4.5:1 */
+.done .btns { margin-top: 8px; }
+
+/* Dock */
+.dock { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 15; display: flex; align-items: flex-start; gap: 20px; }
+.act { display: grid; justify-items: center; gap: 6px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink2); -webkit-tap-highlight-color: transparent; }
+.act:focus-visible { outline: none; }
+.act:focus-visible .puck { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 3px; }
+.puck { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--c, var(--ink2)); background: rgba(255,255,255,.8); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.95), 0 10px 24px -8px rgba(20,20,60,.3); transition: background-color .12s, color .12s, box-shadow .12s; }
+.act.sm .puck { width: 48px; height: 48px; }
+.puck svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.act.sm .puck svg { width: 22px; height: 22px; stroke-width: 2.3; }
+/* Own variants (not yes / no): no good-bad colours, numbered like their keys. */
+.plain { --c0: #24a148; --c1: #ff3b30; --c2: #8e8e93; --c3: #5856d6; }
+.free { --c0: #5856d6; --c1: #0a7f8c; --c2: #c26a00; --c3: #9b44c8; }
+.num { font: 700 24px/1 ui-rounded, -apple-system, system-ui, sans-serif; }
+.act.sm .num { font-size: 19px; }
+.act:hover .puck { background: #fff; }
+.act:active .puck, .act.hot .puck { background: var(--c, var(--ink2)); color: #fff; }
+.act:active .puck { transition-duration: 0s; } /* pressed shows at once, like a Mac button */
+.act { position: relative; }
+.act[data-over]:not([data-over=""])::before { content: attr(data-over); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 18px; padding: 0 8px; border-radius: 7px; color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); box-shadow: 0 0 0 .5px rgba(0,0,0,.06); pointer-events: none; }
+.act.picked .puck { box-shadow: 0 0 0 2.5px var(--c), inset 0 1px 0 rgba(255,255,255,.95), 0 10px 24px -8px rgba(20,20,60,.3); }
+.act:disabled { cursor: default; opacity: .35; }
+.act:disabled .puck { background: rgba(255,255,255,.6); }
+.act.off { display: none; } /* on the screens Back stands alone in the middle */
+.lab { font-size: 13px; font-weight: 400; line-height: 1.25; max-width: 120px; text-align: center; } /* «Оставить как есть» on one line at 13 px */
+
+/* Toast and viewer */
+/* Bottom left, never wider than the space left of the dock. */
+.toast { position: fixed; left: 20px; bottom: 20px; z-index: 25; display: flex; align-items: center; gap: 10px; padding: 7px 7px 7px 14px; border-radius: 14px; background: rgba(28,28,30,.92); color: #fff; font-size: 13px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.45); opacity: 0; transform: translateY(8px); transition: opacity .16s, transform .16s; pointer-events: none; max-width: calc(50vw - 200px); }
+.toast.on { opacity: 1; transform: none; pointer-events: auto; }
+.toast .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.toast span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast button { border: 0; border-radius: 9px; padding: 5px 12px; background: rgba(255,255,255,.16); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; flex: none; }
+.toast button:hover { background: rgba(255,255,255,.26); }
+.viewer { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 32px; background: rgba(18,18,22,.74); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; transition: opacity .16s; cursor: zoom-out; }
+.viewer[hidden] { display: none; }
+.viewer.on { opacity: 1; transition-duration: .2s; }
+.viewer figure { position: relative; margin: 0; transform: scale(.92); transition: transform .2s var(--ease); }
+.viewer.on figure { transform: none; }
+.viewer img { display: block; max-width: calc(100vw - 64px); max-height: calc(100vh - 100px); border-radius: 10px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.viewer .box { position: absolute; display: none; border: 2.5px solid var(--mark); border-radius: 6px; pointer-events: none; }
+.viewer figcaption { color: rgba(255,255,255,.78); font-size: 13px; text-align: center; margin-top: 10px; }
+
+/* List */
+.listv { max-width: 980px; margin: 0 auto; padding: calc(var(--bar) + 22px) 20px 80px; }
+.lsum { background: #fff; border-radius: 18px; padding: 18px 22px; color: var(--ink2); white-space: pre-line; font-size: 15px; }
+.lsec { margin-top: 28px; }
+.lhead, .lsec > summary { display: flex; align-items: baseline; gap: 12px; }
+.lsec > summary { cursor: pointer; list-style: none; }
+.lsec > summary::-webkit-details-marker { display: none; }
+.lsec > summary h2::before { content: "›"; display: inline-block; margin-right: 8px; color: var(--ink3); transition: transform .15s; }
+.lsec[open] > summary h2::before { transform: rotate(90deg); }
+.lsec h2 { font-size: 17px; letter-spacing: -.015em; margin: 0; }
+.lhead span, .lsec > summary span { font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.lhint { font-size: 13px; color: var(--ink3); margin: 2px 0 10px; }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; background: #fff; border-radius: 14px; padding: 10px 14px 10px 10px; margin: 6px 0; cursor: pointer; box-shadow: 0 0 0 .5px rgba(0,0,0,.06); transition: box-shadow .12s; }
+.row:hover { box-shadow: 0 0 0 1px var(--hair), 0 6px 16px -8px rgba(0,0,0,.18); }
+.row.open { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 .5px rgba(0,0,0,.06); }
+.mini { display: inline-flex; background: var(--fill); border-radius: 9px; padding: 2px; user-select: none; -webkit-user-select: none; }
+.mini button { border: 0; background: none; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 7px; color: var(--ink2); cursor: pointer; white-space: nowrap; }
+.mini button:hover { color: var(--ink); }
+.mini button.on { background: var(--c); color: #fff; }
+.rtitle { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.rtitle .kind { margin-right: 8px; }
+.rsub { font-size: 13px; color: var(--ink2); margin-top: 2px; }
+.rcom { font-size: 13px; margin-top: 4px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.rid { font: 12px ui-monospace, Menlo, monospace; color: var(--ink3); white-space: nowrap; }
+.ltools { display: flex; gap: 8px; margin-top: 28px; flex-wrap: wrap; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink3); font-size: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .track i, .toast, .viewer figure { transition-property: opacity; }
+  .fingers { animation: none; }
+}
+@media (max-width: 1000px) {
+  /* Over the bar, not over the next card's head; toast() ends it before the view switch. */
+  /* Opaque: the progress line and count under it would show through the text. */
+  .toast { left: 12px; bottom: auto; top: calc(var(--bar) / 2 - 22px); transform: translateY(-8px); background: rgb(28,28,30); }
+  .toast.on { transform: none; }
+  /* The bar then carries the save failure: the toast goes under it instead of over it. */
+  body.save-err .toast { top: calc(var(--bar) + 8px); }
+  .track { width: 160px; }
+  /* No room for the reason and the wave counter next to the progress: the short label, the reason in its tooltip. */
+  body.save-err .meter, .save .more { display: none; }
+}
+@media (max-width: 720px) {
+  :root { --bar: 52px; --dock: 108px; }
+  .bar { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 0 12px; }
+  .btitle, .meter, .save:not(.err), .pname { display: none; }
+  /* While answers do not reach the file the short status takes the count's place, not its line. */
+  body.save-err #pos { display: none; }
+  .bright { min-width: auto; }
+  .track { width: 72px; }
+  .card { top: 10px; padding: 14px 16px 16px; border-radius: 22px; gap: 10px; }
+  .card[data-depth="1"] { transform: translateY(9px) scale(.96); }
+  .card[data-depth="2"] { transform: translateY(18px) scale(.92); }
+  .comment { font-size: 16px; }
+  .ckey { display: none; } /* no ⌘ on a phone */
+  .cfield:focus-within .comment { padding-right: 14px; }
+  .has-media .cmain { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, 36%) minmax(0, 1fr); gap: 14px; }
+  .cmedia { order: -1; }
+  .icap, .mcap:not(:has(.thumbs)) { display: none; }
+  .ctext h2 { font-size: 23px; }
+  .lead { font-size: 15px; } /* on a phone the gist is body size, on a computer a step above it */
+  .stamp { font-size: 26px; top: 16px; }
+  .stamp.s0 { left: 16px; } .stamp.s1 { right: 16px; }
+  .pill.rec { display: none; }
+  .screen h1 { font-size: 30px; }
+  .card.screen { padding: 24px 20px; }
+  .dock { gap: 14px; bottom: 10px; }
+  .puck { width: 56px; height: 56px; }
+  .act.sm .puck { width: 44px; height: 44px; }
+  .lab { max-width: 112px; }
+  .row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .rid { display: none; }
+  .cid { display: none; } /* one column: the head line keeps the room for the area */
+  /* Finger targets of 44 px without making the small controls look bigger: the hit area grows past the edges. */
+  .seg button, .toast button, .mini button, .thumbs button { position: relative; }
+  .seg button::after, .toast button::after, .mini button::after, .thumbs button::after { content: ""; position: absolute; inset: -9px 0; }
+  .thumbs button { overflow: visible; }
+  .thumbs img { border-radius: 6px; }
+  .mini button { min-width: 44px; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="btitle" id="btitle"></div>
+  <div class="prog"><div class="track" id="track"></div><span id="pos"></span></div>
+  <div class="bright"><span class="save" id="save" role="status"></span><span class="meter" id="meter"></span>
+    <div class="seg" role="group" aria-label="Вид"><button type="button" data-view="deck" class="on">Колода</button><button type="button" data-view="list">Список</button></div>
+  </div>
+</header>
+<div class="problems" id="problems" hidden></div>
+<section class="stage" id="stage" aria-live="polite"></section>
+<nav class="dock" id="dock" aria-label="Решение"></nav>
+<main class="listv" id="listv" hidden></main>
+<div class="toast" id="toast" role="status"></div>
+<div class="viewer" id="viewer" hidden><figure><img alt=""><i class="box"></i><figcaption></figcaption></figure></div>
+<script>
+const DECK = {"id":"Cassette:trim:2026-12-05","title":"Cassette: что вырезать","date":"2026-12-05","lead":"Разобраны 7 из 15 срезов: 37 тыс. строк из 59,7 тыс. Годного жира после склейки около 3,6 тыс. строк, то есть примерно 10%, а не 50%. Волна из 10 карточек убрала бы 1824 строки (2524 → 700). Главные классы: мёртвый код после фичи (целые файлы и ветки #if под платформу, где экран не показывается, около 950 строк); копипаст вместо общего компонента (меню песни и коллекций, строки списков, тулбары и плеер macOS, загрузчики AddMusic); отладочный каркас, оставленный после найденной причины (файл-лог RCC, [DIAG], _printChanges, REMUX v9); ручной цикл вместо stdlib (Dictionary(grouping:)) или готового в кодбазе (BulkDownload, togglePlayPause, AudioSessionLog). Большая часть объёма, PlayerService, WaveMapLayout, кэши и DTO, оправдана инвариантами и обходами платформы. Не проверено: сборки и тесты никто не гонял, строки after оценены по черновику замены; визуал macOS после FAT12-01 не смотрен; FAT14-01 ждёт выбора Севы A/B/C. Невлитые ветки design/lib-a и lib-b правят HomeView и MainTabView.","choices":[{"id":"yes","label":"Да"},{"id":"no","label":"Нет"},{"id":"later","label":"Потом"}],"sections":[{"id":"now","title":"Волна","short":"Волна","optional":false,"hidden":false},{"id":"later","title":"Очередь","short":"Очередь","hint":"Судья отложил их на следующие волны. Можно пролистать и решить сейчас.","optional":true,"hidden":false},{"id":"dropped","title":"Отсеяно судьёй","short":"Отсеяно","hint":"«Да» вернёт карточку.","optional":false,"hidden":true}],"cards":[{"id":"FAT09-01","title":"Мёртвые EditPlaylistSheet и PlaylistCoverPicker → удалить","section":"now","tags":["Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift","строк 505 → 0","размер S"],"blocks":[{"label":"Как","text":"Удалить Cassette/Views/Browse/EditPlaylistSheet.swift целиком (последний вызов убран в ac6cc26, iOS редактирует на месте в PlaylistDetailView, macOS держит свой private PlaylistEditSheet в PlaylistDetailMacOS.swift:386). Удалить Cassette/Views/Browse/PlaylistCoverPicker.swift вместе с PlaylistCoverSwatch (заменены PlaylistCoverCarousel в d234750 и af19163, других пользователей нет). Поправить комментарии, которые ссылаются на удаляемый лист."},{"label":"Почему в волне","text":"Самый крупный и безопасный кусок: 503 строки без единого вызова (grep по репо и тестам). Поведения нет, тест не нужен, проверка сборкой iOS и macOS."},{"label":"Детали","list":["Cassette/Views/Browse/EditPlaylistSheet.swift:17 struct EditPlaylistSheet, 398 строк: grep по репо и тестам, вызовов нет","Cassette/Views/Browse/PlaylistCoverPicker.swift:11 PlaylistCoverPicker и :76 PlaylistCoverSwatch, 107 строк: используются только внутри своего файла","Комментарии: PlaylistDetailView.swift:77, :700, :781, :822-824 и DesignSystem/Components/AddMusicSheet.swift:672-673 называют EditPlaylistSheet; переписать без него","Проект на PBXFileSystemSynchronizedRootGroup, pbxproj править не нужно. Тестов на эти вью нет"]},{"label":"Основание","text":"код: Cassette/Views/Browse/EditPlaylistSheet.swift:17 Cassette/Views/Browse/PlaylistCoverPicker.swift:11 git ac6cc26","small":true}],"images":[],"lead":"Паттерн: мёртвый код после фичи. 505 строк компилируются и читаются, но не вызываются нигде: правку редактора плейлиста ищут в трёх местах, комментарии ссылаются на несуществующий путь «macOS keeps EditPlaylistSheet».","note":"Ещё один слой того же паттерна: комментарии-отчёты (Gate 2/3, Gate B, R1, Phase 2b) в PlaylistDetailView и CreatePlaylistSheet ссылаются на этапы разработки, а не на код.","kind":"чистка","badge":"№1"},{"id":"FAT10-01","title":"Ветки #if под платформу, где экран не показывается → удалить","section":"now","tags":["Код целиком","строк 406 → 8","размер M"],"blocks":[{"label":"Как","text":"Удалить из FullPlayerView всё, что вызывается только из macOS-ветки surfaceStack: playerSurface, queueSurface, collapsedTrackHeader, extension morphCover, macOS-фон в content, safeAreaInset со sharedFooter, ручки playerCoverSize/playerCoverHPadding, параметр isPlaying цепочки content -> surfaceStack. sharedFooter остаётся (его зовёт widePlayer на iPad). MainTabView обернуть в #if os(iOS) целиком и снять его ветку #else с .sheet(FullPlayerView) и внутренние #if os(iOS). PlayerTrackMenu, ProgressSlider, VolumeSection, AirPlayRouteButton не трогать: их зовут macOS-вью и волна."},{"label":"Почему в волне","text":"сначала тест: снимок FullPlayerView на iPhone и iPad и вкладки Discover до правки. 398 строк кода для платформы, где экран не открывается."},{"label":"Детали","list":["Почему мёртвое: RootView.swift:33 на macOS ставит RootViewMacOS, MainTabView только на iOS; FullPlayerView зовут лишь MainTabView.swift:72 и :148, в Platform/macOS ссылок нет.","Удаляется: FullPlayerView.swift:18-29, 59-62, 122-128, 134/142-158, 173-175, 243-244, 383-406, 541-631, 633-668, 670-685; MainTabView.swift:142-150, 170-172 и обёртки #if os(iOS).","Не сломать: iPad widePlayer (sharedFooter, InlineQueueList), iPhone радио через FullPlayerView, isQueueVisible (нужен content).","Тесты: CassetteTests/WaveAccessoryLoopTests.swift строит MainTabView только под #if os(iOS); тестов на FullPlayerView нет.","Из FAT10-02: DiscoverView.swift:17-21, 87-98, 159-217, 380-389 macOS-половины секций и .sheet; DiscoverView создаётся только в MainTabView.swift:193 (iOS).","Из FAT10-02: FreshReleasesCard.swift:15-16, 43, 50-53; QueueView.swift:46-50, 73-79, 129-213 iOS-ветка, QueueView() зовёт только BottomPlayerBar.swift:462 (macOS).","Из FAT10-02: HomeView.swift:37, 156-158, 213-217 флаг navigateToAllAlbums ставится только в недостижимой ветке.","Порядок с FAT10-03: после удаления FullPlayerView.swift:601 TrackSkipSwipeModifier жив, только если мини-плеер на него переведён.","Проверено: RootView.swift:33 на macOS ставит RootViewMacOS, приложение собирается только под iOS и macOS (pbxproj SUPPORTED_PLATFORMS)."]},{"label":"Слито сюда","list":["FAT10-02 (Чистка кода): Платформенные ветки экранов, которые на этой платформе не показываются"],"small":true},{"label":"Основание","text":"код: Cassette/Views/Main/FullPlayerView.swift:383 Cassette/Views/Main/FullPlayerView.swift:544 Cassette/Views/Main/RootView.swift:33 Cassette/Views/Main/MainTabView.swift:142","small":true}],"images":[],"lead":"Около 220 строк плеера живут только под #else os(macOS): playerSurface, queueSurface, collapsedTrackHeader, morphCover, размытый фон. На macOS FullPlayerView никто не показывает, но каждую правку плеера читают и тянут через обе ветки.","note":"Паттерн: параллельная macOS-копия iOS-вью, оставшаяся после переезда macOS на свой RootViewMacOS. Вслед мертвеют FullPlayerViewModel.coverImage (FAT08) и TrackSkipSwipeModifier, если FAT10-03 не берётся.","kind":"чистка","badge":"№2"},{"id":"FAT10-04","title":"Отладка, оставленная после расследования → удалить","section":"now","tags":["Код целиком","строк 340 → 110","размер M"],"blocks":[{"label":"Как","text":"Удалить оба Self._printChanges(), все строки с [DIAG]/[SEARCH-OPEN]/[BODY-SLOW], t0/bodyStart/filterMs, onAppear у списка истории. onAppear SearchView свести к guard + созданию модели, task к одному await viewModel?.search. В шапке оставить предупреждение (что нельзя наблюдать в body и почему, одной фразой про пять регрессий) и список «The safe pattern»; блок AUDIT (2026-05-27) и пересказ регрессий 1-5 убрать (история есть в git)."},{"label":"Почему в волне","text":"Один класс жира в четырёх файлах: 230 строк логов и комментариев-хроник. Поведение и тесты не меняются, видно только в Console."},{"label":"Детали","list":["Отладка: SearchView.swift:102-104, 219-231, 233-239, 480-483, 491, 499-508, 560-564.","Комментарий: SearchView.swift:11-72; оставить смысл строк 11-24 и 66-72.","Не сломать: SearchHistoryListView остаётся отдельной вью с @Query, логика serverHistory и rowsData без изменений.","Тесты: SearchViewModelDebounceTests про модель, на вью тестов нет; логи никто не читает в тестах (grep SEARCH-OPEN только в этом файле).","Из FAT05-02: NowPlayingService.swift:365-385, 414-462 RemoteCommandDebugLog и appendToDebugLog: файл-лог RCC после фикса 10f2cbd, переключателя в UI нет.","Из FAT05-07: LibraryService.swift:56-72, 87-96, 143-155, 540-584 трассировка [CLIENT] и хронометраж из b782ff7; LibraryServiceTests на логи не опираются.","Из FAT05-08: AudioFaststartRemuxer.swift:16-19, 59-92, 209-241 и DownloadService.swift:474 diagnosticsVersion, hex-дамп, хроники; AudioFaststartRemuxerTests от логов не зависят.","Ниже порога, тем же заходом: Self._printChanges() в SearchHistoryEntryRow.swift:43; Logger.boot с эмодзи в AlbumsListView.swift:58-66."]},{"label":"Слито сюда","list":["FAT05-02 (Чистка кода): Отладочный файл-лог RemoteCommandDebugLog после фикса → удалить","FAT05-07 (Чистка кода): Трассировочные логи и хронометраж в LibraryService → убрать","FAT05-08 (Чистка кода): Диагностика v9 и комментарии-хроники в AudioFaststartRemuxer"],"small":true},{"label":"Основание","text":"код: Cassette/Views/Main/SearchView.swift:102 Cassette/Views/Main/SearchView.swift:499 Cassette/Views/Main/SearchView.swift:26","small":true}],"images":[],"lead":"В экране поиска остались Self._printChanges() дважды, замеры и логи [SEARCH-OPEN] в body, init, onAppear и task, и 62 строки шапки, половина которых отчёт об аудите с «Fix direction (not applied here)».","note":"Паттерн: отладка, оставленная после расследования, и раздутый комментарий-отчёт вместо правила. Предупреждение про @Query в body само по себе оправдано, режется только хроника.","kind":"чистка","badge":"№3"},{"id":"FAT02-01","title":"Меню песни: мёртвый модификатор и 2 копии → SongMenuPlayItems","section":"now","tags":["Код целиком","строк 174 → 58","размер M"],"blocks":[{"label":"Как","text":"Удалить SongContextMenuModifier и songContextMenu() из ItemContextMenus.swift. На их месте два маленьких вида: SongMenuPlayItems(song:, showsInstantMix:) с Play, Play Next, Add to Queue, Instant Mix, Divider, SongShareButton, и FavoriteMenuButton(isFavorite:, itemType:, itemId:) с переключением star/unstar и подписью. SongRow и QueueView вызывают их в своих .contextMenu, свои пункты (Add to Playlist, Remove, Download) оставляют как есть, .disabled(!isOnline) вешают на FavoriteMenuButton сами."},{"label":"Почему в волне","text":"сначала тест: UI-проход контекстного меню песни в списке и в очереди, порядок пунктов. Мёртвый оригинал плюс две живые копии, 116 строк."},{"label":"Детали","list":["Мёртвое: Cassette/DesignSystem/Components/ItemContextMenus.swift:108-178 и :571-573, grep songContextMenu и SongContextMenuModifier по репо и тестам: только объявление.","Копии: Cassette/DesignSystem/Components/SongRow.swift:167-201 и :229-246; Cassette/Views/Main/QueueView.swift:285-313 и :322-339.","Не сломать: в QueueView нет Instant Mix (showsInstantMix: false), у SongRow isFavorite приходит параметром, у QueueView из @Query favoriteMatches: кнопка берёт isFavorite снаружи, не из сервиса.","Порядок пунктов в обоих меню сохраняется; SongContextPreview остаётся, его зовёт SongRow:252.","Тестов на контекстные меню нет (CassetteTests, CassetteUITests: grep пусто).","Из FAT10-06: те же места (ItemContextMenus.swift:117-170, SongRow.swift:166-246, QueueView.swift:284-347); экономию не складывать.","Перед FAT02-02: FavoriteMenuButton отсюда нужен меню коллекций."]},{"label":"Слито сюда","list":["FAT10-06 (Чистка кода): Контекстное меню песни в трёх копиях -> одно SongMenuItems"],"small":true},{"label":"Основание","text":"код: Cassette/DesignSystem/Components/ItemContextMenus.swift:111 Cassette/DesignSystem/Components/SongRow.swift:166 Cassette/Views/Main/QueueView.swift:284","small":true}],"images":[],"lead":"Общее меню песни написано, но не используется никем, а SongRow и QueueView держат свои копии тех же Play/Play Next/Add to Queue/Share и кнопки избранного. Правка пункта меню делается в трёх местах, одно из них мёртвое.","note":"Паттерн: мёртвый код после фичи плюс копипаст вместо общего компонента: общий модификатор сделали, потом строки пошли своими копиями, а оригинал никто не удалил. FavoriteMenuButton нужен и FAT02-02.","kind":"чистка","badge":"№4"},{"id":"FAT02-02","title":"Collection и LazyCollection меню: две копии → один модификатор","section":"now","tags":["Cassette/DesignSystem/Components/AddMusicSheet.swift…TrackSkipSwipeModifier.swift","строк 306 → 150","размер S"],"blocks":[{"label":"Как","text":"Один CollectionContextMenuModifier с полем songs: enum { loaded([DisplayableSong]), lazy(() async throws -> [DisplayableSong]) } и приватным withSongs(_:), который достаёт список (try? для lazy, пусто → выход) и логирует ошибку play. Четыре кнопки воспроизведения становятся по 3 строки через withSongs. Блок воспроизведения показывается, если не loaded([]). Избранное через FavoriteMenuButton из FAT02-01. Обе функции collectionContextMenu и lazyCollectionContextMenu остаются с тем же API и строят один модификатор, вызовы не меняются."},{"label":"Почему в волне","text":"сначала тест: меню альбома из сетки (lazy) и плейлиста (eager), видимость пунктов. Второй модификатор скопирован с заменой источника песен, 156 строк."},{"label":"Детали","list":["Cassette/DesignSystem/Components/ItemContextMenus.swift:180-310 CollectionContextMenuModifier, :312-432 LazyCollectionContextMenuModifier, :575-627 две функции-обёртки.","Не сломать: у eager меню при пустом songs пункты воспроизведения скрыты, у lazy видны всегда; Edit/Delete только у eager (onEdit/onDelete nil у lazy).","Не сломать: у lazy ошибка загрузки молча глотается (try?), ошибка play/shuffle пишется в Logger.player; playNext/addToQueue не бросают.","Вызовы: AlbumRow.swift:49, PlaylistGridCell.swift:63, PlaylistListView.swift:310 и :458 (eager); 8 мест lazy (AlbumCard, AlbumGridCell, CarouselAlbumCard, ArtistDetailView x2, HomeView x3).","Тестов нет."]},{"label":"Основание","text":"код: Cassette/DesignSystem/Components/ItemContextMenus.swift:186 Cassette/DesignSystem/Components/ItemContextMenus.swift:316 Cassette/DesignSystem/Components/ItemContextMenus.swift:579","small":true}],"images":[],"lead":"LazyCollectionContextMenuModifier почти построчно повторяет CollectionContextMenuModifier: pinRef, isFavorite, Play/Shuffle/Next/Queue, Instant Mix, пин, избранное, preview. Разница только в источнике песен.","note":"Паттерн: копипаст вместо параметра. Второй вариант сделали копией первого с заменой источника песен; детектор дублей нашёл 4 совпадающих блока по 12-37 строк внутри файла.","kind":"чистка","badge":"№5"},{"id":"FAT06-03","title":"Четыре копии группировки топов в StatsService → Dictionary(grouping:)","section":"now","tags":["Cassette/Services: и ещё 2","строк 182 → 95","размер S"],"blocks":[{"label":"Как","text":"private func events(in period:, serverId:, calendar:, limit: Int? = nil) -> [PlaybackEvent]? (один FetchDescriptor с предикатом периода, лог ошибки). private func tally(_ events:, by key: (PlaybackEvent) -> String?) -> [Tally] через Dictionary(grouping:) с duration (effectiveDuration), count, uniqueTracks и первым событием группы для названий. buildTopTracks/Albums/Artists и topTracks(forPeriod:) становятся sort по своему порядку ключей + prefix + map в entry. hasEventsInPeriod и wrappedData берут events(in:)."},{"label":"Почему в волне","text":"Ручная группировка вместо Dictionary(grouping:) в четырёх копиях, 87 строк. Покрыто WrappedAggregationTests и StatsServiceTests, риск низкий."},{"label":"Детали","list":["StatsService.swift:109-120 hasEventsInPeriod, :122-154 wrappedData, :156-199 topTracks(forPeriod:)",":252-281 buildTopTracks, :283-314 buildTopAlbums, :316-346 buildTopArtists","Не сломать порядок сортировок: треки и альбомы count>duration>key, артисты duration>count>key, topTracks(forPeriod:) duration>key; название группы берётся из первого события в порядке выборки","hasEventsInPeriod оставить на fetchCount с fetchLimit 1","Тесты: CassetteTests/WrappedAggregationTests.swift, StatsServiceTests.swift, WrappedStreakTests.swift, WrappedPlaylistServiceTests.swift"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/StatsService.swift:156 :252 :283 :316 :109 :122","small":true}],"images":[],"lead":"topTracks(forPeriod:) почти дословно повторяет buildTopTracks, треки, альбомы и артисты считаются тремя ручными циклами с if var g, выборка за период написана три раза. 180 строк ради «сгруппировать и отсортировать».","note":"Паттерн: копипаст функции под второй вызов (WrappedPlaylistService.swift:99) и ручной цикл вместо Dictionary(grouping:) из stdlib.","kind":"чистка","badge":"№6"},{"id":"FAT12-01","title":"9 копий стеклянной кнопки тулбара и 3 кнопки «Назад» → один компонент","section":"now","tags":["Cassette/Views/Platform","строк 255 → 135","размер M"],"blocks":[{"label":"Как","text":"Завести рядом (Platform/macOS) MacToolbarIconButton(systemName:, label: LocalizedStringKey, tint: Color? = .primary, role:, action:) на ~18 строк и @ToolbarContentBuilder macBackToolbarItem(show:, dismiss:) на ~12. Каждая кнопка в тулбарах Album/Playlist/Artist становится 1-3 строками (+ .disabled где есть). Ярлык меню сортировки берёт тот же label-вид. ToolbarItem и cassetteSharedBackgroundVisibility(.hidden) остаются как есть. Ветки LocalCopyState (cancel/complete/partial/none) остаются, сжимаются только тела кнопок."},{"label":"Почему в волне","text":"сначала тест: снимок тулбаров альбома и плейлиста на macOS до правки. 9 копий стеклянной кнопки и 3 «Назад», 120 строк; цвет «Назад» сверить глазами."},{"label":"Детали","list":["AlbumDetailMacOS.swift:140-217 albumToolbar: назад + 4 кнопки загрузки","PlaylistDetailMacOS.swift:224-253 sortMenu (ярлык) и :255-383 playlistToolbar: назад + 6 кнопок","ArtistDetailMacOS.swift:326-343 artistToolbar: только назад","Не сломать: help и accessibilityLabel остаются литералами в местах вызова (ключи локализации те же), у корзины role .destructive и tint .red, у «Назад» size 14 и без foregroundStyle","Тестов нет (вьюхи macOS тестами не покрыты), проверка глазами в живом запуске"]},{"label":"Основание","text":"код: Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:278-367 Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:143-212 Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:329-341","small":true}],"images":[],"lead":"Происхождение: копипаст вместо общего компонента. Одна кнопка (Image, font 13 semibold, .primary, cassetteGlassButton(28), borderless, help, accessibilityLabel) вставлена 9 раз по 11 строк, «Назад» 3 раза по 15. Правка вида = 12 правок.","note":"У «Назад» сейчас нет .foregroundStyle(.primary), у остальных есть: в компоненте tint nil = не ставить, чтобы цвет не сдвинулся.","kind":"чистка","badge":"№7"},{"id":"FAT05-04","title":"Четыре копии «удалить файлы и записи» в AudioStreamCache → purge","section":"now","tags":["Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift","строк 138 → 50","размер M"],"blocks":[{"label":"Как","text":"Один private func purge(_ op: String, tracks: (CachedTrack) -> Bool, lyrics: ((CachedLyrics) -> Bool)? = nil) async: один MainActor.run собирает filePath, удаляет записи (и лирику), save с логом op; затем цикл removeItem с логом op. invalidate, clearAll, clearAllForServer становятся вызовами в 1-3 строки; evictToFitLimit выбирает id по cachedAt и зовёт purge с ids.contains."},{"label":"Почему в волне","text":"сначала тест: invalidate, clearAll и clearAllForServer на in-memory контейнере (записи, лирика, файлы). Четыре копии с правкой фильтра, 88 строк."},{"label":"Детали","list":["Cassette/Services/Implementations/AudioStreamCache.swift:140-176 evictToFitLimit, 179-203 invalidate, 206-240 clearAll, 243-277 clearAllForServer","Кэш не больше 10 треков (maxMaxTracks), так что fetch всех записей вместо #Predicate по songId ничего не стоит","Не сломать: файл удаляется и при упавшем save (как сейчас), clearAll чистит CachedLyrics всех серверов, clearAllForServer только своего","Тестов на настоящий AudioStreamCache нет: CassetteTests/ServerServiceTests.swift:35 MockAudioStreamCache"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/AudioStreamCache.swift:140 :179 :206 :243","small":true}],"images":[],"lead":"evictToFitLimit, invalidate, clearAll, clearAllForServer по одной схеме: MainActor.run за путями, removeItem с do/catch, второй MainActor.run с delete и save, в clearAll* то же для CachedLyrics. 138 строк, разница в фильтре и логе.","note":"Паттерн: копипаст метода с правкой фильтра вместо параметра. Сейчас треки и лирика сохраняются двумя save; при одном save сбой откатит оба, для кэша это приемлемо.","kind":"чистка","badge":"№8"},{"id":"FAT05-03","title":"Ручные очереди по 3 в download(album:/playlist:) → BulkDownload.run","section":"now","tags":["Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift","строк 77 → 14","размер M"],"blocks":[{"label":"Как","text":"В download(album:) заменить 554-585 на let succeeded = await BulkDownload.run(songs, serverId: serverId, using: self); в download(playlist:) 651-677 на await BulkDownload.run(...) (успехи там и так считаются по downloadedSongIds). Блоки обложки 587-595 и 682-690 свести в private func persistOfflineCover(_ id: String?, owner: String) async -> String?. Файл BulkDownload.swift можно перенести из ViewModels в Services, раз им пользуется сервис."},{"label":"Почему в волне","text":"сначала тест: download(album:) на моке, лимит 3 и счёт успехов. BulkDownload уже написан копией этого цикла, альбом и плейлист на него не переведены."},{"label":"Детали","list":["Cassette/Services/Implementations/DownloadService.swift:554-585 (альбом), 651-677 (плейлист): итератор и два одинаковых addTask","Оригинал: Cassette/ViewModels/BulkDownload.swift:34-57, его комментарий сам ссылается на лимит download(album:)","DownloadService.swift:587-595 и 682-690: одинаковая best-effort загрузка обложки","Лог отказа трека станет «Bulk download failed for id» вместо «Failed song in album»; download(song:) уже пишет ту же ошибку на :402","Тестов на настоящий fan-out нет: AlbumDetailOfflineTests.swift:81 и PlaylistDetailOfflineTests.swift:74 это моки"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/DownloadService.swift:554 :651 :587 :682 Cassette/ViewModels/BulkDownload.swift:34","small":true}],"images":[],"lead":"Ограниченная параллельность (3 загрузки) написана руками дважды, в каждой копии тело addTask ещё и продублировано. Та же логика уже есть в BulkDownload.run. Плюс одинаковые блоки скачивания обложки в обоих методах.","note":"Паттерн: копипаст вместо общего компонента. BulkDownload позже написан копией цикла альбома, а альбом и плейлист на него не переведены. healMissingCovers:203 и LibraryService:199 повторяют тот же цикл для других типов.","kind":"чистка","badge":"№9"},{"id":"FAT09-04","title":"Две одинаковые ветки списка загрузок macOS/iOS → один список","section":"now","tags":["Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift","строк 141 → 80","размер M"],"blocks":[{"label":"Как","text":"Оставить один downloadedList (тело iOS-ветки), убрать #if в body. miniPlayerBottomMargin уже no-op на macOS (MiniPlayerBottomMargin.swift:53), поэтому без гейта; .safeAreaInset с AlphabetJumpBar обернуть в #if os(iOS), чтобы macOS не получил новую полосу. Удалить downloadedListMacOS целиком."},{"label":"Почему в волне","text":"сначала тест: снимок вкладки «Загрузки» на iOS и macOS. Две почти одинаковые ветки списка, 61 строка; полосу A-Z оставить только на iOS."},{"label":"Детали","list":["Cassette/Views/Browse/DownloadedView.swift:63-67 #if в body, :71-129 downloadedListMacOS, :131-203 downloadedListiOS","Не сломать: .id(display.id) на альбомах нужен scrollTo из алфавитной полосы; на macOS полосы быть не должно","Тестов нет; проверить вкладку «Загрузки» на iOS и macOS (RootViewMacOS.swift:371)"]},{"label":"Основание","text":"код: Cassette/Views/Browse/DownloadedView.swift:73 Cassette/Views/Browse/DownloadedView.swift:132","small":true}],"images":[],"lead":"Паттерн: параллельная macOS-копия iOS-вью. downloadedListMacOS и downloadedListiOS совпадают строка в строку (58 строк), отличаются только хвостовыми модификаторами; правка строки альбома или плейлиста делается дважды.","kind":"чистка","badge":"№10"},{"id":"FAT10-03","title":"Копия свайп-скипа и play/pause в мини-плеере -> trackSkipSwipe","section":"later","tags":["Код целиком","строк 184 → 93","размер S"],"blocks":[{"label":"Как","text":"TrackSkipSwipeModifier: добавить параметры isEnabled и swipeThreshold (мини-плеер 100, по умолчанию 80). MiniPlayerAccessoryView: убрать dragOffset, isAnimatingSwipe, пороги, offset/opacity, swipeSkipGesture, commitSwipe, bounceback; вместо них .trackSkipSwipe(playerState:, isEnabled: isAvailable && !isLiveStream, swipeThreshold: 100). Снять неиспользуемые параметры audioFormat и isLiveStream у inlineBar/expandedBar. Play/pause в MiniPlayerAccessoryView, PlaybackControlsView и WavePlayingElsewhereRow: тело Task -> PlaybackCommandOrigin.$current.withValue(.ui) { await svc.togglePlayPause() }."},{"label":"Почему отложено","text":"91 строка копии свайп-скипа, но жест без тестов и пороги разные; связан с FAT10-01 через TrackSkipSwipeModifier."},{"label":"Детали","list":["Копия: MiniPlayerAccessoryView.swift:13-17, 58-59, 62, 221-282; оригинал DesignSystem/Components/TrackSkipSwipeModifier.swift:9-70, единственный вызов FullPlayerView.swift:601 (ветка только macOS).","Play/pause: MiniPlayerAccessoryView.swift:190-201, FullPlayerView.swift:1301-1310, Wave/WavePlayingElsewhereRow.swift:88-97; готовое PlayerService.swift:1195 togglePlayPause.","Не сломать: модификатор сбрасывает offset при смене трека (у мини-плеера этого нет, вреда нет); порядок offset -> opacity -> gesture тот же; тег .ui для журнала аудиосессии сохраняется.","Тестов на жест и кнопки нет; PlayerBufferingTests про состояние буфера, не про вью.","togglePlayPause читает состояние в момент нажатия, а копии берут снимок вида: на поведение не влияет, но это не буквальная замена."]},{"label":"Основание","text":"код: Cassette/Views/Main/MiniPlayerAccessoryView.swift:221 Cassette/DesignSystem/Components/TrackSkipSwipeModifier.swift:9 Cassette/Services/Implementations/PlayerService.swift:1195","small":true}],"images":[],"lead":"Мини-плеер несёт 70 строк копии TrackSkipSwipeModifier, а сам модификатор зовётся лишь из мёртвой macOS-ветки плеера, где он no-op. Play/pause с PlaybackCommandOrigin написан руками трижды при готовом togglePlayPause.","note":"Паттерн: копипаст вместо общего компонента и ручная реализация того, что уже есть в кодбазе. Если берётся только FAT10-01, TrackSkipSwipeModifier станет мёртвым целиком: тогда удалить его, а не эту копию.","kind":"чистка"},{"id":"FAT12-02","title":"Транспорт, скраббер, избранное в трёх плеерах macOS → общие куски","section":"later","tags":["Cassette/Views/Platform","строк 433 → 205","размер M"],"blocks":[{"label":"Как","text":"Новый файл Platform/macOS/MacPlayerControls.swift: MacPlayerScrubber (свой isScrubbing/localScrubPosition, цвета, высоты, метки времени через Duration.formatted как в ScrubberTimeLabels), MacTransportControls (размеры, accent, показывать ли shuffle/repeat, enabled), volumeSymbol(volume:muted:), toggleSongFavorite(container:) async throws -> Bool. Play/pause везде через playerService.togglePlayPause(). Фоны: cassetteGlassCapsule() из GlassButtonModifier.swift:31, для скругления railGlass(in:) из RailView переезжает туда же как cassetteGlass(in:)."},{"label":"Почему отложено","text":"Самый крупный остаток (228 строк), но три плеера macOS без тестов и перенос стекла на контент меняет вид: отдельный заход с проверкой глазами."},{"label":"Детали","list":["BottomPlayerBar.swift:70-79 фон, :181-203 скраббер, :262-346 транспорт и play/pause, :379-384 иконка громкости, :473-501 избранное","MiniPlayerWindowView.swift:59-68 фон, :115-193 транспорт, play/pause, скраббер, :197-200 artistLine (копия BottomPlayerBar.swift:49-53)","FullPlayerExpandedView.swift:63-68 громкость, :172-222 два фона, :471-590 скраббер, транспорт, play/pause, :746-771 timeString и избранное","RootViewMacOS.swift:283-304 избранное ⌘L и play/pause; RailView.swift:588-600 railGlass; оригинал togglePlayPause PlayerService.swift:1195","Не сломать: в баре prev/next гаснут по hasContent (радио), в мини и полном по noTrack; ⌘L показывает тост, бар и полный плеер только логируют","Тестов нет на эти вьюхи; PlayerService.togglePlayPause покрыт тем же путём, что Wave (WaveScreen.swift:83)"]},{"label":"Основание","text":"код: Cassette/Views/Platform/macOS/BottomPlayerBar.swift:181 Cassette/Views/Platform/macOS/MiniPlayerWindowView.swift:171 Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:473 Cassette/Services/Implementations/PlayerService.swift:1195 Cassette/DesignSystem/Components/GlassButtonModifier.swift:31","small":true}],"images":[],"lead":"Происхождение: три параллельных плеера писались копией друг друга плюс ручная реализация готового. Скраббер с isScrubbing 3 раза, prev/play/next 3 раза, play/pause руками 4 раза при готовом togglePlayPause(), избранное 3 раза, стекло 4.","note":"Стекло: сейчас glassEffect висит на Capsule в .background, cassetteGlassCapsule вешает его на сам контент. Визуально должно совпасть, но проверить на macOS 26 и 15 глазами.","kind":"чистка"},{"id":"FAT02-04","title":"AddMusicSheet: 5 одинаковых загрузчиков списков → один generic","section":"later","tags":["Cassette/DesignSystem/Components/AddMusicSheet.swift…TrackSkipSwipeModifier.swift","строк 322 → 220","размер M"],"blocks":[{"label":"Как","text":"Приватный AddMusicLoadedList\u003cItem: Identifiable, Content: View>(title:, emptyText:, load: (LibraryService) async throws -> [Item], content:) с общей фазой, логом и .task. AddMusicSongPicker, AddMusicAlbumList, AddMusicArtistList, AddMusicPlaylistList становятся вызовами с замыканием загрузки и ForEach. Секцию «Add all» вынести в AddMusicAddAllSection(songs:, title:), её используют SongPicker, ArtistAlbumList, Downloads. AddMusicSongRow рисует AddMusicCoverRow плюс иконку справа. AddMusicArtistAlbumList (два запроса) и Downloads (@Query) остаются своими видами, но на общих кусках."},{"label":"Почему отложено","text":"102 строки, generic-список в AddMusicSheet; цена M и разные .task(id:) у уровней, тестов на виды нет."},{"label":"Детали","list":["Cassette/DesignSystem/Components/AddMusicSheet.swift:205-243 AddMusicSongRow, :245-299 SongPicker, :301-345 AlbumList, :347-383 ArtistList, :385-437 ArtistAlbumList, :439-476 PlaylistList, :478-507 Downloads, :574-593 CoverRow.","Не сломать: SongPicker грузит по .task(id: source), остальные по .task; у ArtistAlbumList allSongs через try? и не влияет на фазу; у Search свой debounce, его не трогать.","AddMusicSelection, AddMusicCommitter и маршруты не трогаются.","Тесты: CassetteTests/PlaylistSortAddMusicTests.swift проверяет только порядок в коммите; виды списков тестами не покрыты."]},{"label":"Основание","text":"код: Cassette/DesignSystem/Components/AddMusicSheet.swift:279 Cassette/DesignSystem/Components/AddMusicSheet.swift:330 Cassette/DesignSystem/Components/AddMusicSheet.swift:372 Cassette/DesignSystem/Components/AddMusicSheet.swift:465","small":true}],"images":[],"lead":"Каждый список выбора заново пишет @State items + phase, guard libraryService, do/catch с логом и .failed, List с AddMusicPhaseView, title и .task. Кнопка «Add all (N)» скопирована трижды, строка песни повторяет AddMusicCoverRow.","note":"Паттерн: копипаст вместо общего компонента. Каждый уровень навигации написан копией предыдущего с заменой одного вызова сервиса; generic-список в SwiftUI здесь стоит ~35 строк.","kind":"чистка"},{"id":"FAT14-01","title":"Прототип курса A/B/C → оставить вид A, убрать B, C и переключатель","section":"later","tags":["Код целиком","строк 218 → 7","размер S"],"blocks":[{"label":"Как","text":"Происхождение: заготовка на выбор, не убранная после выбора (комментарий в WaveBlockVariants.swift:4 сам просит удалить). Удалить enum WaveBlockVariant, WavePhoneStartBlock с WaveGlassButton, WaveCourseMenu (B), WaveCourseToolbar (C). WaveScreen.swift:433 зовёт WavePhoneStartButton напрямую. В PhonePlayerView плашка без проверки вида, ветка NavigationStack для C уходит; в WavePlayerTools ветка меню B уходит. В MainTabView showsCoursePlaque = isPhoneWaveTab, ветка C в waveTab уходит. Остаются WaveCourseText и WaveCourseMiniPlayer (A)."},{"label":"Почему отложено","text":"Не жир, а открытый прототип: ждёт выбора Севы A/B/C (WaveBlockVariants.swift:4). После выбора 211 строк уходят за час."},{"label":"Детали","list":["Cassette/Views/Wave/WaveBlockVariants.swift:3-17 enum, :69-115 WavePhoneStartBlock и WaveGlassButton, :247-292 WaveCourseMenu, :294-372 WaveCourseToolbar.","Cassette/Views/Wave/WavePlayerViews.swift:34-46 плашка и NavigationStack для C, :137-146 меню B; комментарий :5.","Cassette/Views/Main/MainTabView.swift:47 showsCoursePlaque, :158-164 ветка C; WaveScreen.swift:433 вызов; комментарий WaveCourseViews.swift:4.","Не сломать: плашку A в таббаре (iOS 26 bottomAccessory и iOS 18 safeAreaInset) и в полном плеере, «Карта курса» через openWaveCourse из меню «…» (PlayerTrackMenu whyThisTrack).","Тесты: CassetteTests/WaveMapSnapshotTests.swift:91 рисует WaveCourseMiniPlayer (A); на B и C тестов нет."]},{"label":"Основание","text":"код: Cassette/Views/Wave/WaveBlockVariants.swift:4 «После выбора лишние виды и переключатель удалить», :15-16 по умолчанию .a; git d4c0d2b (28.11) добавил три вида, записанного выбора в docs нет","small":true}],"images":[],"lead":"Три вида курса на iPhone живут в коде с 28.11 ради выбора, переключатель `-waveBlockVariant` всегда даёт A. Меню B и панель C (~130 строк) никто не видит и тесты не проверяют, а правка курса делается в трёх местах.","note":"Нужен выбор Севы: карточка исходит из A (вид по умолчанию). Выберет B или C, карточка та же наоборот, экономия близкая. Аргумент запуска `-waveBlockVariant` больше нигде не используется (скрипты, тесты).","kind":"чистка"},{"id":"FAT10-05","title":"Две карточки Главной -> одна, офлайн-песни через localAlbumData","section":"later","tags":["Cassette/Views: Browse/SongsListView.swift, Discover, Main","строк 179 → 75","размер S"],"blocks":[{"label":"Как","text":"Оставить одну private struct HomeCollectionCard(kind: album/playlist, itemId, name, subtitle, coverArtId, destination, namespace?). Песни для меню: онлайн album(id:)/playlist(id:) как сейчас у закреплённых, офлайн container.downloadService.localAlbumData(albumId:serverId:)?.songs и localPlaylistData(...)?.songs с активным сервером. pinnedSection строит destination из PinnedItem (нынешний homeNavDestination), recentlySection уже строит dest. HomeDownloadedItemCard удалить."},{"label":"Почему отложено","text":"104 строки, но меняет выборку (фильтр по serverId) и HomeView правят невлитые ветки design/lib-a и lib-b."},{"label":"Детали","list":["Копии: HomeView.swift:416-516 (HomePinnedCard), 653-730 (HomeDownloadedItemCard); офлайн-выборка дважды: 486-510 и 705-726.","Оригинал выборки: Services/Implementations/DownloadService.swift:263 localAlbumData, :335 localPlaylistData (тот же порядок по trackNumber и songIds).","Не сломать: zoom-источник только у закреплённых (hasZoomSource), закреплённые сначала пробуют сервер, недавние загрузки только диск; favoriteType .album только для альбомов.","Тестов на HomeView нет."]},{"label":"Основание","text":"код: Cassette/Views/Main/HomeView.swift:418 Cassette/Views/Main/HomeView.swift:655 Cassette/Services/Implementations/DownloadService.swift:263","small":true}],"images":[],"lead":"Две карточки Главной почти одинаковы: обложка или PlaylistCoverThumbnail, подпись, загрузка обложки для превью, lazyCollectionContextMenu. Обе руками выбирают офлайн-песни из SwiftData, хотя DownloadService это уже умеет.","note":"Паттерн: копипаст вместо общего компонента плюс ручная реализация того, что есть в сервисе. Отличие: сервис фильтрует по serverId, текущий код нет; на одном сервере одинаково, на нескольких это исправление.","kind":"чистка"},{"id":"FAT05-01","title":"NowPlayingService.update: копии публикации info → два помощника","section":"later","tags":["Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift","строк 167 → 70","размер M"],"blocks":[{"label":"Как","text":"Ввести static info(for:) (title, rate, defaultRate, artist; для радио флаг IsLiveStream, иначе elapsed, duration, album), static publish(_ fields:, merge:, fallback:, rate:) с одним MainActor.run (merge в текущий nowPlayingInfo, playbackState на macOS по rate), artwork(for:) (кэш hero, иначе artworkLoader для не-радио) и postNowPlaying(_:) для Discord. update() становится тремя шагами: позиционный merge, новый трек или радио, артворк. pushPosition и pushPlaybackRate тоже через publish."},{"label":"Почему отложено","text":"97 строк, но настоящий NowPlayingService тестами не покрыт, а ветки радио и macOS легко перепутать."},{"label":"Детали","list":["Cassette/Services/Implementations/NowPlayingService.swift:154-296 update(with:); повтор из карты: 174-186 = 258-264","NowPlayingService.swift:300-324 pushPosition, pushPlaybackRate: тот же блок MainActor.run","Не сломать: у радио на macOS playbackState всегда .playing (передать rate 1), у радио нет elapsed, duration, album; позиционный апдейт мерджит, новый трек строит info с нуля","pushPlaybackRate молчит при nowPlayingInfo == nil: guard сохранить","Тестов на настоящий NowPlayingService нет: CassetteTests/InterruptionNowPlayingRateTests.swift подменяет его шпионом NowPlayingSpy"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/NowPlayingService.swift:154 :167 :187 :206 :251 :272 :287 :302 :315","small":true}],"images":[],"lead":"update() на 143 строки: словарь info собран 3 раза, блок MainActor.run с nowPlayingInfo и playbackState повторён 7 раз (ещё 2 в pushPosition/pushPlaybackRate), мердж артворка 3 раза, Discord RPC 3 раза. Новое поле правится в трёх ветках.","note":"Паттерн: копипаст ветки при каждой новой фиче (радио, потом Discord RPC, потом macOS playbackState) вместо общего помощника. updateRemoteCommandsAvailability в ветке радио переедет в начало, для системы порядок не важен.","kind":"чистка"},{"id":"FAT09-02","title":"Поток выбора фото обложки в двух листах → один модификатор","section":"later","tags":["Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift","строк 151 → 72","размер S"],"blocks":[{"label":"Как","text":"Вынести в DesignSystem/Components один ViewModifier, например .coverPhotoPicker(isPresented:image:title:allowsRemove:), под #if os(iOS): внутри свои @State (showImagePicker, showCamera, showFilePicker, imageToCrop), confirmationDialog, два ImagePickerController, SquareCropView, fileImporter и presentCrop. Снаружи остаются только pendingImage и showImageOptions. Заодно убрать мёртвый hasPhoto и одинаковые showsPhotoOption/photoPreviewImage (дефолт showsPhotoOption в PlaylistCoverCarousel сделать платформенным)."},{"label":"Почему отложено","text":"79 строк, поток фото держится на задержках asyncAfter между fullScreenCover: проверять только руками на iOS."},{"label":"Детали","list":["Cassette/Views/Browse/CreatePlaylistSheet.swift:24-31, :73-118, :158-189 (hasPhoto :158 нигде не читается)","Cassette/Views/Browse/PlaylistDetailView.swift:97-104, :299-332, :658-672, :853-860","Различия сохранить параметрами: заголовок «Add Cover Art» и кнопка «Remove Image» только в создании","Задержки asyncAfter 0.3/0.4 это обход последовательных fullScreenCover, переносить как есть. Тестов нет, проверка руками на iOS"]},{"label":"Основание","text":"код: Cassette/Views/Browse/CreatePlaylistSheet.swift:74 Cassette/Views/Browse/PlaylistDetailView.swift:301 Cassette/Views/Browse/EditPlaylistSheet.swift:122","small":true}],"images":[],"lead":"Паттерн: копипаст вместо общего компонента. Диалог «Cover Art», три fullScreenCover, fileImporter, presentCrop с задержками и шесть @State повторены в CreatePlaylistSheet и PlaylistDetailView (третья копия в мёртвом EditPlaylistSheet).","note":"Считано без EditPlaylistSheet (уходит в FAT09-01). Если FAT09-01 не берут, третья копия тоже переходит на модификатор.","kind":"чистка"},{"id":"FAT09-03","title":"Кнопка загрузки героя альбома и плейлиста → один компонент","section":"later","tags":["Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift","строк 128 → 60","размер S"],"blocks":[{"label":"Как","text":"Добавить в DesignSystem/Components HeroDownloadButton: enum состояния (notDownloaded, partiallyDownloaded, fullyDownloaded) со static state(for songs: [DisplayableSong]), параметры isLoaded, isDownloading, tint и замыкания onDownload, onDownloadMissing, onDelete, onCancel. Внутри один helper для 44pt glass-иконки вместо пяти копий Image+font+foregroundStyle+cassetteGlassButton. В AlbumDetailView и PlaylistDetailView оставить по одному вызову; ветка mode == .downloadedOnly с корзиной остаётся в альбоме."},{"label":"Почему отложено","text":"68 строк, кнопка загрузки героя; следом могут перейти macOS-копии из FAT12."},{"label":"Детали","list":["Cassette/Views/Browse/AlbumDetailView.swift:551-597 свитч, :419-428 downloadState, :631-637 AlbumDownloadState","Cassette/Views/Browse/PlaylistDetailView.swift:930-976 свитч, :591-600 downloadState, :1036-1042 PlaylistDownloadState (associated values downloaded/total не читаются)","Не сломать: disabled(vm.songs.isEmpty) только у notDownloaded, haptic heavy перед алертом удаления, заглушка 0.4 при vm == nil","Тестов на вью нет; макOS-копии этой логики в AlbumDetailMacOS.swift:189 и PlaylistDetailMacOS.swift:341 (срез FAT12) могут перейти следом"]},{"label":"Основание","text":"код: Cassette/Views/Browse/AlbumDetailView.swift:563 Cassette/Views/Browse/PlaylistDetailView.swift:942","small":true}],"images":[],"lead":"Паттерн: копипаст между параллельными экранами. Свитч «скачать / докачать / удалить / отмена / заглушка», downloadState() и enum состояния скопированы в Album и Playlist почти байт в байт; правка иконки или логики идёт в двух местах.","kind":"чистка"},{"id":"FAT10-07","title":"13 копий «if fav unstar else star» -> один setFavorite","section":"later","tags":["Код целиком","строк 65 → 19","размер S"],"blocks":[{"label":"Как","text":"В FavoritesServiceProtocol.swift добавить extension FavoritesServiceProtocol { func setFavorite(_ on: Bool, itemType: FavoriteType, itemId: String) async throws { on ? star : unstar } }. Расширение, а не требование протокола: моки в тестах (WaveFakeFavorites и др.) не меняются. Каждую копию заменить одной строкой try? await svc.setFavorite(!fav, itemType:, itemId:), сохраняя try? или do/catch, как было на месте."},{"label":"Почему отложено","text":"Класс на 13 мест, но 5 из них уходят с FAT02-01 и FAT02-02; остаток около 30 строк."},{"label":"Детали","list":["Места: SongRow.swift:234, SongSwipeActions.swift:66, ItemContextMenus.swift:162, :277, :411, AlbumDetailView.swift:290, ArtistDetailView.swift:354, QueueView.swift:327, FullPlayerView.swift:870.","Ещё: Platform/macOS/RootViewMacOS.swift:287, BottomPlayerBar.swift:492, FullPlayerExpandedView.swift:762, Services/Implementations/NowPlayingService.swift:334.","Не сломать: значение fav захватывается до Task (как сейчас), isFavorite.toggle() после успеха в macOS-вью остаётся.","Тесты: моки FavoritesServiceProtocol в CassetteTests/WaveModelTests.swift:119 не затрагиваются.","Тот же toggleSongFavorite есть в FAT12-02 (BottomPlayerBar, FullPlayerExpandedView, RootViewMacOS)."]},{"label":"Основание","text":"код: Cassette/Views/Main/FullPlayerView.swift:870 Cassette/Views/Main/QueueView.swift:327 Cassette/DesignSystem/Components/SongRow.swift:234 Cassette/Services/Implementations/FavoritesService.swift:39","small":true}],"images":[],"lead":"Переключение избранного написано руками в 13 местах одним и тем же if/else с двумя вызовами сервиса. Шум в каждом меню и кнопке, а правка (например, тост на ошибку) потребует обойти все 13.","note":"Паттерн: однотипное ветвление вместо одного хелпера после десятого повтора. Срез FAT10 владеет двумя копиями из 13, остальные в FAT02, FAT05, FAT09, FAT12.","kind":"чистка"},{"id":"FAT02-06","title":"Меню и удаление плейлиста в строке и ячейке → один модификатор","section":"later","tags":["Код целиком","строк 95 → 52","размер S"],"blocks":[{"label":"Как","text":"Модификатор OnlinePlaylistActions(playlist:, onActionCompleted:) в PlaylistGridCell.swift (или рядом): внутри @Query с предикатом в init, @State coverImage и showDeleteConfirm, .task, .collectionContextMenu(..., onDelete:), .deletePlaylistConfirmation и Task с deletePlaylist, тостами и логом. Строка и ячейка оставляют только свою вёрстку и вызывают .onlinePlaylistActions(playlist, onActionCompleted:); их ручные init уходят."},{"label":"Почему отложено","text":"43 строки, два среза нашли одно и то же; тестов на удаление нет, проверять руками в списке и сетке."},{"label":"Детали","list":["Cassette/DesignSystem/Components/PlaylistGridCell.swift:20-33 и :60-88.","Cassette/Views/Browse/PlaylistListView.swift:276-290 и :307-343 (OnlinePlaylistRow).","Не сломать: список обновляется (onActionCompleted) только после успешного удаления; комментарии о порядке из PlaylistListView:326-334 перенести.","PlaylistDetailView:833 и PlaylistDetailMacOS:215 удаляют иначе (in place), их не трогать.","Тестов нет."]},{"label":"Слито сюда","list":["FAT09-08 (Чистка кода): Меню и удаление плейлиста в строке и ячейке → один модификатор"],"small":true},{"label":"Основание","text":"код: Cassette/DesignSystem/Components/PlaylistGridCell.swift:60 Cassette/Views/Browse/PlaylistListView.swift:307","small":true}],"images":[],"lead":"PlaylistGridCell и OnlinePlaylistRow держат одинаковые @Query downloadedMatches, init ради предиката, coverImage, .task обложки, collectionContextMenu и обработчик удаления с тостами. Тексты ошибок правятся в двух местах.","note":"Паттерн: копипаст при добавлении второго вида. Комментарий в PlaylistGridCell:13 прямо говорит, что ячейка несёт меню и удаление строки: их скопировали вместо выноса.","kind":"чистка"},{"id":"FAT09-05","title":"Свои строки песен с живыми загрузками → PlaylistSongRows","section":"later","tags":["Код целиком","строк 78 → 19","размер S"],"blocks":[{"label":"Как","text":"В FavoritesView.songsSection вызвать PlaylistSongRows(songs:serverId:downloadingIds:onTap:onDownload:onRemoveDownload:onAddToPlaylist:) с теми же замыканиями, без onRemove (ветка без onDelete). Удалить private struct FavoriteSongRows. Вызов остаётся той же длины."},{"label":"Почему отложено","text":"59 строк, но звезда в избранном станет живой вместо константы: мелкая смена поведения, решить при показе."},{"label":"Детали","list":["Cassette/Views/Browse/FavoritesView.swift:230-288 FavoriteSongRows удалить, :137-155 вызов переключить","Оригинал: Cassette/Views/Browse/PlaylistDetailView.swift:1048 PlaylistSongRows (уже используют ArtistBestOfView.swift:119 и PlaylistDetailMacOS.swift:145)","Разница: isFavorite берётся из @Query FavoriteRecord вместо константы true (в избранном все строки со звездой, после снятия звезды значок гаснет сразу) и строка получает listRowBackground(Color.clear) в plain List","Тестов нет; та же замена возможна для SongsListRows в SongsListView.swift:236 (срез FAT10)","Из FAT10-08: SongsListRows (SongsListView.swift:283-346) не трогать без параметра: ForEach по индексам и без .id() нужны A-Z и библиотеке на 200k песен."]},{"label":"Слито сюда","list":["FAT10-08 (Чистка кода): SongsListRows и FavoriteSongRows: одна вью строк с живыми загрузками"],"small":true},{"label":"Основание","text":"код: Cassette/Views/Browse/FavoritesView.swift:235 Cassette/Views/Browse/PlaylistDetailView.swift:1048","small":true}],"images":[],"lead":"Паттерн: своя копия существующего компонента. FavoriteSongRows повторяет PlaylistSongRows (тот же @Query DownloadedTrack по serverId, те же downloadAction/removeAction, SongRow, songSwipeActions); это уже четвёртая версия «живых» строк.","note":"Поведение почти то же: звезда в строке теперь живая, а не константа. Если судья считает это изменением, карточку снять.","kind":"чистка"},{"id":"FAT12-04","title":"Похожие исполнители и playAll скопированы из iOS → общие компоненты","section":"later","tags":["Код целиком","строк 143 → 86","размер S"],"blocks":[{"label":"Как","text":"Вынести SimilarArtistsSection(vm:, horizontalPadding:, onOutOfLibraryTap:) в ArtistDetailView.swift рядом с ArtistBioView (там уже прецедент «Shared by the iOS and macOS artist screens»). Вынести playArtistTracks(artistId:, shuffle:, container:) async с fetchAllTracks и двумя catch. iOS оставляет свою офлайн-ветку перед вызовом, macOS свою обвязку isPlayLoading. Обе копии секции и оба тела playAll удалить."},{"label":"Почему отложено","text":"57 строк, секция похожих исполнителей скопирована из iOS в macOS; прецедент общего вида уже есть (ArtistBioView)."},{"label":"Детали","list":["ArtistDetailMacOS.swift:163-216 similarArtistsSection (padding 32, плюс .padding(.bottom, 32)), :304-322 playAll(shuffle:)","ArtistDetailView.swift:724-775 similarArtistsSection (padding CassetteSpacing.m), :696-713 playAll с офлайн-веткой","Не сломать: тексты тостов те же ключи локализации; iOS играет только перемешанно, macOS и по порядку","Тестов нет на вьюхи; fetchAllTracks и artistTracksUnavailable не меняются"]},{"label":"Основание","text":"код: Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:166 Cassette/Views/Browse/ArtistDetailView.swift:727 Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:306 Cassette/Views/Browse/ArtistDetailView.swift:696","small":true}],"images":[],"lead":"Происхождение: параллельная macOS-копия iOS-вью. Секция похожих исполнителей (скелетон, NavigationLink, SimilarArtistCell) повторена построчно, разница только в отступах; playAll с теми же текстами ошибок тоже. Копии уже разъехались.","kind":"чистка"},{"id":"FAT05-05","title":"Две копии CIAreaAverage и гидрации в DominantColorExtractor","section":"later","tags":["Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift","строк 109 → 52","размер S"],"blocks":[{"label":"Как","text":"Оставить один nonisolated static func averagePacked(_ image:, bottomStrip: Bool = false, context: CIContext) -> Int?; packedAverageColor зовёт его с локальным контекстом, extract с ciContext и unpack. Гидрацию сделать static func load(_ key:) -> [String: Color] через compactMapValues { ($0 as? Int).map(unpack) }. persist и remove свести в updatePersisted(_ key:, _ packed: Int?)."},{"label":"Почему отложено","text":"57 строк, копия CIAreaAverage прямо помечена «Mirrors extract(from:)»; тестов нет."},{"label":"Детали","list":["Cassette/Services/Implementations/DominantColorExtractor.swift:148-182 packedAverageColor, 224-263 extract: одинаковые cgImage, CIVector, CIFilter, render","DominantColorExtractor.swift:48-67 init с двумя циклами, 212-222 persistColor и removePersistedColor","Не сломать: bottomStrip берёт нижние 20% (у CIImage origin снизу), ключ v3, формат 0xRRGGBB","Тестов на DominantColorExtractor нет (grep по CassetteTests пуст)"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/DominantColorExtractor.swift:148 :224 :48 :212","small":true}],"images":[],"lead":"packedAverageColor (35 строк) повторяет extract (40 строк) строка в строку, разница в высоте полосы и CIContext. init дважды руками разворачивает словарь UserDefaults, persistColor и removePersistedColor две копии read-modify-write.","note":"Паттерн: off-main версия сделана копией существующего метода (в комментарии прямо «Mirrors extract(from:)») вместо выноса общего static.","kind":"чистка"},{"id":"FAT09-06","title":"bodyColor и загрузка цвета темы в 4 вью → PlaylistTheme + хелпер","section":"later","tags":["Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift","строк 101 → 47","размер M"],"blocks":[{"label":"Как","text":"Добавить в DesignSystem/Theming/PlaylistTheme.swift var bodyColor (dominantColor, иначе системный фон) и заменить им пять копий. Добавить один async-хелпер (extension DominantColorExtractor или функция в Theming) resolveThemeColor(coverArtId:cache:bottomStrip:apply:), который берёт кэш без анимации, иначе грузит через ArtworkImageCache и применяет с easeIn 0.2. В Album, Playlist, Artist, ArtistBestOf .task(id:) сводится к вызову хелпера; гард gradientSpec в Playlist остаётся у вызова."},{"label":"Почему отложено","text":"54 строки, bodyColor в пяти местах; цена M, bodyColor можно закрыть юнит-тестом PlaylistTheme."},{"label":"Детали","list":["bodyColor: PlaylistDetailView.swift:133-140, AlbumDetailView.swift:120-127, ArtistDetailView.swift:66-75, ArtistBestOfView.swift:35-42, DesignSystem/Theming/PlaylistThemedBackground.swift:32,106-112","Цвет: PlaylistDetailView.swift:419-430 и :583-589, AlbumDetailView.swift:377-387 и :411-417, ArtistDetailView.swift:162-169 и :376-382, ArtistBestOfView.swift:93-101","Не сломать: Artist и BestOf берут bottomStripColor, Album и Playlist dominantColor; кэш применяется без анимации, свежий цвет с анимацией","Тестов на вью нет; PlaylistTheme чистый тип, можно проверить юнит-тестом bodyColor"]},{"label":"Основание","text":"код: Cassette/Views/Browse/AlbumDetailView.swift:120 Cassette/Views/Browse/PlaylistDetailView.swift:133 Cassette/Views/Browse/ArtistDetailView.swift:66 Cassette/Views/Browse/ArtistBestOfView.swift:35","small":true}],"images":[],"lead":"Паттерн: копипаст вместо свойства общего типа. bodyColor с #if UIKit/AppKit фоном скопирован 5 раз, связка «кэш цвета, иначе загрузить обложку и анимировать» 4 раза; PlaylistTheme создан как общий движок темы, но этого не держит.","note":"Тернарник theme.isThemed ? (theme.isLight ? .light : .dark) : nil повторён 7 раз; свойство theme.colorScheme его уберёт, но строк почти не сэкономит.","kind":"чистка"},{"id":"FAT06-02","title":"3 сборки NowPlayingSnapshot, 2 fade-цикла, logDescription → по одной","section":"later","tags":["Cassette/Services: и ещё 2","строк 100 → 49","размер S"],"blocks":[{"label":"Как","text":"1) private func trackSnapshot(_ song:, duration:, position:, rate:, artwork: (URL?, [String: String])? = nil) -> NowPlayingSnapshot для startPlayback, prepareCurrentTrackForRestoration и pushPositionSnapshot (без artwork URL и coverArtId nil, как сейчас в push); радио-снимок оставить. 2) Один rampVolume(duration:, phase:, base: @escaping () -> Float) -> Task: fade-out передаёт стартовую громкость, fade-in передаёт { self.restoredVolume } и ставит финал и логи. 3) Удалить RouteChangeReason.logDescription, в handleRouteChange звать AudioSessionLog.describe(routeChangeReason: reason.rawValue)."},{"label":"Почему отложено","text":"51 строка в PlayerService: самом горячем сервисе (48 коммитов), лучше отдельным заходом с его тестами."},{"label":"Детали","list":["снимки: PlayerService.swift:486-499, :1768-1781, :2595-2608 (радио :581-594 не трогать)","fade: :2155-2169 и :2171-2193; лог причины: :2809 и удаляемый :2906-2924, оригинал Cassette/Utilities/AudioSessionDiagnostics.swift:97","Не сломать: fade-in перечитывает restoredVolume на каждом тике (слайдер во время fade), fade-out берёт громкость один раз","Тесты: CassetteTests/CrossfadePreloadTests.swift (crossfadeVolume), InterruptionNowPlayingRateTests.swift; на logDescription тестов нет"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/PlayerService.swift:486 :1768 :2595 :2155 :2173 :2906 Cassette/Utilities/AudioSessionDiagnostics.swift:97","small":true}],"images":[],"lead":"NowPlayingSnapshot трека собирается полями три раза по 14 строк, performFadeOut и performFadeIn один и тот же цикл по 30 мс, а logDescription повторяет уже существующий AudioSessionLog.describe(routeChangeReason:).","note":"Паттерн: параллельные копии (fade in/out) и своя реализация того, что уже есть в кодбазе (AudioSessionLog). Строка Logger.player [ROUTE] получит формат «name(raw)», это лог, не UI.","kind":"чистка"},{"id":"FAT02-03","title":"Меню альбома скопировано в 6 вызовах → .albumContextMenu(album)","section":"later","tags":["Код целиком","строк 78 → 26","размер S"],"blocks":[{"label":"Как","text":"В ItemContextMenus.swift маленький приватный модификатор AlbumContextMenu(album:, coverImage:) с @Environment container, который зовёт lazyCollectionContextMenu с загрузкой album(id:).song → DisplayableSong, и функция View.albumContextMenu(_ album: AlbumID3, coverImage: PlatformImage? = nil). Шесть вызовов становятся одной строкой. Удалить @Environment container в AlbumCard и AlbumGridCell (больше не нужен) и albumTracks в ArtistDetailView."},{"label":"Почему отложено","text":"52 строки, меню альбома на месте вызова в 6 местах; нужно выбрать один coverArtId для тоста."},{"label":"Детали","list":["Cassette/DesignSystem/Components/AlbumCard.swift:14,34-46; Cassette/DesignSystem/Components/AlbumGridCell.swift:16,47-59.","Cassette/Views/Platform/macOS/CarouselAlbumCard.swift:64-76 (container там ещё нужен на :39); Cassette/Views/Main/HomeView.swift:783-794.","Cassette/Views/Browse/ArtistDetailView.swift:431-439, :679-687, помощник :690-694.","Не сломать: ArtistDetailView передаёт coverArtId album.coverArt ?? album.id, остальные album.coverArt; от этого зависит, будет ли в тосте «Закреплено» обложка. Выбрать один вариант осознанно.","Тестов нет."]},{"label":"Основание","text":"код: Cassette/DesignSystem/Components/AlbumCard.swift:34 Cassette/DesignSystem/Components/AlbumGridCell.swift:47 Cassette/Views/Platform/macOS/CarouselAlbumCard.swift:64 Cassette/Views/Browse/ArtistDetailView.swift:431 Cassette/Views/Main/HomeView.swift:783","small":true}],"images":[],"lead":"Шесть экранов передают в lazyCollectionContextMenu одно и то же: .album, id, name, artist, coverArt и загрузку треков через libraryService.album(id:). Ради этого карточки держат container, а ArtistDetailView свой albumTracks.","note":"Паттерн: копипаст на месте вызова. Каждую новую карточку альбома собирали, копируя соседнюю, а не добавляя вызов в общий компонент. Пиннед-элементы HomeView:470 и :693 сюда не входят: у них своя загрузка.","kind":"чистка"},{"id":"FAT12-03","title":"Своя копия списка очереди в полном плеере → список из QueueView","section":"later","tags":["Код целиком","строк 69 → 22","размер S"],"blocks":[{"label":"Как","text":"В QueueView.queueList (QueueView.swift:67-159) вынести строку и пустое состояние в параметры (row: (DisplayableSong, Bool) -> Row, empty: () -> Empty), по умолчанию нынешние QueueRow и EmptyStateView. FullPlayerExpandedView.queueContent заменить вызовом с ExpandedQueueRow и ContentUnavailableView(\"No tracks in queue\") плюс .scrollContentBackground(.hidden). Удалить queueInsertionLine (копия QueueView.swift:161-169, тот же цвет через cassettePlayingAccent, padding 16 = CassetteSpacing.l) и computed queue/currentIndex."},{"label":"Почему отложено","text":"47 строк, очередь полного плеера macOS повторяет QueueView построчно; делать после FAT10-01."},{"label":"Детали","list":["FullPlayerExpandedView.swift:676-734 queueContent, :736-742 queueInsertionLine, :45-46 queue/currentIndex","Оригинал: QueueView.swift:67-159 queueList (macOS-ветка :103-127 совпадает построчно с FullPlayerExpandedView.swift:697-718), :161-169 линия","Не сломать: ExpandedQueueRow и тёмная схема полного плеера остаются; HapticFeedback в QueueView на macOS пустой (HapticFeedback.swift:34 #if os(iOS))","Тестов нет на оба вида; QueueReorderDropDelegate общий и не меняется"]},{"label":"Основание","text":"код: Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:676 Cassette/Views/Main/QueueView.swift:67 Cassette/Views/Main/QueueView.swift:161","small":true}],"images":[],"lead":"Происхождение: копипаст вместо общего компонента. Очередь с Now Playing / Up Next, абсолютными индексами, линией вставки, onDrag/onDrop и onDelete написана второй раз, macOS-ветка QueueView это уже делает. Фикс перетаскивания делать дважды.","note":"В after входят ~12 строк новых параметров в QueueView и ~10 строк вызова. QueueView при ошибке play логирует, полный плеер глотает через try?: после замены будет лог, видимого отличия нет.","kind":"чистка"},{"id":"FAT06-01","title":"Пять блоков-копий в переходах PlayerService → private helpers","section":"later","tags":["Cassette/Services: и ещё 2","строк 102 → 58","размер S"],"blocks":[{"label":"Как","text":"В PlayerService завести private-методы: liftRestoreMute() (cancel restorePauseTask, вернуть громкость, сбросить isMutedForRestore), deactivateSession() с #if os(iOS) внутри (cancel retry + setActive(false)), artworkHeaders() async -> [String: String] (do/catch с тем же warning), isIgnoredOnLiveStream(_ op:) async -> Bool (MainActor-чтение isLiveStream + debug-лог с именем операции), failPlayback() для общей ветки .error/handleAudioError. Все копии заменить одной строкой вызова. Порядок вызовов в каждой точке не трогать."},{"label":"Почему отложено","text":"44 строки, тесты есть, но порядок вызовов в переходах PlayerService хрупкий."},{"label":"Детали","list":["mute: PlayerService.swift:422-427, :541-546, :1120-1125, :1224-1229 (комментарий у :539 прямо пишет «Same recovery as startPlayback()»)","сессия: :1095-1099, :1238-1242, :2332-2336; заголовки: :477-483, :573-579, :1761-1767","live-guard: :1272-1275, :1363-1366, :1381-1384, :1418-1421, :1427-1430, :1490-1493, :1513-1516; ошибка движка: :2404-2410 и :2420-2426","Не сломать: в startPlayback liftRestoreMute идёт до выбора громкости fade-in; в seek guard isFinite остаётся первым","Тесты: CassetteTests/PlayerBufferingTests.swift, InterruptionNowPlayingRateTests.swift, CrossfadePreloadTests.swift, AutoExtendGateTests.swift"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/PlayerService.swift:422 :541 :1120 :1224 :477 :573 :1761 :1272 :2404 :2420","small":true}],"images":[],"lead":"Одни и те же 4-7 строк вставлены в каждую точку перехода: снятие mute после restore (4 раза), деактивация сессии (3), заголовки обложки (3), live-guard (7), ошибка движка (2). Правка одной копии молча расходится с другими.","note":"Паттерн: копипаст вместо общего метода, каждый фикс гонки добавлял тот же блок в новую точку. Тексты debug-логов live-guard сохраняются через параметр op.","kind":"чистка"},{"id":"FAT09-07","title":"Копии init в PlaylistDetailView и AlbumDetailView → делегирование","section":"later","tags":["Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift","строк 86 → 43","размер S"],"blocks":[{"label":"Как","text":"PlaylistDetailView: оставить init(playlistId:name:...) как основной, init(playlist: Playlist) свести к self.init(playlistId: playlist.id, name: playlist.name, ...), удалить init(playlist: DownloadedPlaylist), параметр initialDominantColor и свойство. AlbumDetailView: init(album:) делегирует в init(albumId:albumName:...), stored initialDominantColor убрать (параметр остаётся только для State, его передаёт HomeDestinationView.swift:39)."},{"label":"Почему отложено","text":"43 строки, мёртвый init(DownloadedPlaylist) и неиспользуемое свойство; ловит компилятор."},{"label":"Детали","list":["Cassette/Views/Browse/PlaylistDetailView.swift:15-60: три init, :36 DownloadedPlaylist без вызовов, :18 initialDominantColor пишется и не читается","Cassette/Views/Browse/AlbumDetailView.swift:19-58: два init с одним телом, :22 initialDominantColor пишется и не читается","Вызовы не меняются: HomeDestinationView.swift:34,45,55,64, SearchView.swift:155-214, WrappedYearCard.swift:29, MoodCard.swift:22","Тестов на вью нет; компиляция ловит всё"]},{"label":"Основание","text":"код: Cassette/Views/Browse/PlaylistDetailView.swift:23 Cassette/Views/Browse/PlaylistDetailView.swift:36 Cassette/Views/Browse/AlbumDetailView.swift:28","small":true}],"images":[],"lead":"Паттерн: копипаст init и параметр на будущее. Три init плейлиста и два альбома с одним телом; init(playlist: DownloadedPlaylist) никто не зовёт, initialDominantColor плейлиста никто не передаёт, stored-копия нигде не читается.","kind":"чистка"},{"id":"FAT02-05","title":"Три меню сортировки AlbumSort/ArtistSort/SongSort → один SortMenu","section":"later","tags":["Cassette/DesignSystem/Components/AddMusicSheet.swift…TrackSkipSwipeModifier.swift","строк 82 → 40","размер S"],"blocks":[{"label":"Как","text":"Протокол SortOption: CaseIterable, Hashable { var label: String; var systemImage: String } с пустыми conformances у трёх enum (свойства уже есть). Один SortMenu\u003cOption: SortOption>(sort:, iconOnlyLabel: String? = nil): при iconOnlyLabel рисует иконку с accessibilityLabel, иначе Label. Удалить три файла, 6 вызовов переименовать; ArtistDetailView передаёт iconOnlyLabel \"Sort albums: \\(label)\"."},{"label":"Почему отложено","text":"42 строки, третья копия меню сортировки: ровно порог «абстракция после третьего повтора»."},{"label":"Детали","list":["Cassette/DesignSystem/Components/AlbumSortMenu.swift:1-33, ArtistSortMenu.swift:1-24, SongSortMenu.swift:1-25.","Вызовы: ArtistsListMacOS.swift:26, ArtistDetailMacOS.swift:124, ArtistListView.swift:31, ArtistDetailView.swift:616 (iconOnly), AlbumsListView.swift:47, SongsListView.swift:37.","Не сломать: строку accessibility «Sort albums: ...» и локализацию Picker «Sort By».","Тестов нет."]},{"label":"Основание","text":"код: Cassette/DesignSystem/Components/AlbumSortMenu.swift:11 Cassette/DesignSystem/Components/ArtistSortMenu.swift:9 Cassette/DesignSystem/Components/SongSortMenu.swift:10","small":true}],"images":[],"lead":"AlbumSortMenu, ArtistSortMenu и SongSortMenu: три файла с одним и тем же Menu { Picker { ForEach(allCases) } } label: { Label(sort.label, arrow.up.arrow.down) }, отличаются только типом.","note":"Паттерн: копипаст файла под новый тип вместо generic. Третий повтор, то есть ровно порог «абстракция после третьего» из CLAUDE.md.","kind":"чистка"},{"id":"FAT06-04","title":"Свой кэш SwiftSonicClient в трёх сервисах → makeSwiftSonicClient()","section":"later","tags":["Cassette/Services: и ещё 2","строк 42 → 0","размер S"],"blocks":[{"label":"Как","text":"Удалить cachedClient, cachedServerId и client() из трёх акторов, вызовы client() заменить на serverService.makeSwiftSonicClient(). Кэш LibraryService (LibraryService.swift:56) не трогать: там другой fast path без MainActor с обоснованием в комментарии."},{"label":"Почему отложено","text":"42 строки, но снятие кэша клиента добавляет чтение Keychain на каждый вызов: это уже перф, а LibraryService свой кэш оставляет."},{"label":"Детали","list":["RadioService.swift:12-13, :20-31; ShareService.swift:16-17, :23-34; PlaylistService.swift:15-16, :27-38","Вызовы client(): RadioService.swift:37, ShareService.swift:41, PlaylistService.swift:44, :51, :60, :62, :76, :128, :143, :168, :201, :219, :283","Не сломать: makeSwiftSonicClient сам кидает serverNotConfigured без активного сервера, как и сейчас","Тесты: CassetteTests/ShareServiceTests.swift (clientBuilds проверяется только на 0); на Radio и Playlist тестов нет"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/RadioService.swift:22 Cassette/Services/Implementations/ShareService.swift:25 Cassette/Services/Implementations/PlaylistService.swift:29","small":true}],"images":[],"lead":"Radio, Share и PlaylistService держат одинаковые cachedClient/cachedServerId и client() на 10 строк. Кэш ничего не экономит: MainActor-хоп за activeId идёт на каждом вызове, а Share и Radio зовут сервер раз на действие.","note":"Паттерн: копипаст защитного кэша из одного сервиса в другие без замера. Плюс одно чтение Keychain на вызов в PlaylistService, на поведение не влияет.","kind":"чистка"},{"id":"FAT05-06","title":"Мёртвые API после фич: touch, forgetLocalState, updateCoverArtId","section":"later","tags":["Код целиком","строк 37 → 0","размер S"],"blocks":[{"label":"Как","text":"Удалить touch (AudioStreamCache.swift:78-80, AudioStreamCacheProtocol.swift:14-15, вызов MediaResolver.swift:40, мок ServerServiceTests.swift:40); forgetLocalState (MoodPlaylistService.swift:260-264) и MoodPreferences.reset (MoodPreferences.swift:144-154); updateCoverArtId (PinService.swift:132-139, PinServiceProtocol.swift:57-58); ArtworkLoader.clearCache (ArtworkLoader.swift:49-51)."},{"label":"Почему отложено","text":"37 строк мёртвых API; touch пустой с пометкой «phase 5 removes it», forgetLocalState сначала выяснить: возможно, недопроводка."},{"label":"Детали","list":["grep по Cassette, CassetteTests и виджетам: touch(songId зовётся только из MediaResolver:40 и ничего не делает","forgetLocalState без вызовов с c29294c (rebuild on connect заменил сброс); reset зовёт только он","updateCoverArtId без вызовов с 063be7d (убран inline edit плейлиста); ArtworkLoader.clearCache не зовётся нигде","Протоколы и MoodPreferences лежат в срезе FAT07, мок в тестах: правка в трёх местах"]},{"label":"Основание","text":"код: Cassette/Services/Implementations/AudioStreamCache.swift:78 Cassette/Services/Implementations/MoodPlaylistService.swift:262 Cassette/Services/Implementations/PinService.swift:134 Cassette/Services/Implementations/ArtworkLoader.swift:49","small":true}],"images":[],"lead":"Методы без вызовов держат на себе протоколы и моки: AudioStreamCache.touch (no-op, «removed in phase 5»), MoodPlaylistService.forgetLocalState с MoodPreferences.reset, PinService.updateCoverArtId, ArtworkLoader.clearCache.","note":"Паттерн: мёртвый код после фичи. forgetLocalState описан как сброс «при отключении AudioMuse»: если сброс при отключении нужен, это недопроводка, а не чистка; судье решить.","kind":"чистка"},{"id":"FAT06-05","title":"Две копии загрузки обложки в Navidrome и JPEG-моста → одна","section":"dropped","tags":["отсеяно: нитпик"],"blocks":[{"label":"Как","text":"Вынести загрузку в static func PlaylistCoverManager.uploadToNavidrome(_ jpeg:, playlistId:, server: ServerSnapshot, serverService:) async throws; uploadIfPossible и uploadWrappedCover вызывают его и логируют каждый своим логгером. В PlaylistGradientRenderer и WrappedCoverRenderer брать renderer.uiImage / renderer.nsImage и кодировать через PlatformImage.jpgData(quality:) из Cassette/Utilities/PlatformImage+Encoding.swift:37.","fold":true},{"label":"Почему отсеяно","text":"Экономия 31 строка из 76, меньше чем вдвое, на грани порога; плюс трогает сервисы с import SwiftUI, это вопрос архитектуры, а не чистки."}],"images":[],"lead":"authenticate + uploadPlaylistCover написаны дважды (PlaylistCoverManager и WrappedPlaylistService), а ImageRenderer → JPEG с #if iOS/macOS дважды в рендерерах, хотя PlatformImage.jpgData(quality:) уже есть.","kind":"чистка"}],"kinds":{"функция":"#5856d6","механика":"#0a7f8c","дизайн":"#c2185b","исправление":"#c26a00","упрощение":"#7a6248","чистка":"#0a66c2"},"meter":{"choice":"yes","max":10,"label":"в волну","over":"в очередь"}};
+const PROBLEMS = [];
+const served = location.protocol.startsWith('http');
+const KEY = `triage:${DECK.id}`;
+const HINTED = 'triage:hinted';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const phone = matchMedia('(max-width: 720px)');
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const linkify = s => esc(s).replace(/https?:\/\/[^\s)<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+
+const SECTIONS = DECK.sections;
+const CARDS = DECK.cards;
+const byId = new Map(CARDS.map(c => [c.id, c]));
+const secOf = c => SECTIONS.find(s => s.id === c.section) ?? SECTIONS[0];
+const choicesOf = c => c.choices ?? DECK.choices;
+const free = ch => !(ch[0]?.id === 'yes' && ch[1]?.id === 'no');
+// Bar, intro and finish keep the deck's palette while a card with its own variants recolours the body.
+const PAL = free(DECK.choices) ? 'free' : 'plain';
+// The deck walks required sections first, stops on "done", then optional ones; hidden sections live only in the list.
+const REQ = CARDS.filter(c => !secOf(c).hidden && !secOf(c).optional).map(c => c.id);
+const OPT = CARDS.filter(c => !secOf(c).hidden && secOf(c).optional).map(c => c.id);
+const SEQ = ['intro', ...REQ, 'done', ...(OPT.length ? [...OPT, 'end'] : [])];
+const SCREENS = new Set(['intro', 'done', 'end']);
+const WIDE = CARDS.some(c => c.images.length);
+const PALETTE = ['#5856d6', '#c26a00', '#9b44c8', '#0a7f8c', '#c2185b', '#7a6248', '#0a66c2'];
+const KINDS = new Map();
+for (const c of CARDS) if (c.kind && !KINDS.has(c.kind)) KINDS.set(c.kind, readable(DECK.kinds?.[c.kind] ?? PALETTE[KINDS.size % PALETTE.length]));
+// A kind is a coloured word, not a tinted chip: a light colour goes darker in steps until it reads on white (4.5:1).
+function readable(hex) {
+  const h = hex.length < 7 ? hex.replace(/^#(.)(.)(.).*/, '#$1$1$2$2$3$3') : hex;
+  let rgb = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lum = () => rgb.map(v => v / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
+  while (1.05 / (lum() + .05) < 4.5) rgb = rgb.map(v => Math.floor(v * .92));
+  return `rgb(${rgb.join(' ')})`;
+}
+// The first section's name is not repeated on its cards: the deck starts there. Later and hidden sections are named.
+const SEC0 = SECTIONS.find(s => !s.hidden && CARDS.some(c => secOf(c) === s));
+const DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const KEYS = ['→', '←', '↓', '4'];
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = [
+  svg('<path d="M4.5 12.5l5 5L19.5 7"/>'),
+  svg('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  svg('<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l2.9 1.9"/>'),
+  svg('<path d="M12 4.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z"/>'),
+];
+const BACK = svg('<path d="M9 14.5L4.5 10 9 5.5"/><path d="M4.5 10H15a4.5 4.5 0 010 9h-3.5"/>');
+const ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
+const PAD = '<svg class="pad" viewBox="0 0 58 40" aria-hidden="true"><rect x="1" y="1" width="56" height="38" rx="8"/><g class="fingers"><circle cx="24" cy="22" r="4.2"/><circle cx="33.5" cy="19" r="4.2"/></g></svg>';
+
+const stage = $('#stage');
+const els = new Map();
+const hist = [];
+let D = load();
+let cur = 'intro', view = 'deck', viewerOpen = false;
+
+/* Storage: localStorage at once, the file through the server (debounced, flushed on leaving). */
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } }
+// One save state: 'ok' says nothing, 'busy' says «сохраняю…» only past a second, 'err' stays until the server takes
+// the answers, then «Всё сохранено» for 2 s. Without a server the page only ever saves here and says so quietly.
+let saveState = 'ok', busyTimer = 0;
+const CLOUD = svg('<path d="M7.5 18.5h9a4 4 0 00.7-7.94A5.5 5.5 0 006.6 9.2 4.7 4.7 0 007.5 18.5z"/><path d="M4 4l16 16"/>');
+function setSave(state) {
+  const s = $('#save'), was = saveState;
+  saveState = state;
+  clearTimeout(busyTimer);
+  s.classList.toggle('err', state === 'err');
+  s.classList.toggle('back', state === 'ok' && was === 'err');
+  document.body.classList.toggle('save-err', state === 'err');
+  fitToast();
+  s.title = state === 'err' ? 'Нет связи с сервером колоды. Ответы хранятся в этом браузере и дойдут в файл сами, когда он вернётся.' : '';
+  if (state === 'err') s.innerHTML = `${CLOUD}<span class="why"><b>Не сохраняется</b><span class="more">: нет связи с сервером</span></span>`;
+  else if (state === 'local') s.textContent = 'сохранено в этом браузере';
+  else if (state === 'busy') { if (was !== 'busy') s.textContent = ''; busyTimer = setTimeout(() => { s.textContent = 'сохраняю…'; }, 1000); }
+  else if (was === 'err') { s.innerHTML = `${svg('<path d="M4.5 12.5l5 5L19.5 7"/>')}Всё сохранено`; busyTimer = setTimeout(() => setSave('ok'), 2000); }
+  else s.textContent = '';
+  redoScreen();
+}
+// Cards whose last change the file has not confirmed yet, with the time of that change.
+const unsent = new Map();
+let saveTimer = null;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {}
+  if (!served) return setSave('local');
+  // A failure stays on screen through new answers until one reaches the file.
+  if (saveState !== 'err') setSave('busy');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(push, 300);
+}
+async function push() {
+  saveTimer = null;
+  const sent = new Map(unsent);
+  try {
+    const r = await fetch('decisions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(D) });
+    if (!r.ok) throw new Error(String(r.status));
+    for (const [id, at] of sent) if (unsent.get(id) === at) unsent.delete(id);
+    setSave('ok');
+  } catch {
+    setSave('err');
+    // Keep trying: once the server is back the answers reach the file without a reload.
+    saveTimer = setTimeout(push, 4000);
+  }
+}
+addEventListener('pagehide', () => {
+  if (!served || !saveTimer) return;
+  clearTimeout(saveTimer);
+  navigator.sendBeacon('decisions', new Blob([JSON.stringify(D)], { type: 'application/json' }));
+});
+// Newer edit wins per card, both ways: the file may hold answers from another browser, this one may hold offline ones.
+async function pull() {
+  if (!served) return false;
+  try {
+    const r = await fetch('decisions', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    const s = await r.json();
+    let changed = false;
+    for (const [id, v] of Object.entries(s)) if (v && (!D[id] || (v.at || '') > (D[id].at || ''))) { D[id] = v; changed = true; }
+    if (changed) try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {}
+    for (const id of unsent.keys()) if (s[id] && (s[id].at || '') >= (D[id]?.at || '')) unsent.delete(id);
+    const ahead = Object.entries(D).filter(([id, v]) => !s[id] || (v.at || '') > (s[id].at || ''));
+    ahead.forEach(([id, v]) => unsent.set(id, v.at));
+    if (ahead.length) save();
+    else if (saveState === 'err') setSave('ok');
+    return changed;
+  } catch { setSave('err'); return false; }
+}
+const decided = id => !!D[id]?.decision;
+const choiceIdx = c => choicesOf(c).findIndex(x => x.id === D[c.id]?.decision);
+function setDecision(id, choice) { D[id] = { ...(D[id] || {}), decision: choice, at: new Date().toISOString() }; unsent.set(id, D[id].at); save(); }
+function setComment(id, text) { D[id] = { ...(D[id] || {}), comment: text, at: new Date().toISOString() }; unsent.set(id, D[id].at); save(); }
+
+/* Order */
+function nextAfter(key, skip) {
+  if (key === 'done' || key === 'end') return null;
+  const opt = SEQ.indexOf(key) > SEQ.indexOf('done');
+  const pool = opt ? OPT : REQ;
+  const pos = pool.indexOf(key);
+  const open = id => !decided(id) && !skip?.has(id);
+  return pool.slice(pos + 1).find(open) ?? pool.slice(0, Math.max(pos, 0)).find(open) ?? (opt ? 'end' : 'done');
+}
+function stackOf(key) {
+  const keys = [key], skip = new Set([key]);
+  for (let k = key; keys.length < 3 && k !== 'done' && k !== 'end';) {
+    k = nextAfter(k, skip);
+    if (!k || keys.includes(k)) break;
+    keys.push(k); skip.add(k);
+  }
+  return keys;
+}
+function startKey() {
+  const touched = id => D[id]?.decision || D[id]?.comment;
+  if (![...REQ, ...OPT].some(touched)) return 'intro';
+  const k = nextAfter('intro');
+  // Already inside the optional part: back to its next open card, not to the screen before it.
+  return k === 'done' && OPT.some(touched) ? OPT.find(id => !decided(id)) ?? 'end' : k;
+}
+
+/* Cards */
+function block(b) {
+  const inner = b.list ? `<ul>${b.list.map(x => `<li>${linkify(x)}</li>`).join('')}</ul>` : `<p>${linkify(b.text)}</p>`;
+  if (b.fold) return `<details class="block${b.small ? ' small' : ''}"><summary>${esc(b.label || 'Подробнее')}</summary>${inner}</details>`;
+  return `<section class="block${b.small ? ' small' : ''}">${b.label ? `<div class="blabel">${esc(b.label)}</div>` : ''}${inner}</section>`;
+}
+const kindHtml = c => c.kind ? `<span class="kind" style="--k:${KINDS.get(c.kind)}">${esc(c.kind)}</span>` : '';
+function cardHtml(c) {
+  const ch = choicesOf(c);
+  const stamps = ch.slice(0, 3).map((x, i) => `<div class="stamp s${i}${(x.stamp || x.label).length > 6 ? ' long' : ''}" data-i="${i}">${esc(x.stamp || x.label)}</div>`).join('');
+  const im = c.images[0];
+  const tags = [secOf(c) !== SEC0 && (secOf(c).short || secOf(c).title), ...c.tags].filter(Boolean);
+  const media = im ? `<div class="cmedia">
+      <figure class="shot" data-i="0" tabindex="0" role="button" aria-label="Открыть картинку целиком"><img src="${esc(im.src)}" alt="${esc(im.caption || c.title)}" data-box="${im.box ? im.box.join(',') : ''}" draggable="false"><i class="box"></i><span class="zoom">${ZOOM}</span></figure>
+      <div class="mcap"><span class="icap">${esc(im.caption || '')}</span>${c.images.length > 1 ? `<span class="thumbs">${c.images.map((x, i) => `<button type="button" class="${i ? '' : 'on'}" data-img="${i}" aria-label="Картинка ${i + 1}"><img src="${esc(x.src)}" alt="" draggable="false"></button>`).join('')}</span>` : ''}</div>
+    </div>` : '';
+  return `${stamps}
+    <header class="chead" title="${esc([c.badge, c.kind, ...tags].filter(Boolean).join(' · '))}">${c.badge ? `<span class="badge">${esc(c.badge)}</span>` : ''}${kindHtml(c)}${tags.map(t => `<span class="tag${t.length > 16 ? ' long' : ''}">${esc(t)}</span>`).join('')}<span class="cid">${esc(c.id)}</span></header>
+    <div class="cmain">
+      <div class="ctext"><h2>${esc(c.title)}</h2>${c.lead ? `<p class="lead">${linkify(c.lead)}</p>` : ''}<div class="blocks">${c.blocks.map(block).join('')}${c.note ? `<div class="cnote">${linkify(c.note)}</div>` : ''}</div></div>
+      ${media}
+    </div>
+    <footer class="cfoot"><span class="cfield"><textarea class="comment" rows="1" placeholder="${phone.matches ? 'Комментарий' : 'Комментарий: просто начни печатать'}" aria-label="Комментарий к ${esc(c.id)}"></textarea><span class="ckey" aria-hidden="true">⌘↩ <b>${esc(choicesOf(c)[enterIdx(c)]?.label ?? 'к вариантам')}</b></span></span><span class="pills"></span></footer>`;
+}
+// ⌘Enter in the comment answers yes on a yes / no card and the advised variant on one with its own;
+// with no advice it only leaves the field and asks for a variant (asked).
+const enterIdx = c => free(choicesOf(c)) ? choicesOf(c).findIndex(x => x.id === c.rec) : 0;
+let asked = null;
+function pills(el, c) {
+  if (!el || !c) return;
+  const i = choiceIdx(c), ch = choicesOf(c);
+  const rec = c.rec && ch.find(x => x.id === c.rec);
+  el.querySelector('.pills').innerHTML = (i >= 0 ? `<span class="pill cur" style="--c:var(--c${i})">Решено: ${esc(ch[i].label)}</span>` : '') + (rec ? `<span class="pill rec">Советую: ${esc(rec.label)}</span>` : '') +
+    (asked === c.id && i < 0 ? `<span class="pill ask">Выбери вариант: 1–${ch.length} или свайп</span>` : '');
+  const ta = el.querySelector('.comment');
+  if (document.activeElement !== ta) { ta.value = D[c.id]?.comment || ''; grow(ta); }
+}
+function grow(ta) { ta.style.height = '42px'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; }
+function fade(box) { box.classList.toggle('more', box.scrollHeight - box.scrollTop - box.clientHeight > 4); }
+
+// Zoom to the marked box with some air around it, never past natural size and never smaller than the whole picture.
+function place(img) {
+  const fig = img.parentElement, fw = fig.clientWidth, fh = fig.clientHeight, W = img.naturalWidth, H = img.naturalHeight;
+  if (!W || !fw || !fh) return;
+  const box = img.dataset.box ? img.dataset.box.split(',').map(Number) : null;
+  const fit = Math.min(fw / W, fh / H);
+  const k = Math.min(1, Math.max(fit, box ? Math.min(fw / (box[2] + 160), fh / (box[3] + 160)) : fit));
+  const iw = W * k, ih = H * k;
+  const cx = box ? (box[0] + box[2] / 2) * k : iw / 2, cy = box ? (box[1] + box[3] / 2) * k : ih / 2;
+  const left = iw <= fw ? (fw - iw) / 2 : -Math.max(0, Math.min(cx - fw / 2, iw - fw));
+  const top = ih <= fh ? (fh - ih) / 2 : -Math.max(0, Math.min(cy - fh / 2, ih - fh));
+  Object.assign(img.style, { width: `${iw}px`, height: `${ih}px`, left: `${left}px`, top: `${top}px` });
+  const b = fig.querySelector('.box');
+  if (box) Object.assign(b.style, { display: 'block', left: `${left + box[0] * k}px`, top: `${top + box[1] * k}px`, width: `${box[2] * k}px`, height: `${box[3] * k}px` });
+  else b.style.display = 'none';
+}
+function showImage(el, c, i) {
+  const im = c.images[i], fig = el.querySelector('.shot'), img = fig.querySelector('img');
+  fig.dataset.i = i;
+  img.dataset.box = im.box ? im.box.join(',') : '';
+  img.src = im.src;
+  el.querySelector('.icap').textContent = im.caption || '';
+  el.querySelectorAll('.thumbs button').forEach((b, j) => b.classList.toggle('on', j === i));
+  if (img.complete) place(img);
+}
+
+function introHtml() {
+  const stats = SECTIONS.map(s => [s, CARDS.filter(c => secOf(c) === s).length]).filter(([, n]) => n)
+    .map(([s, n]) => `<span>${esc(s.short || s.title || 'Карточки')} <b>${n}</b></span>`).join('');
+  const [a, b] = DECK.choices;
+  return `<div class="sbox">
+    <div class="kicker">Колода решений${DECK.date ? ` · ${esc(DECK.date)}` : ''}</div>
+    <h1>${esc(DECK.title)}</h1>
+    ${DECK.lead ? `<div class="sum">${linkify(DECK.lead)}</div>` : ''}
+    <div class="stats">${stats}</div>
+    <div class="how">${PAD}<span>Двумя пальцами по трекпаду: вправо <b class="c0">${esc(a.label)}</b>, влево <b class="c1">${esc(b.label)}</b>. Пока пальцы на трекпаде, карточку можно вернуть обратно.</span></div>
+    <button type="button" class="primary" data-go="start">Начать <kbd>↩</kbd></button>
+  </div>`;
+}
+// Counts by the deck's own variants; a card with its own variants counts once as "свой вариант".
+function countOf(pool) {
+  const n = DECK.choices.map(() => 0);
+  let own = 0;
+  for (const id of pool) {
+    const d = D[id]?.decision;
+    if (!d) continue;
+    const i = DECK.choices.findIndex(x => x.id === d);
+    if (i >= 0 && !byId.get(id).choices) n[i]++; else own++;
+  }
+  return { n, own };
+}
+// One line, only what is there: «10 да · 1 нет · 1 свой вариант».
+const lower = t => t[1] && t[1] === t[1].toUpperCase() ? t : t.charAt(0).toLowerCase() + t.slice(1);
+function tallyOf(pool) {
+  const { n, own } = countOf(pool);
+  return [...DECK.choices.map((x, i) => [n[i], `var(--c${i})`, lower(x.label)]), [own, 'var(--accent)', 'свой вариант']]
+    .filter(([k]) => k).map(([k, c, t]) => `<span style="--c:${c}"><b>${k}</b> ${esc(t)}</span>`).join(' · ');
+}
+const answers = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'ответ' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'ответа' : 'ответов'}`;
+// The finish screen follows the save status and the answers: rebuilt only when its text changes.
+function redoScreen() {
+  const el = els.get(cur);
+  if (!el || cur === 'intro' || !SCREENS.has(cur)) return;
+  const h = doneHtml(cur);
+  if (el.doneHtml !== h) el.innerHTML = el.doneHtml = h;
+}
+function meterText() {
+  const m = DECK.meter;
+  if (!m) return '';
+  const yes = CARDS.filter(c => D[c.id]?.decision === m.choice).length;
+  const inside = Math.min(yes, m.max);
+  return `${esc(m.label)} <b>${inside}</b> из ${m.max}${yes > inside ? ` · ${esc(m.over || 'сверх')} <b>${yes - inside}</b>` : ''}`;
+}
+function doneHtml(key) {
+  const pool = key === 'end' ? OPT : REQ;
+  const optSec = OPT.length ? secOf(byId.get(OPT[0])) : null;
+  const optOpen = OPT.filter(id => !decided(id)).length;
+  // An answer taken back in the list leaves this screen with an open card: it says so and leads there.
+  const open = [...REQ, ...(key === 'end' ? OPT : [])].filter(id => !decided(id));
+  const title = open.length ? `Осталось ${open.length}` : key === 'end' ? 'Пролистано всё' : pool.length ? 'Решено всё' : 'Обязательных карточек нет';
+  const offline = served && saveState === 'err';
+  const where = !served ? '<p class="dline">Ответы в этом браузере: скачай .md и пришли агенту.</p>'
+    : offline ? `<p class="dline err">${unsent.size ? `${answers(unsent.size)} пока только в этом браузере` : 'Ответы могут быть только в этом браузере'}</p>
+      <p class="dsub">Сервер колоды недоступен. Ответы дойдут сами, когда он вернётся, или скачай .md и пришли агенту.</p>`
+    : open.length ? '' : '<p class="dline">Ответы уже в файле. Напиши агенту «готово».</p>';
+  const btn = (go, label, first) => `<button type="button" class="${first ? 'primary' : 'ghost'}" data-go="${go}">${label}${first ? ' <kbd>↩</kbd>' : ''}</button>`;
+  const go = [
+    open.length && ['open', 'К открытой карточке'],
+    (!served || offline) && ['md', 'Скачать .md'],
+    key === 'done' && optOpen && !open.length && ['opt', `Пролистать «${esc(optSec.short || optSec.title)}» · ${optOpen}`],
+    ['list', 'Список'],
+  ].filter(Boolean);
+  if (!go.some(([g]) => g === 'md')) go.push(['md', 'Скачать .md']);
+  if (go[0][0] === 'list') go[0][1] = 'Открыть список';
+  const tally = pool.length ? tallyOf(pool) : '';
+  return `<div class="sbox">
+    <div class="okmark${open.length ? ' open' : ''}">${svg(open.length ? '<path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' : '<path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>')}</div>
+    <h1>${title}</h1>
+    ${where}
+    ${tally ? `<p class="dsum">${tally}</p>` : ''}
+    <div class="btns">${go.map(([g, t], i) => btn(g, t, i === 0)).join('')}</div>
+  </div>`;
+}
+
+function build(key) {
+  const el = document.createElement('article');
+  el.dataset.key = key;
+  if (key === 'intro') {
+    el.className = `card screen intro ${PAL}`;
+    el.innerHTML = introHtml();
+    const sum = el.querySelector('.sum');
+    if (sum) sum.addEventListener('scroll', () => fade(sum), { passive: true });
+    return el;
+  }
+  if (SCREENS.has(key)) { el.className = `card screen done ${PAL}`; el.innerHTML = el.doneHtml = doneHtml(key); return el; }
+  const c = byId.get(key);
+  el.className = `card ${c.images.length ? 'has-media' : 'text-only'}${WIDE ? ' wide' : ''}`;
+  el.setAttribute('aria-label', c.title);
+  el.innerHTML = cardHtml(c);
+  const ta = el.querySelector('.comment');
+  ta.addEventListener('input', () => { grow(ta); setComment(c.id, ta.value); });
+  // Room for the ⌘Enter hint, so the text never runs under it.
+  ta.addEventListener('focus', () => { ta.parentElement.style.setProperty('--kw', `${el.querySelector('.ckey').offsetWidth}px`); grow(ta); });
+  const text = el.querySelector('.ctext');
+  text.addEventListener('scroll', () => fade(text), { passive: true });
+  el.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => fade(text)));
+  const img = el.querySelector('.shot img');
+  if (img) img.addEventListener('load', () => place(img));
+  el.querySelectorAll('.thumbs button').forEach(b => b.addEventListener('click', () => showImage(el, c, +b.dataset.img)));
+  pills(el, c);
+  return el;
+}
+
+function layout() {
+  if (asked !== cur) asked = null;
+  const keys = stackOf(cur);
+  for (const [k, el] of els) if (!keys.includes(k)) { el.remove(); els.delete(k); }
+  keys.forEach((k, depth) => {
+    let el = els.get(k);
+    if (!el) {
+      el = build(k);
+      el.dataset.depth = 3;
+      stage.append(el);
+      els.set(k, el);
+      el.getBoundingClientRect(); // start at the back of the stack so the move in animates
+    } else if (SCREENS.has(k) && k !== 'intro' && el.doneHtml !== doneHtml(k)) el.innerHTML = el.doneHtml = doneHtml(k);
+    el.dataset.depth = depth;
+    el.style.zIndex = String(10 - depth);
+    el.inert = depth > 0;
+    el.querySelectorAll('.shot img').forEach(img => img.complete && place(img));
+    const text = el.querySelector('.ctext, .sum');
+    if (text) fade(text);
+  });
+  if (!SCREENS.has(cur)) pills(els.get(cur), byId.get(cur));
+  tuck();
+  dock(); header();
+  hint();
+}
+
+function tuck() {
+  const top = [...els.values()].find(e => e.dataset.depth === '0');
+  for (const el of els.values()) {
+    const x = top && el !== top ? (el.offsetWidth - top.offsetWidth) / 2 : 0;
+    el.classList.toggle('tuck', x > 0);
+    if (x > 0) el.style.setProperty('--tuck', `${x}px`);
+  }
+}
+
+/* Moves */
+// How far a card goes along its axis to be off screen: sideways (dx) or down and up.
+const away = (el, dx) => dx ? innerWidth / 2 + el.offsetWidth : innerHeight + 60;
+// v: the fingers' speed toward dir in px/ms at the answer, 0 for a key or a button.
+function flyOut(el, [dx, dy], i, v = 0) {
+  // Where the card is drawn now, mid-drag or mid-rise, and its width, read before anything else can start a
+  // transition or dirty the style.
+  const m = new DOMMatrixReadOnly(getComputedStyle(el).transform), edge = away(el, dx);
+  el.getAnimations().forEach(a => a.cancel());
+  el.style.transition = 'none';
+  // The ring stays: repainting the card's shadow would cost a frame right at the answer.
+  el.classList.remove('dragging');
+  el.classList.add('leaving');
+  el.inert = true;
+  el.style.zIndex = '30';
+  const s = i == null ? null : el.querySelector(`.stamp.s${i}`);
+  if (s) s.style.opacity = '1';
+  if (reduce.matches) {
+    el.style.transition = 'opacity .15s';
+    el.style.opacity = '0';
+    return setTimeout(() => el.remove(), 200);
+  }
+  // A thrown card goes on at the fingers' speed and gathers pace, one sent by a key starts from rest.
+  // The easing's first slope is that speed relative to the average; under .9 the curve only speeds up.
+  const r0 = Math.atan2(m.b, m.a) * 180 / Math.PI, k0 = Math.hypot(m.a, m.b);
+  const p0 = dx ? m.e * dx : m.f * dy;
+  const dist = Math.max(edge - p0, 200);
+  const T = Math.min(280, Math.max(120, .9 * dist / Math.max(v, .01)));
+  const s0 = Math.min(.9, v * T / dist);
+  const to = dx ? [m.e + dx * dist, m.f, dx * Math.max(18, Math.abs(r0) + 6)] : [m.e, m.f + dy * dist, r0];
+  const a = el.animate([
+    { transform: `translate(${m.e}px, ${m.f}px) rotate(${r0}deg) scale(${k0})` },
+    { transform: `translate(${to[0]}px, ${to[1]}px) rotate(${to[2]}deg) scale(1)` },
+  ], { duration: T, easing: `cubic-bezier(.33, ${(s0 / 3).toFixed(3)}, .67, .5)`, fill: 'forwards' });
+  // Counted from the frame already on screen: a pending start holds the card still for a frame or more,
+  // a visible stop in the middle of a throw.
+  a.startTime = document.timeline.currentTime;
+  setTimeout(() => el.remove(), T + 40);
+}
+// The top card flies off toward dir and next comes up; Back walks hist the same way in reverse.
+function leave(dir, i, next, v = 0) {
+  wheelStop();
+  const el = els.get(cur);
+  els.delete(cur);
+  if (el) flyOut(el, dir, i, v);
+  side.set(cur, dir);
+  hist.push(cur);
+  cur = next;
+  resetNext();
+  layout();
+}
+function pick(i, v = 0) {
+  if (view !== 'deck' || viewerOpen) return;
+  if (cur === 'intro') return start(DIR[i] ?? DIR[0], v);
+  if (SCREENS.has(cur)) return;
+  const c = byId.get(cur), ch = choicesOf(c)[i];
+  if (!ch) return;
+  unfocus();
+  setDecision(c.id, ch.id);
+  leave(DIR[i], i, nextAfter(c.id), v);
+  toast(c, i);
+}
+const start = (dir, v) => leave(dir, null, nextAfter('intro'), v);
+// The clicked dock and toast buttons keep focus where it was (mousedown below), so a comment field on a card
+// that goes away or down the stack has to let go itself, or Safari keeps typing into it.
+const unfocus = () => { if (stage.contains(document.activeElement)) document.activeElement.blur(); };
+function go(what) {
+  if (what === 'start') return start(DIR[0]);
+  if (what === 'list') return setView('list');
+  if (what === 'md') return download(`${slug()}.md`, exportMd(), 'text/markdown');
+  if (what === 'json') return download(`${slug()}.json`, JSON.stringify(D, null, 2), 'application/json');
+  if (what === 'opt' && OPT.length) leave(DIR[0], null, OPT.find(id => !decided(id)) ?? OPT[0]);
+  if (what === 'open') { const id = [...REQ, ...OPT].find(x => !decided(x)); if (id) leave(DIR[0], null, id); }
+}
+// The side each card left by in this visit; after a reload a card's answer gives it, a screen leaves to the right.
+const side = new Map();
+const sideOf = k => side.get(k) ?? DIR[byId.has(k) ? Math.max(choiceIdx(byId.get(k)), 0) : 0];
+// Back brings the previous card on top from the side it left; its answer stays until a new one replaces it.
+function back() {
+  if (view !== 'deck' || viewerOpen) return;
+  const prev = hist.pop() ?? SEQ[SEQ.indexOf(cur) - 1];
+  if (!prev) return;
+  wheelStop();
+  unfocus();
+  hideToast();
+  els.get(prev)?.remove();
+  els.delete(prev);
+  // The card on top is answered too and drops out of the stack: it goes back the way it left, not out in a frame.
+  const top = els.get(cur);
+  if (top && !stackOf(prev).includes(cur)) { els.delete(cur); flyOut(top, sideOf(cur)); }
+  // A card still flying out turns around where it is now (or, with reduced motion, fades back in from where its
+  // fade got to), rather than a second copy coming in beside it. Read before it leaves the page.
+  const flying = stage.querySelector(`.card.leaving[data-key="${CSS.escape(prev)}"]`);
+  const [from, fade] = flying ? [getComputedStyle(flying).transform, getComputedStyle(flying).opacity] : ['none', '0'];
+  flying?.remove();
+  const el = build(prev);
+  const [dx, dy] = sideOf(prev);
+  el.dataset.depth = 0;
+  el.style.zIndex = '12';
+  el.style.transition = 'none';
+  // In the stage first: the off-screen start needs the card's real width.
+  stage.append(el);
+  els.set(prev, el);
+  const off = away(el, dx);
+  if (reduce.matches) el.style.opacity = fade;
+  else el.style.transform = from !== 'none' ? from : `translate(${dx * off}px, ${dy * off}px) rotate(${dx * 18}deg)`;
+  el.getBoundingClientRect();
+  el.style.transition = '';
+  el.style.transform = '';
+  el.style.opacity = '';
+  cur = prev;
+  layout();
+}
+function jump(id) {
+  if (cur !== id) hist.push(cur);
+  cur = id;
+  for (const el of els.values()) el.remove();
+  els.clear();
+  setView('deck');
+  layout();
+}
+
+/* Drag: one path for trackpad, mouse and finger */
+const TH = () => Math.max(110, Math.min(200, (els.get(cur)?.offsetWidth ?? 800) * .2));
+const canSwipe = () => view === 'deck' && !viewerOpen && (cur === 'intro' || !SCREENS.has(cur));
+function dirIndex(x, y) {
+  const n = cur === 'intro' ? 2 : choicesOf(byId.get(cur)).length;
+  if (n > 2 && y > 12 && y > Math.abs(x)) return 2;
+  if (Math.abs(x) < 4) return -1;
+  return x > 0 ? 0 : 1;
+}
+const nextEl = () => [...els.values()].find(e => e.dataset.depth === '1');
+function drag(x, y) {
+  const el = els.get(cur);
+  if (!el) return;
+  el.getAnimations().forEach(a => a.cancel());
+  el.classList.add('dragging');
+  el.style.transform = reduce.matches ? `translate(${x}px, ${y}px)` : `translate(${x}px, ${y}px) rotate(${x / el.offsetWidth * 14}deg)`;
+  const i = dirIndex(x, y);
+  const p = i < 0 ? 0 : Math.min(1, (i === 2 ? y : Math.abs(x)) / TH());
+  el.querySelectorAll('.stamp').forEach(s => { s.style.opacity = +s.dataset.i === i ? String(p) : '0'; });
+  for (const k of [0, 1, 2]) el.classList.toggle(`arm${k}`, p >= 1 && i === k && cur !== 'intro');
+  const next = nextEl();
+  if (next && !reduce.matches) {
+    next.style.transition = 'none';
+    const [dy, k] = phone.matches ? [9, .96] : [16, .955];
+    next.style.transform = `translateY(${dy * (1 - p)}px) scale(${k + (1 - k) * p})`;
+  }
+  hot(p >= 1 ? i : -1);
+}
+function resetNext() {
+  const next = nextEl();
+  if (next) { next.style.transition = ''; next.style.transform = ''; }
+  hot(-1);
+}
+function settle() {
+  const el = els.get(cur);
+  if (el) {
+    el.classList.remove('dragging', 'arm0', 'arm1', 'arm2');
+    el.style.transform = '';
+    el.querySelectorAll('.stamp').forEach(s => { s.style.opacity = ''; });
+  }
+  resetNext();
+}
+function release(x, y, vx = 0, vy = 0) {
+  const i = dirIndex(x, y);
+  const far = i === 2 ? y > TH() : Math.abs(x) > TH();
+  const flick = (i === 0 || i === 1) && Math.abs(vx) > .7 && Math.abs(x) > 40 && Math.sign(vx) === Math.sign(x);
+  if (i >= 0 && (far || flick)) pick(i, Math.max(0, vx * DIR[i][0] + vy * DIR[i][1]));
+  else settle();
+}
+
+// Two-finger swipe arrives as wheel events with no start or end. The fingers lifting shows up either as silence
+// or as momentum; the swipe is decided at that moment, so it can go back and forth while the fingers are down.
+// Momentum left over after a decision is swallowed until a new gesture starts.
+// Fingers resting on the pad send nothing, so a pause longer than QUIET also lets go.
+const QUIET = 220;
+// Momentum from a Mac trackpad keeps .89-.97 of its speed per 60 Hz frame and decays smoothly for long: every
+// recording in fixtures/wheel-gestures.json answers 115-135 ms after its peak. Fingers braking to turn back stop
+// within about 170 ms, jitter and lose speed faster and faster: watched for SETTLE ms they fall below that curve,
+// and even braking answers only when it takes longer than about 270 ms. Doubt goes to silence: the card then
+// stands for QUIET ms, a stall but not a wrong answer.
+const GENTLE = .92, SETTLE = 108;
+const W = { x: 0, axis: null, last: -1e9, a: 0, t: 0, sx: 0, run: null, rise: 0, eat: false, timer: 0, trail: [] };
+// ?rec: the wheel events and how each swipe ended go to wheel-log.json in the deck folder, events in the format
+// of fixtures/wheel-gestures.json, to tune the gesture on a real trackpad.
+const REC = new URLSearchParams(location.search).has('rec') ? { ua: navigator.userAgent, events: [], ends: [] } : null;
+if (REC) {
+  let sent = 0;
+  const flush = () => {
+    const n = REC.events.length + REC.ends.length;
+    if (n === sent) return;
+    sent = n;
+    const body = JSON.stringify(REC);
+    fetch('wheel-log', { method: 'POST', body, keepalive: body.length < 6e4 }).catch(() => { sent = 0; });
+  };
+  setInterval(flush, 2000);
+  addEventListener('pagehide', flush);
+}
+// Ends the swipe without an answer; the rest of it is swallowed (also when a key or Back answered meanwhile).
+function wheelStop() {
+  clearTimeout(W.timer);
+  W.x = 0; W.run = null; W.rise = 0; W.eat = true; W.trail = [];
+}
+// Card speed over the last few events in px/ms, for a fly-out that carries on from the momentum.
+function wheelSpeed() {
+  const t = W.trail;
+  let s = 0;
+  for (let k = 1; k < t.length; k++) s += t[k][1];
+  return t.length < 2 ? 0 : s / Math.max(8, t.at(-1)[0] - t[0][0]);
+}
+// Silence means the fingers came to rest before lifting: the card leaves from rest.
+function wheelEnd(v = 0) {
+  const x = W.x, was = cur;
+  wheelStop();
+  release(x, 0, v);
+  REC?.ends.push([Math.round(performance.now() * 10) / 10, v ? 'momentum' : 'silence', Math.round(x), cur !== was]);
+}
+addEventListener('wheel', e => {
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
+  REC?.events.push([Math.round(e.timeStamp * 10) / 10, dx, dy]);
+  // A trackpad pinch arrives as wheel with ctrlKey: left to the browser, so zoom keeps working.
+  if (view !== 'deck' || viewerOpen || e.ctrlKey) return;
+  const a = Math.abs(dx), vertical = Math.abs(dy) > a;
+  const gap = e.timeStamp - W.last;
+  W.last = e.timeStamp;
+  W.rise = a > W.a ? W.rise + 1 : 0;
+  if (W.eat && gap <= QUIET) {
+    // Momentum never turns, never goes vertical and never speeds up for long: a coalesced event is one bigger delta.
+    const fresh = vertical || (a > 0 && Math.sign(dx) !== W.sx) || (W.rise >= 3 && a >= 3);
+    if (!fresh) { W.a = a; e.preventDefault(); return; }
+  }
+  // A new gesture: after a pause, after an answer, or sideways while the text above still scrolls by momentum.
+  if (W.eat || gap > QUIET || (W.axis === 'y' && a > 2 * Math.abs(dy) && a >= 2)) {
+    wheelStop(); W.eat = false; W.axis = null; W.a = 0;
+  }
+  if (!W.axis) {
+    if (Math.max(a, Math.abs(dy)) < .5) return;
+    W.axis = vertical ? 'y' : 'x';
+  }
+  if (W.axis === 'y') {
+    // Vertical scroll anywhere on the page reads the top card.
+    const box = els.get(cur)?.querySelector('.ctext, .sum');
+    if (box && !box.contains(e.target) && !e.target.closest?.('textarea')) { box.scrollTop += dy; e.preventDefault(); }
+    return;
+  }
+  e.preventDefault();
+  if (!canSwipe()) return;
+  // macOS natural scrolling: fingers to the right give a negative deltaX. Safari says so explicitly.
+  const step = (e.webkitDirectionInvertedFromDevice === false ? 1 : -1) * dx;
+  W.x += step;
+  W.trail.push([e.timeStamp, step]);
+  if (W.trail.length > 4) W.trail.shift();
+  drag(W.x, 0);
+  // The decay is measured from the first drop after a steady stretch, by time rather than by events,
+  // so 120 Hz reads like 60 Hz. Any rise or turn starts it over.
+  if (a > W.a || Math.sign(dx) !== W.sx) W.run = null;
+  else if (a < W.a) { W.run ??= { peak: W.a, t: W.t, drops: 0 }; W.run.drops++; }
+  W.a = a; W.t = e.timeStamp; W.sx = Math.sign(dx);
+  clearTimeout(W.timer);
+  const r = W.run, span = r ? e.timeStamp - r.t : 0;
+  // TH() last: it reads the card's width, a forced style pass on every event if asked first.
+  if (r?.drops >= 3 && span >= SETTLE && a >= r.peak * GENTLE ** (span / 16.7) && Math.abs(W.x) > TH()) return wheelEnd(wheelSpeed());
+  W.timer = setTimeout(wheelEnd, QUIET);
+}, { passive: false });
+
+let P = null;
+const TEXT = '.ctext h2, .ctext .lead, .ctext .block, .ctext .cnote';
+stage.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !canSwipe()) return;
+  const el = e.target.closest('.card');
+  if (!el || el !== els.get(cur) || e.target.closest('textarea, a, button, summary, .sum')) return;
+  // A mouse drag over the text selects it; a finger swipes from anywhere.
+  if (e.pointerType === 'mouse' && e.target.closest(TEXT)) return;
+  P = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, pts: [[e.timeStamp, e.clientX, e.clientY]], el };
+});
+addEventListener('pointermove', e => {
+  if (!P || e.pointerId !== P.id) return;
+  const x = e.clientX - P.x0, y = e.clientY - P.y0;
+  if (!P.moved) {
+    if (Math.hypot(x, y) < 6) return;
+    if (e.pointerType === 'touch' && Math.abs(y) > Math.abs(x)) { P = null; return; }
+    P.moved = true;
+    try { P.el.setPointerCapture(e.pointerId); } catch {}
+  }
+  P.pts.push([e.timeStamp, e.clientX, e.clientY]);
+  if (P.pts.length > 5) P.pts.shift();
+  drag(x, Math.max(0, y));
+});
+addEventListener('pointerup', e => {
+  if (!P || e.pointerId !== P.id) return;
+  const p = P;
+  P = null;
+  if (!p.moved) return;
+  const [t0, x0, y0] = p.pts[0], dt = Math.max(1, e.timeStamp - t0);
+  release(e.clientX - p.x0, Math.max(0, e.clientY - p.y0), (e.clientX - x0) / dt, (e.clientY - y0) / dt);
+});
+addEventListener('pointercancel', e => { if (P && e.pointerId === P.id) { P = null; settle(); } });
+
+/* Dock, bar, toast */
+let dockSig = '';
+function dock() {
+  const c = SCREENS.has(cur) ? null : byId.get(cur);
+  const ch = c ? choicesOf(c) : DECK.choices;
+  const own = free(ch);
+  // ids too: two cards with equal labels but different variants must not share the old buttons.
+  const sig = ch.map(x => `${x.id}:${x.label}`).join('|');
+  const nav = $('#dock');
+  document.body.classList.toggle('free', own);
+  if (sig !== dockSig) {
+    dockSig = sig;
+    // Each button sits where its swipe goes: first variant on the right, second on the left, third between.
+    // Own variants are equal, so their pucks show the direction instead of yes / no icons.
+    const order = [1, 2, 3, 0].filter(i => i < ch.length);
+    nav.innerHTML = `<button type="button" class="act sm" data-back title="Назад (↑ или ⌘Z)"><span class="puck">${BACK}</span><span class="lab">Назад</span></button>` +
+      order.map(i => `<button type="button" class="act${i >= 2 && !own ? ' sm' : ''}" data-pick="${i}" style="--c:var(--c${i})" title="${esc(ch[i].label)} (${own ? `${KEYS[i]} или ${i + 1}` : KEYS[i]})"><span class="puck">${own ? `<span class="num">${KEYS[i]}</span>` : ICON[i]}</span><span class="lab">${esc(ch[i].label)}</span></button>`).join('');
+  }
+  const d = c ? D[c.id]?.decision : null;
+  // The limit is said on the button before the press, as a chip above it, so the dock never shifts.
+  const m = DECK.meter;
+  const full = m && c && d !== m.choice && CARDS.filter(x => D[x.id]?.decision === m.choice).length >= m.max;
+  nav.querySelectorAll('[data-pick]').forEach(b => {
+    const x = ch[+b.dataset.pick];
+    b.classList.toggle('off', !c);
+    b.classList.toggle('picked', !!c && x?.id === d);
+    b.disabled = !c;
+    b.dataset.over = full && x?.id === m.choice ? m.over || 'сверх' : '';
+  });
+  const bk = nav.querySelector('[data-back]');
+  bk.disabled = !hist.length && SEQ.indexOf(cur) <= 0;
+  bk.classList.toggle('off', cur === 'intro');
+}
+function hot(i) { $('#dock').querySelectorAll('[data-pick]').forEach(b => b.classList.toggle('hot', +b.dataset.pick === i)); }
+function header() {
+  // Counts the part being walked: the optional one from its first card to its end screen, else the required one.
+  const opt = OPT.length && SEQ.indexOf(cur) > SEQ.indexOf('done');
+  const pool = opt ? OPT : REQ, n = pool.length;
+  const { n: by, own } = countOf(pool);
+  const done = by.reduce((a, b) => a + b, own);
+  const seg = (k, color) => k ? `<i style="width:${100 * k / n}%;background:${color}"></i>` : '';
+  $('#track').innerHTML = n ? by.map((k, i) => seg(k, `var(--c${i})`)).join('') + seg(own, 'var(--accent)') : '';
+  const sec = opt && secOf(byId.get(OPT[0]));
+  $('#pos').innerHTML = !n ? '' : opt ? `<span class="pname">${esc(sec.short || sec.title || 'Очередь')}: </span><b>${done}</b> из ${n}` : `решено <b>${done}</b> из ${n}`;
+  // The wave counter only when it says what «решено» does not: in the queue, a wave shorter than the required
+  // cards, or answers past it.
+  const m = DECK.meter, yes = m ? CARDS.filter(c => D[c.id]?.decision === m.choice).length : 0;
+  $('#meter').innerHTML = m && (opt || m.max < REQ.length || yes > m.max) ? meterText() : '';
+}
+let toastTimer;
+function toast(c, i) {
+  const t = $('#toast');
+  t.className = `toast ${free(choicesOf(c)) ? 'free' : 'plain'}`;
+  t.style.setProperty('--c', `var(--c${i})`);
+  t.innerHTML = `<i class="dot"></i><span><b>${esc(choicesOf(c)[i].label)}</b> · ${esc(c.title)}</span><button type="button" title="Вернуть карточку (⌘Z)">Вернуть</button>`;
+  t.querySelector('button').onclick = () => { if (hist.at(-1) === c.id) back(); else hideToast(); };
+  fitToast();
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 4000);
+}
+// In the bar on narrow screens: a tap meant for «Колода / Список» must not land on «Вернуть».
+// While saving fails it drops under the bar, so the failure label stays visible, and the full width is free.
+function fitToast() {
+  $('#toast').style.maxWidth = !matchMedia('(max-width: 1000px)').matches ? '' : saveState === 'err' ? `${innerWidth - 24}px` : `${$('.seg').getBoundingClientRect().left - 22}px`;
+}
+function hideToast() { $('#toast').classList.remove('on'); }
+
+// One time per browser (per page when storage is blocked): the first card leans right and left to show the swipe.
+let hinted = false;
+function hint() {
+  const el = els.get(cur);
+  if (hinted || !el || SCREENS.has(cur) || reduce.matches) return;
+  hinted = true;
+  try { if (localStorage.getItem(HINTED)) return; localStorage.setItem(HINTED, '1'); } catch {}
+  setTimeout(() => {
+    if (el !== els.get(cur) || el.classList.contains('dragging')) return;
+    const t = { duration: 1700, easing: 'ease-in-out' };
+    el.animate([{ transform: 'none' }, { transform: 'translateX(64px) rotate(2.5deg)', offset: .28 }, { transform: 'none', offset: .5 }, { transform: 'translateX(-64px) rotate(-2.5deg)', offset: .78 }, { transform: 'none' }], t);
+    el.querySelector('.stamp.s0')?.animate([{ opacity: 0 }, { opacity: .6, offset: .28 }, { opacity: 0, offset: .5 }, { opacity: 0 }], t);
+    el.querySelector('.stamp.s1')?.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: .6, offset: .78 }, { opacity: 0 }], t);
+  }, 500);
+}
+
+/* Viewer */
+let opener = null;
+function openViewer(fig) {
+  const c = byId.get(cur);
+  if (!c) return;
+  opener = fig;
+  const im = c.images[+fig.dataset.i || 0];
+  const v = $('#viewer'), img = v.querySelector('img'), b = v.querySelector('.box');
+  b.style.display = 'none';
+  img.onload = () => {
+    if (!im.box) return;
+    const k = img.clientWidth / img.naturalWidth;
+    Object.assign(b.style, { display: 'block', left: `${im.box[0] * k}px`, top: `${im.box[1] * k}px`, width: `${im.box[2] * k}px`, height: `${im.box[3] * k}px` });
+  };
+  img.src = im.src;
+  img.alt = im.caption || c.title;
+  v.querySelector('figcaption').textContent = im.caption || '';
+  v.hidden = false;
+  viewerOpen = true;
+  requestAnimationFrame(() => v.classList.add('on'));
+  if (img.complete) img.onload();
+}
+function closeViewer() {
+  const v = $('#viewer');
+  v.classList.remove('on');
+  viewerOpen = false;
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
+  opener = null;
+  setTimeout(() => { if (!viewerOpen) v.hidden = true; }, 170);
+}
+$('#viewer').addEventListener('click', closeViewer);
+
+/* List */
+const listOpen = new Set();
+function renderList() {
+  const row = c => {
+    const ch = choicesOf(c), i = choiceIdx(c), com = D[c.id]?.comment;
+    return `<div class="row${i < 0 && !secOf(c).hidden ? ' open' : ''}${free(ch) ? ' free' : ''}" data-open="${esc(c.id)}" tabindex="0">
+      <div class="mini" role="group" aria-label="Решение">${ch.map((x, j) => `<button type="button" class="${j === i ? 'on' : ''}" style="--c:var(--c${j})" data-set="${esc(c.id)}" data-choice="${j}">${esc(x.label)}</button>`).join('')}</div>
+      <div><div class="rtitle">${kindHtml(c)}${esc(c.title)}</div>${secOf(c).hidden && c.lead ? `<div class="rsub">${esc(c.lead)}</div>` : ''}${com ? `<div class="rcom">${esc(com)}</div>` : ''}</div>
+      <span class="rid">${esc(c.id)}</span></div>`;
+  };
+  const secs = SECTIONS.map(s => {
+    const cs = CARDS.filter(c => secOf(c) === s);
+    if (!cs.length) return '';
+    const head = `<h2>${esc(s.title || 'Карточки')}</h2><span>решено ${cs.filter(c => decided(c.id)).length} из ${cs.length}</span>`;
+    const body = `${s.hint ? `<p class="lhint">${esc(s.hint)}</p>` : ''}${cs.map(row).join('')}`;
+    return s.hidden
+      ? `<details class="lsec" data-sec="${esc(s.id)}"${listOpen.has(s.id) ? ' open' : ''}><summary>${head}</summary>${body}</details>`
+      : `<section class="lsec"><div class="lhead">${head}</div>${body}</section>`;
+  }).join('');
+  $('#listv').innerHTML = (DECK.lead ? `<div class="lsum">${linkify(DECK.lead)}</div>` : '') + secs +
+    `<div class="ltools"><button type="button" class="ghost" data-go="md">Скачать .md</button><button type="button" class="ghost" data-go="json">Скачать .json</button></div>`;
+  $('#listv').querySelectorAll('details[data-sec]').forEach(d => d.addEventListener('toggle', () => { d.open ? listOpen.add(d.dataset.sec) : listOpen.delete(d.dataset.sec); }));
+}
+function setView(v) {
+  view = v;
+  document.body.classList.toggle('list-mode', v === 'list');
+  $('#listv').hidden = v !== 'list';
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  hideToast();
+  if (v === 'list') {
+    renderList();
+    const row = $(`#listv [data-open="${CSS.escape(cur)}"]`);
+    if (row) row.scrollIntoView({ block: 'center' });
+  } else {
+    dockSig = '';
+    size(); // the window may have changed while the deck was hidden
+    layout();
+  }
+}
+
+/* Export */
+const slug = () => String(DECK.id).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'decisions';
+function exportMd() {
+  const groups = new Map();
+  for (const c of CARDS) {
+    const d = D[c.id] || {};
+    const k = d.decision ? (choicesOf(c).find(x => x.id === d.decision)?.label ?? d.decision) : d.comment ? 'Без решения, с комментарием' : null;
+    if (k) (groups.get(k) ?? groups.set(k, []).get(k)).push(c);
+  }
+  const line = c => `- **${c.id}** [${secOf(c).short || secOf(c).title || ''}] ${c.title}${D[c.id]?.comment ? `\n  > ${D[c.id].comment.replace(/\n/g, '\n  > ')}` : ''}`;
+  return `# Решения: ${DECK.title}${DECK.date ? ` ${DECK.date}` : ''}\n\n` + [...groups].map(([k, cs]) => `## ${k} (${cs.length})\n\n${cs.map(line).join('\n')}\n`).join('\n');
+}
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* Input */
+// A mouse click leaves focus where it was, like Mac toolbar buttons: a clicked dock button must not catch the next
+// Space or Enter. Tab still reaches them.
+let down = [0, 0]; // where the mouse went down: a list row opens on a click, not on a drag that selects its text
+document.addEventListener('mousedown', e => { down = [e.clientX, e.clientY]; if (e.target.closest('.act, .toast button, .seg button, .mini button')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  // The picture opens on click, not on pointerup: after a tap the click would land on the viewer and close it.
+  // A drag ends on the captured card, so its click never reaches the picture.
+  const fig = e.target.closest('.shot');
+  if (fig && view === 'deck' && !viewerOpen) return openViewer(fig);
+  const t = e.target.closest('[data-pick],[data-back],[data-go],[data-view],[data-set],[data-open]');
+  if (!t || t.disabled) return;
+  // A double click on a choice is one answer, not two cards.
+  if (t.dataset.pick) { if (e.detail < 2) pick(+t.dataset.pick); }
+  else if ('back' in t.dataset) back();
+  else if (t.dataset.go) go(t.dataset.go);
+  else if (t.dataset.view) setView(t.dataset.view);
+  else if (t.dataset.set) {
+    if (e.detail > 1) return; // as in the dock: the second click of a double click would clear the answer just set
+    const c = byId.get(t.dataset.set), x = choicesOf(c)[+t.dataset.choice];
+    setDecision(c.id, D[c.id]?.decision === x.id ? null : x.id);
+    renderList(); header();
+  } else if (t.dataset.open && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) jump(t.dataset.open);
+});
+document.addEventListener('keydown', e => {
+  if (viewerOpen) { if (['Escape', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); closeViewer(); } return; }
+  const t = e.target;
+  if (t.tagName === 'TEXTAREA') {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); t.blur(); }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault(); t.blur();
+      const c = byId.get(cur), i = c ? enterIdx(c) : 0;
+      if (i >= 0) pick(i); else { asked = c.id; pills(els.get(cur), c); }
+    }
+    return;
+  }
+  if (view === 'list') {
+    if (e.key === 'Escape') setView('deck');
+    else if (e.key === 'Enter' && t.dataset?.open) jump(t.dataset.open);
+    return;
+  }
+  if (e.altKey || e.ctrlKey) return;
+  if (e.metaKey) { if (e.code === 'KeyZ' && !e.shiftKey) { e.preventDefault(); if (!e.repeat) back(); } return; }
+  if ((e.key === ' ' || e.key === 'Enter') && t.closest?.('button, a, summary')) return;
+  if (e.key === 'Enter' && t.closest?.('.shot')) { e.preventDefault(); openViewer(t.closest('.shot')); return; }
+  const pickKey = { ArrowRight: 0, ArrowLeft: 1, ArrowDown: 2 }[e.key] ?? { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
+  if (pickKey != null) { e.preventDefault(); if (!e.repeat) pick(pickKey); return; }
+  if (e.key === 'ArrowUp') { e.preventDefault(); if (!e.repeat) back(); return; }
+  // Backspace does nothing here: fixing a typo after the field lost focus must not take the card back, and WebKit
+  // would otherwise go back a page.
+  if (e.key === 'Backspace') { e.preventDefault(); return; }
+  const top = els.get(cur);
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (cur === 'intro') start(DIR[0]);
+    else if (SCREENS.has(cur)) top?.querySelector('.primary')?.click();
+    else top?.querySelector('.comment')?.focus();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    const box = top?.querySelector('.ctext, .sum');
+    if (box) box.scrollBy({ top: (e.shiftKey ? -.8 : .8) * box.clientHeight, behavior: reduce.matches ? 'auto' : 'smooth' });
+  } else if (e.key === 'Escape') getSelection()?.removeAllRanges();
+  else if (/^\p{L}$/u.test(e.key) && !SCREENS.has(cur)) {
+    // Any letter starts or goes on with the comment (on the Russian layout «д» and «р» sit on L and H, «с» on C: a reply
+    // typed past the field must neither answer nor lose its first letter). No preventDefault: the letter itself lands
+    // in the field focused here. Enter opens the field empty.
+    const ta = top?.querySelector('.comment');
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  }
+});
+
+/* Size */
+function size() {
+  if (view !== 'deck') return; // the stage is hidden in the list and has no height; setView('deck') sizes again
+  const small = phone.matches;
+  const h = stage.clientHeight;
+  const cw = Math.min(WIDE ? 1160 : 820, innerWidth - (small ? 16 : 48));
+  const ch = Math.max(260, Math.min(h - (small ? 30 : 52), WIDE ? 780 : 720));
+  document.documentElement.style.setProperty('--cw', `${cw}px`);
+  document.documentElement.style.setProperty('--ch', `${ch}px`);
+  for (const el of els.values()) {
+    el.querySelectorAll('.shot img').forEach(img => img.complete && place(img));
+    const text = el.querySelector('.ctext, .sum');
+    if (text) fade(text);
+  }
+  tuck();
+}
+addEventListener('resize', size);
+
+/* Other tabs and the file */
+function refresh() {
+  header(); dock();
+  if (!SCREENS.has(cur)) pills(els.get(cur), byId.get(cur)); else redoScreen();
+  if (view === 'list') renderList();
+}
+addEventListener('storage', e => { if (e.key === KEY) { D = load(); refresh(); } });
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && await pull()) refresh(); });
+
+(async () => {
+  document.title = DECK.title;
+  $('#btitle').textContent = DECK.title;
+  $('.bar').classList.add(PAL);
+  if (PROBLEMS.length) {
+    const p = $('#problems');
+    p.innerHTML = `<button type="button" class="pclose">Скрыть</button><b>В колоде ошибки, показано то, что прошло проверку:</b><ul>${PROBLEMS.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    p.querySelector('.pclose').onclick = () => { p.hidden = true; };
+    p.hidden = false;
+  }
+  if (!CARDS.length) { stage.innerHTML = '<p class="empty">В колоде нет карточек.</p>'; header(); return; }
+  size();
+  await pull();
+  cur = startKey();
+  layout();
+})();
+</script>
+</body>
+</html>

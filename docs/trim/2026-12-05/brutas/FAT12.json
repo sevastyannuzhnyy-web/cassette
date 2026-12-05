@@ -1,0 +1,100 @@
+[
+  {
+    "id": "FAT12-01",
+    "type": "чистка",
+    "title": "9 копий стеклянной кнопки тулбара и 3 кнопки «Назад» → один компонент",
+    "area": "Cassette/Views/Platform",
+    "pain": "Происхождение: копипаст вместо общего компонента. Одна кнопка (Image, font 13 semibold, .primary, cassetteGlassButton(28), borderless, help, accessibilityLabel) вставлена 9 раз по 11 строк, «Назад» 3 раза по 15. Правка вида = 12 правок.",
+    "how": "Завести рядом (Platform/macOS) MacToolbarIconButton(systemName:, label: LocalizedStringKey, tint: Color? = .primary, role:, action:) на ~18 строк и @ToolbarContentBuilder macBackToolbarItem(show:, dismiss:) на ~12. Каждая кнопка в тулбарах Album/Playlist/Artist становится 1-3 строками (+ .disabled где есть). Ярлык меню сортировки берёт тот же label-вид. ToolbarItem и cassetteSharedBackgroundVisibility(.hidden) остаются как есть. Ветки LocalCopyState (cancel/complete/partial/none) остаются, сжимаются только тела кнопок.",
+    "details": [
+      "AlbumDetailMacOS.swift:140-217 albumToolbar: назад + 4 кнопки загрузки",
+      "PlaylistDetailMacOS.swift:224-253 sortMenu (ярлык) и :255-383 playlistToolbar: назад + 6 кнопок",
+      "ArtistDetailMacOS.swift:326-343 artistToolbar: только назад",
+      "Не сломать: help и accessibilityLabel остаются литералами в местах вызова (ключи локализации те же), у корзины role .destructive и tint .red, у «Назад» size 14 и без foregroundStyle",
+      "Тестов нет (вьюхи macOS тестами не покрыты), проверка глазами в живом запуске"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:278-367 Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:143-212 Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:329-341"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 255,
+      "after": 135
+    },
+    "note": "У «Назад» сейчас нет .foregroundStyle(.primary), у остальных есть: в компоненте tint nil = не ставить, чтобы цвет не сдвинулся."
+  },
+  {
+    "id": "FAT12-02",
+    "type": "чистка",
+    "title": "Транспорт, скраббер, избранное в трёх плеерах macOS → общие куски",
+    "area": "Cassette/Views/Platform",
+    "pain": "Происхождение: три параллельных плеера писались копией друг друга плюс ручная реализация готового. Скраббер с isScrubbing 3 раза, prev/play/next 3 раза, play/pause руками 4 раза при готовом togglePlayPause(), избранное 3 раза, стекло 4.",
+    "how": "Новый файл Platform/macOS/MacPlayerControls.swift: MacPlayerScrubber (свой isScrubbing/localScrubPosition, цвета, высоты, метки времени через Duration.formatted как в ScrubberTimeLabels), MacTransportControls (размеры, accent, показывать ли shuffle/repeat, enabled), volumeSymbol(volume:muted:), toggleSongFavorite(container:) async throws -> Bool. Play/pause везде через playerService.togglePlayPause(). Фоны: cassetteGlassCapsule() из GlassButtonModifier.swift:31, для скругления railGlass(in:) из RailView переезжает туда же как cassetteGlass(in:).",
+    "details": [
+      "BottomPlayerBar.swift:70-79 фон, :181-203 скраббер, :262-346 транспорт и play/pause, :379-384 иконка громкости, :473-501 избранное",
+      "MiniPlayerWindowView.swift:59-68 фон, :115-193 транспорт, play/pause, скраббер, :197-200 artistLine (копия BottomPlayerBar.swift:49-53)",
+      "FullPlayerExpandedView.swift:63-68 громкость, :172-222 два фона, :471-590 скраббер, транспорт, play/pause, :746-771 timeString и избранное",
+      "RootViewMacOS.swift:283-304 избранное ⌘L и play/pause; RailView.swift:588-600 railGlass; оригинал togglePlayPause PlayerService.swift:1195",
+      "Не сломать: в баре prev/next гаснут по hasContent (радио), в мини и полном по noTrack; ⌘L показывает тост, бар и полный плеер только логируют",
+      "Тестов нет на эти вьюхи; PlayerService.togglePlayPause покрыт тем же путём, что Wave (WaveScreen.swift:83)"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Platform/macOS/BottomPlayerBar.swift:181 Cassette/Views/Platform/macOS/MiniPlayerWindowView.swift:171 Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:473 Cassette/Services/Implementations/PlayerService.swift:1195 Cassette/DesignSystem/Components/GlassButtonModifier.swift:31"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 433,
+      "after": 205
+    },
+    "note": "Стекло: сейчас glassEffect висит на Capsule в .background, cassetteGlassCapsule вешает его на сам контент. Визуально должно совпасть, но проверить на macOS 26 и 15 глазами."
+  },
+  {
+    "id": "FAT12-03",
+    "type": "чистка",
+    "title": "Своя копия списка очереди в полном плеере → список из QueueView",
+    "area": "Код целиком",
+    "pain": "Происхождение: копипаст вместо общего компонента. Очередь с Now Playing / Up Next, абсолютными индексами, линией вставки, onDrag/onDrop и onDelete написана второй раз, macOS-ветка QueueView это уже делает. Фикс перетаскивания делать дважды.",
+    "how": "В QueueView.queueList (QueueView.swift:67-159) вынести строку и пустое состояние в параметры (row: (DisplayableSong, Bool) -> Row, empty: () -> Empty), по умолчанию нынешние QueueRow и EmptyStateView. FullPlayerExpandedView.queueContent заменить вызовом с ExpandedQueueRow и ContentUnavailableView(\"No tracks in queue\") плюс .scrollContentBackground(.hidden). Удалить queueInsertionLine (копия QueueView.swift:161-169, тот же цвет через cassettePlayingAccent, padding 16 = CassetteSpacing.l) и computed queue/currentIndex.",
+    "details": [
+      "FullPlayerExpandedView.swift:676-734 queueContent, :736-742 queueInsertionLine, :45-46 queue/currentIndex",
+      "Оригинал: QueueView.swift:67-159 queueList (macOS-ветка :103-127 совпадает построчно с FullPlayerExpandedView.swift:697-718), :161-169 линия",
+      "Не сломать: ExpandedQueueRow и тёмная схема полного плеера остаются; HapticFeedback в QueueView на macOS пустой (HapticFeedback.swift:34 #if os(iOS))",
+      "Тестов нет на оба вида; QueueReorderDropDelegate общий и не меняется"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:676 Cassette/Views/Main/QueueView.swift:67 Cassette/Views/Main/QueueView.swift:161"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 69,
+      "after": 22
+    },
+    "note": "В after входят ~12 строк новых параметров в QueueView и ~10 строк вызова. QueueView при ошибке play логирует, полный плеер глотает через try?: после замены будет лог, видимого отличия нет."
+  },
+  {
+    "id": "FAT12-04",
+    "type": "чистка",
+    "title": "Похожие исполнители и playAll скопированы из iOS → общие компоненты",
+    "area": "Код целиком",
+    "pain": "Происхождение: параллельная macOS-копия iOS-вью. Секция похожих исполнителей (скелетон, NavigationLink, SimilarArtistCell) повторена построчно, разница только в отступах; playAll с теми же текстами ошибок тоже. Копии уже разъехались.",
+    "how": "Вынести SimilarArtistsSection(vm:, horizontalPadding:, onOutOfLibraryTap:) в ArtistDetailView.swift рядом с ArtistBioView (там уже прецедент «Shared by the iOS and macOS artist screens»). Вынести playArtistTracks(artistId:, shuffle:, container:) async с fetchAllTracks и двумя catch. iOS оставляет свою офлайн-ветку перед вызовом, macOS свою обвязку isPlayLoading. Обе копии секции и оба тела playAll удалить.",
+    "details": [
+      "ArtistDetailMacOS.swift:163-216 similarArtistsSection (padding 32, плюс .padding(.bottom, 32)), :304-322 playAll(shuffle:)",
+      "ArtistDetailView.swift:724-775 similarArtistsSection (padding CassetteSpacing.m), :696-713 playAll с офлайн-веткой",
+      "Не сломать: тексты тостов те же ключи локализации; iOS играет только перемешанно, macOS и по порядку",
+      "Тестов нет на вьюхи; fetchAllTracks и artistTracksUnavailable не меняются"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:166 Cassette/Views/Browse/ArtistDetailView.swift:727 Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:306 Cassette/Views/Browse/ArtistDetailView.swift:696"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 143,
+      "after": 86
+    }
+  }
+]

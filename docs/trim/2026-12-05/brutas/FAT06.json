@@ -1,0 +1,124 @@
+[
+  {
+    "id": "FAT06-01",
+    "type": "чистка",
+    "title": "Пять блоков-копий в переходах PlayerService → private helpers",
+    "area": "Cassette/Services: и ещё 2",
+    "pain": "Одни и те же 4-7 строк вставлены в каждую точку перехода: снятие mute после restore (4 раза), деактивация сессии (3), заголовки обложки (3), live-guard (7), ошибка движка (2). Правка одной копии молча расходится с другими.",
+    "how": "В PlayerService завести private-методы: liftRestoreMute() (cancel restorePauseTask, вернуть громкость, сбросить isMutedForRestore), deactivateSession() с #if os(iOS) внутри (cancel retry + setActive(false)), artworkHeaders() async -> [String: String] (do/catch с тем же warning), isIgnoredOnLiveStream(_ op:) async -> Bool (MainActor-чтение isLiveStream + debug-лог с именем операции), failPlayback() для общей ветки .error/handleAudioError. Все копии заменить одной строкой вызова. Порядок вызовов в каждой точке не трогать.",
+    "details": [
+      "mute: PlayerService.swift:422-427, :541-546, :1120-1125, :1224-1229 (комментарий у :539 прямо пишет «Same recovery as startPlayback()»)",
+      "сессия: :1095-1099, :1238-1242, :2332-2336; заголовки: :477-483, :573-579, :1761-1767",
+      "live-guard: :1272-1275, :1363-1366, :1381-1384, :1418-1421, :1427-1430, :1490-1493, :1513-1516; ошибка движка: :2404-2410 и :2420-2426",
+      "Не сломать: в startPlayback liftRestoreMute идёт до выбора громкости fade-in; в seek guard isFinite остаётся первым",
+      "Тесты: CassetteTests/PlayerBufferingTests.swift, InterruptionNowPlayingRateTests.swift, CrossfadePreloadTests.swift, AutoExtendGateTests.swift"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/PlayerService.swift:422 :541 :1120 :1224 :477 :573 :1761 :1272 :2404 :2420"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 102,
+      "after": 58
+    },
+    "note": "Паттерн: копипаст вместо общего метода, каждый фикс гонки добавлял тот же блок в новую точку. Тексты debug-логов live-guard сохраняются через параметр op."
+  },
+  {
+    "id": "FAT06-02",
+    "type": "чистка",
+    "title": "3 сборки NowPlayingSnapshot, 2 fade-цикла, logDescription → по одной",
+    "area": "Cassette/Services: и ещё 2",
+    "pain": "NowPlayingSnapshot трека собирается полями три раза по 14 строк, performFadeOut и performFadeIn один и тот же цикл по 30 мс, а logDescription повторяет уже существующий AudioSessionLog.describe(routeChangeReason:).",
+    "how": "1) private func trackSnapshot(_ song:, duration:, position:, rate:, artwork: (URL?, [String: String])? = nil) -> NowPlayingSnapshot для startPlayback, prepareCurrentTrackForRestoration и pushPositionSnapshot (без artwork URL и coverArtId nil, как сейчас в push); радио-снимок оставить. 2) Один rampVolume(duration:, phase:, base: @escaping () -> Float) -> Task: fade-out передаёт стартовую громкость, fade-in передаёт { self.restoredVolume } и ставит финал и логи. 3) Удалить RouteChangeReason.logDescription, в handleRouteChange звать AudioSessionLog.describe(routeChangeReason: reason.rawValue).",
+    "details": [
+      "снимки: PlayerService.swift:486-499, :1768-1781, :2595-2608 (радио :581-594 не трогать)",
+      "fade: :2155-2169 и :2171-2193; лог причины: :2809 и удаляемый :2906-2924, оригинал Cassette/Utilities/AudioSessionDiagnostics.swift:97",
+      "Не сломать: fade-in перечитывает restoredVolume на каждом тике (слайдер во время fade), fade-out берёт громкость один раз",
+      "Тесты: CassetteTests/CrossfadePreloadTests.swift (crossfadeVolume), InterruptionNowPlayingRateTests.swift; на logDescription тестов нет"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/PlayerService.swift:486 :1768 :2595 :2155 :2173 :2906 Cassette/Utilities/AudioSessionDiagnostics.swift:97"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 100,
+      "after": 49
+    },
+    "note": "Паттерн: параллельные копии (fade in/out) и своя реализация того, что уже есть в кодбазе (AudioSessionLog). Строка Logger.player [ROUTE] получит формат «name(raw)», это лог, не UI."
+  },
+  {
+    "id": "FAT06-03",
+    "type": "чистка",
+    "title": "Четыре копии группировки топов в StatsService → Dictionary(grouping:)",
+    "area": "Cassette/Services: и ещё 2",
+    "pain": "topTracks(forPeriod:) почти дословно повторяет buildTopTracks, треки, альбомы и артисты считаются тремя ручными циклами с if var g, выборка за период написана три раза. 180 строк ради «сгруппировать и отсортировать».",
+    "how": "private func events(in period:, serverId:, calendar:, limit: Int? = nil) -> [PlaybackEvent]? (один FetchDescriptor с предикатом периода, лог ошибки). private func tally(_ events:, by key: (PlaybackEvent) -> String?) -> [Tally] через Dictionary(grouping:) с duration (effectiveDuration), count, uniqueTracks и первым событием группы для названий. buildTopTracks/Albums/Artists и topTracks(forPeriod:) становятся sort по своему порядку ключей + prefix + map в entry. hasEventsInPeriod и wrappedData берут events(in:).",
+    "details": [
+      "StatsService.swift:109-120 hasEventsInPeriod, :122-154 wrappedData, :156-199 topTracks(forPeriod:)",
+      ":252-281 buildTopTracks, :283-314 buildTopAlbums, :316-346 buildTopArtists",
+      "Не сломать порядок сортировок: треки и альбомы count>duration>key, артисты duration>count>key, topTracks(forPeriod:) duration>key; название группы берётся из первого события в порядке выборки",
+      "hasEventsInPeriod оставить на fetchCount с fetchLimit 1",
+      "Тесты: CassetteTests/WrappedAggregationTests.swift, StatsServiceTests.swift, WrappedStreakTests.swift, WrappedPlaylistServiceTests.swift"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/StatsService.swift:156 :252 :283 :316 :109 :122"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 182,
+      "after": 95
+    },
+    "note": "Паттерн: копипаст функции под второй вызов (WrappedPlaylistService.swift:99) и ручной цикл вместо Dictionary(grouping:) из stdlib."
+  },
+  {
+    "id": "FAT06-04",
+    "type": "чистка",
+    "title": "Свой кэш SwiftSonicClient в трёх сервисах → makeSwiftSonicClient()",
+    "area": "Cassette/Services: и ещё 2",
+    "pain": "Radio, Share и PlaylistService держат одинаковые cachedClient/cachedServerId и client() на 10 строк. Кэш ничего не экономит: MainActor-хоп за activeId идёт на каждом вызове, а Share и Radio зовут сервер раз на действие.",
+    "how": "Удалить cachedClient, cachedServerId и client() из трёх акторов, вызовы client() заменить на serverService.makeSwiftSonicClient(). Кэш LibraryService (LibraryService.swift:56) не трогать: там другой fast path без MainActor с обоснованием в комментарии.",
+    "details": [
+      "RadioService.swift:12-13, :20-31; ShareService.swift:16-17, :23-34; PlaylistService.swift:15-16, :27-38",
+      "Вызовы client(): RadioService.swift:37, ShareService.swift:41, PlaylistService.swift:44, :51, :60, :62, :76, :128, :143, :168, :201, :219, :283",
+      "Не сломать: makeSwiftSonicClient сам кидает serverNotConfigured без активного сервера, как и сейчас",
+      "Тесты: CassetteTests/ShareServiceTests.swift (clientBuilds проверяется только на 0); на Radio и Playlist тестов нет"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/RadioService.swift:22 Cassette/Services/Implementations/ShareService.swift:25 Cassette/Services/Implementations/PlaylistService.swift:29"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 42,
+      "after": 0
+    },
+    "note": "Паттерн: копипаст защитного кэша из одного сервиса в другие без замера. Плюс одно чтение Keychain на вызов в PlaylistService, на поведение не влияет."
+  },
+  {
+    "id": "FAT06-05",
+    "type": "чистка",
+    "title": "Две копии загрузки обложки в Navidrome и JPEG-моста → одна",
+    "area": "Cassette/Services: и ещё 2",
+    "pain": "authenticate + uploadPlaylistCover написаны дважды (PlaylistCoverManager и WrappedPlaylistService), а ImageRenderer → JPEG с #if iOS/macOS дважды в рендерерах, хотя PlatformImage.jpgData(quality:) уже есть.",
+    "how": "Вынести загрузку в static func PlaylistCoverManager.uploadToNavidrome(_ jpeg:, playlistId:, server: ServerSnapshot, serverService:) async throws; uploadIfPossible и uploadWrappedCover вызывают его и логируют каждый своим логгером. В PlaylistGradientRenderer и WrappedCoverRenderer брать renderer.uiImage / renderer.nsImage и кодировать через PlatformImage.jpgData(quality:) из Cassette/Utilities/PlatformImage+Encoding.swift:37.",
+    "details": [
+      "PlaylistCoverManager.swift:70-93 и WrappedPlaylistService.swift:211-243 (рендер :216-222 остаётся)",
+      "PlaylistGradientRenderer.swift:18-27 и WrappedCoverRenderer.swift:18-26",
+      "Не сломать: Wrapped без serverService (тестовый init) по-прежнему пропускает загрузку; ошибки глотаются в обоих местах",
+      "Тесты: CassetteTests/WrappedPlaylistServiceTests.swift (тестовый init, загрузка не идёт); на PlaylistCoverManager тестов нет"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/PlaylistCoverManager.swift:70 Cassette/Services/Implementations/WrappedPlaylistService.swift:211 Cassette/Utilities/PlatformImage+Encoding.swift:37"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 76,
+      "after": 45
+    },
+    "note": "Паттерн: копипаст вместо общего компонента (вторая фича обложек скопировала первую) и ручная реализация того, что есть в кодбазе (jpgData)."
+  }
+]

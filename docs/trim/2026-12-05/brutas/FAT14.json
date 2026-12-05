@@ -1,0 +1,27 @@
+[
+  {
+    "id": "FAT14-01",
+    "type": "чистка",
+    "title": "Прототип курса A/B/C → оставить вид A, убрать B, C и переключатель",
+    "area": "Код целиком",
+    "pain": "Три вида курса на iPhone живут в коде с 28.11 ради выбора, переключатель `-waveBlockVariant` всегда даёт A. Меню B и панель C (~130 строк) никто не видит и тесты не проверяют, а правка курса делается в трёх местах.",
+    "how": "Происхождение: заготовка на выбор, не убранная после выбора (комментарий в WaveBlockVariants.swift:4 сам просит удалить). Удалить enum WaveBlockVariant, WavePhoneStartBlock с WaveGlassButton, WaveCourseMenu (B), WaveCourseToolbar (C). WaveScreen.swift:433 зовёт WavePhoneStartButton напрямую. В PhonePlayerView плашка без проверки вида, ветка NavigationStack для C уходит; в WavePlayerTools ветка меню B уходит. В MainTabView showsCoursePlaque = isPhoneWaveTab, ветка C в waveTab уходит. Остаются WaveCourseText и WaveCourseMiniPlayer (A).",
+    "details": [
+      "Cassette/Views/Wave/WaveBlockVariants.swift:3-17 enum, :69-115 WavePhoneStartBlock и WaveGlassButton, :247-292 WaveCourseMenu, :294-372 WaveCourseToolbar.",
+      "Cassette/Views/Wave/WavePlayerViews.swift:34-46 плашка и NavigationStack для C, :137-146 меню B; комментарий :5.",
+      "Cassette/Views/Main/MainTabView.swift:47 showsCoursePlaque, :158-164 ветка C; WaveScreen.swift:433 вызов; комментарий WaveCourseViews.swift:4.",
+      "Не сломать: плашку A в таббаре (iOS 26 bottomAccessory и iOS 18 safeAreaInset) и в полном плеере, «Карта курса» через openWaveCourse из меню «…» (PlayerTrackMenu whyThisTrack).",
+      "Тесты: CassetteTests/WaveMapSnapshotTests.swift:91 рисует WaveCourseMiniPlayer (A); на B и C тестов нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Wave/WaveBlockVariants.swift:4 «После выбора лишние виды и переключатель удалить», :15-16 по умолчанию .a; git d4c0d2b (28.11) добавил три вида, записанного выбора в docs нет"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 218,
+      "after": 7
+    },
+    "note": "Нужен выбор Севы: карточка исходит из A (вид по умолчанию). Выберет B или C, карточка та же наоборот, экономия близкая. Аргумент запуска `-waveBlockVariant` больше нигде не используется (скрипты, тесты)."
+  }
+]

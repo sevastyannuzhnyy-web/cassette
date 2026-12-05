@@ -1,0 +1,2780 @@
+{
+ "repo": "/Users/sevanuzhnyy/Projects/cassette",
+ "scope": [],
+ "skip": [],
+ "limit": 6000,
+ "code_lines": 59703,
+ "test_lines": 16375,
+ "scoped_lines": 59703,
+ "slices": [
+  {
+   "id": "FAT01",
+   "name": ".github, Cassette/App, Cassette/CarPlay, и ещё 1",
+   "lines": 2367,
+   "files": [
+    {
+     "path": ".github/scripts/pick-simulator.py",
+     "lines": 27
+    },
+    {
+     "path": ".github/scripts/verify-i18n.py",
+     "lines": 142
+    },
+    {
+     "path": "Cassette/App/AppContainer.swift",
+     "lines": 429
+    },
+    {
+     "path": "Cassette/App/AppDelegate.swift",
+     "lines": 35
+    },
+    {
+     "path": "Cassette/App/AppLaunchSteps+Live.swift",
+     "lines": 184
+    },
+    {
+     "path": "Cassette/App/AppLauncher.swift",
+     "lines": 110
+    },
+    {
+     "path": "Cassette/App/CassetteApp.swift",
+     "lines": 231
+    },
+    {
+     "path": "Cassette/App/CassetteCommands.swift",
+     "lines": 119
+    },
+    {
+     "path": "Cassette/App/CassetteNotifications.swift",
+     "lines": 85
+    },
+    {
+     "path": "Cassette/CarPlay/CarPlayArtwork.swift",
+     "lines": 57
+    },
+    {
+     "path": "Cassette/CarPlay/CarPlayLibrary.swift",
+     "lines": 385
+    },
+    {
+     "path": "Cassette/CarPlay/CarPlayNowPlaying.swift",
+     "lines": 85
+    },
+    {
+     "path": "Cassette/CarPlay/CarPlaySceneDelegate.swift",
+     "lines": 52
+    },
+    {
+     "path": "Cassette/CarPlay/CarPlaySearch.swift",
+     "lines": 134
+    },
+    {
+     "path": "Cassette/CarPlay/CarPlaySessionLimits.swift",
+     "lines": 42
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/Lyrics/LyricsLineView.swift",
+     "lines": 67
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/Lyrics/LyricsView.swift",
+     "lines": 183
+    }
+   ],
+   "dups": []
+  },
+  {
+   "id": "FAT02",
+   "name": "Cassette/DesignSystem/Components/AddMusicSheet.swift…TrackSkipSwipeModifier.swift",
+   "lines": 5557,
+   "files": [
+    {
+     "path": "Cassette/DesignSystem/Components/AddMusicSheet.swift",
+     "lines": 706
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/AlbumCard.swift",
+     "lines": 49
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/AlbumGridCell.swift",
+     "lines": 62
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/AlbumRow.swift",
+     "lines": 69
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/AlbumSortMenu.swift",
+     "lines": 33
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/AlphabetJumpBar.swift",
+     "lines": 119
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ArtistGridCard.swift",
+     "lines": 50
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ArtistPlaceholderView.swift",
+     "lines": 50
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ArtistRow.swift",
+     "lines": 42
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ArtistSortMenu.swift",
+     "lines": 24
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/AudioFormatBadge.swift",
+     "lines": 25
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/BulkDownloadConfirmation.swift",
+     "lines": 35
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/CassetteTapeIcon.swift",
+     "lines": 63
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/CircleToolbarLabel.swift",
+     "lines": 23
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/CopyableCodeLabel.swift",
+     "lines": 63
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/CoverArtCard.swift",
+     "lines": 57
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/DeletePlaylistConfirmation.swift",
+     "lines": 41
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/DownloadProgressView.swift",
+     "lines": 70
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/EmptyStateView.swift",
+     "lines": 87
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ExpandedCoverOverlay.swift",
+     "lines": 159
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ExternalCoverView.swift",
+     "lines": 35
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/GlassButtonModifier.swift",
+     "lines": 66
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ImagePickerController.swift",
+     "lines": 73
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/InstantMixAction.swift",
+     "lines": 39
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ItemContextMenus.swift",
+     "lines": 629
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/JustifiedText.swift",
+     "lines": 91
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/LoadingStateView.swift",
+     "lines": 135
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/MeshGradientBackground.swift",
+     "lines": 66
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/MiniPlayerBottomMargin.swift",
+     "lines": 61
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/MusicFolderScopePicker.swift",
+     "lines": 86
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/NowPlayingBarsIndicator.swift",
+     "lines": 48
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/PlayButton.swift",
+     "lines": 42
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/PlaylistCoverCarousel.swift",
+     "lines": 198
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/PlaylistCoverThumbnail.swift",
+     "lines": 94
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/PlaylistGridCell.swift",
+     "lines": 91
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/PlaylistKindFilterMenu.swift",
+     "lines": 111
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/RadioCard.swift",
+     "lines": 83
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ReorderIndicator.swift",
+     "lines": 45
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SearchHistoryEntryRow.swift",
+     "lines": 65
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SectionHeader.swift",
+     "lines": 28
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SimilarArtistCell.swift",
+     "lines": 46
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SongRow.swift",
+     "lines": 256
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SongShareButton.swift",
+     "lines": 167
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SongSortMenu.swift",
+     "lines": 25
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SongSwipeActions.swift",
+     "lines": 227
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SquareCropView.swift",
+     "lines": 160
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SwipeBackEnabler.swift",
+     "lines": 77
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SwipeReveal.swift",
+     "lines": 234
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/SystemVolumeView.swift",
+     "lines": 156
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/ToastView.swift",
+     "lines": 213
+    },
+    {
+     "path": "Cassette/DesignSystem/Components/TrackSkipSwipeModifier.swift",
+     "lines": 83
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:123-171",
+     "lines": 49,
+     "same_as": [
+      "Cassette/DesignSystem/Components/SongRow.swift:167",
+      "Cassette/Views/Main/QueueView.swift:285"
+     ]
+    },
+    {
+     "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:250-286",
+     "lines": 37,
+     "same_as": [
+      "Cassette/DesignSystem/Components/ItemContextMenus.swift:385"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/PlaylistListView.swift:307-336",
+     "lines": 30,
+     "same_as": [
+      "Cassette/DesignSystem/Components/PlaylistGridCell.swift:60"
+     ]
+    },
+    {
+     "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:198-216",
+     "lines": 19,
+     "same_as": [
+      "Cassette/DesignSystem/Components/ItemContextMenus.swift:326"
+     ]
+    },
+    {
+     "at": "Cassette/DesignSystem/Components/SongRow.swift:229-246",
+     "lines": 18,
+     "same_as": [
+      "Cassette/DesignSystem/Components/ItemContextMenus.swift:157",
+      "Cassette/Views/Main/QueueView.swift:322"
+     ]
+    },
+    {
+     "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:17-31",
+     "lines": 15,
+     "same_as": [
+      "Cassette/DesignSystem/Components/ItemContextMenus.swift:61"
+     ]
+    },
+    {
+     "at": "Cassette/DesignSystem/Components/SwipeReveal.swift:169-181",
+     "lines": 13,
+     "same_as": [
+      "Cassette/DesignSystem/Components/TrackSwipe.swift:224"
+     ]
+    },
+    {
+     "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:220-231",
+     "lines": 12,
+     "same_as": [
+      "Cassette/DesignSystem/Components/ItemContextMenus.swift:348"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT03",
+   "name": "Cassette: DesignSystem/Components/TrackSwipe.swift, и ещё 4",
+   "lines": 2301,
+   "files": [
+    {
+     "path": "Cassette/DesignSystem/Components/TrackSwipe.swift",
+     "lines": 574
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/Color+Cassette.swift",
+     "lines": 26
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/ColorPicker+Cassette.swift",
+     "lines": 128
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/FullScreenCover+Cassette.swift",
+     "lines": 23
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/ListStyles+Cassette.swift",
+     "lines": 18
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/NavigationTitle+Cassette.swift",
+     "lines": 27
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/NavigationTransitions+Cassette.swift",
+     "lines": 38
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/PlatformPasteboard.swift",
+     "lines": 28
+    },
+    {
+     "path": "Cassette/DesignSystem/Platform/SharedBackground+Cassette.swift",
+     "lines": 22
+    },
+    {
+     "path": "Cassette/DesignSystem/Theming/Color+GradientAdjust.swift",
+     "lines": 70
+    },
+    {
+     "path": "Cassette/DesignSystem/Theming/ImmersiveCoverHero.swift",
+     "lines": 111
+    },
+    {
+     "path": "Cassette/DesignSystem/Theming/Mood+Appearance.swift",
+     "lines": 41
+    },
+    {
+     "path": "Cassette/DesignSystem/Theming/PlaylistGradient.swift",
+     "lines": 206
+    },
+    {
+     "path": "Cassette/DesignSystem/Theming/PlaylistTheme.swift",
+     "lines": 32
+    },
+    {
+     "path": "Cassette/DesignSystem/Theming/PlaylistThemedBackground.swift",
+     "lines": 114
+    },
+    {
+     "path": "Cassette/DesignSystem/CassetteColors.swift",
+     "lines": 125
+    },
+    {
+     "path": "Cassette/DesignSystem/CassetteHitTarget.swift",
+     "lines": 22
+    },
+    {
+     "path": "Cassette/DesignSystem/CassettePlayingAccent.swift",
+     "lines": 23
+    },
+    {
+     "path": "Cassette/DesignSystem/CassetteSpacing.swift",
+     "lines": 239
+    },
+    {
+     "path": "Cassette/DesignSystem/CassetteTypography.swift",
+     "lines": 85
+    },
+    {
+     "path": "Cassette/DesignSystem/ColorContrastUtils.swift",
+     "lines": 89
+    },
+    {
+     "path": "Cassette/DesignSystem/SkeletonBlock.swift",
+     "lines": 53
+    },
+    {
+     "path": "Cassette/DesignSystem/WrappedYearPalette.swift",
+     "lines": 77
+    },
+    {
+     "path": "Cassette/Keychain/KeychainService.swift",
+     "lines": 80
+    },
+    {
+     "path": "Cassette/Keychain/KeychainServiceProtocol.swift",
+     "lines": 13
+    },
+    {
+     "path": "Cassette/Keychain/ServerCredentials.swift",
+     "lines": 37
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/DesignSystem/Components/SwipeReveal.swift:169-181",
+     "lines": 13,
+     "same_as": [
+      "Cassette/DesignSystem/Components/TrackSwipe.swift:224"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT04",
+   "name": "Cassette: Models, ObservableState, Services/Cache",
+   "lines": 4965,
+   "files": [
+    {
+     "path": "Cassette/Models/Domain/AlbumSort.swift",
+     "lines": 156
+    },
+    {
+     "path": "Cassette/Models/Domain/ArtistBestOf.swift",
+     "lines": 88
+    },
+    {
+     "path": "Cassette/Models/Domain/ArtistSort.swift",
+     "lines": 65
+    },
+    {
+     "path": "Cassette/Models/Domain/CacheFormat.swift",
+     "lines": 52
+    },
+    {
+     "path": "Cassette/Models/Domain/CassetteError.swift",
+     "lines": 78
+    },
+    {
+     "path": "Cassette/Models/Domain/ConnectionErrorPresentation.swift",
+     "lines": 16
+    },
+    {
+     "path": "Cassette/Models/Domain/ConnectionTestError.swift",
+     "lines": 151
+    },
+    {
+     "path": "Cassette/Models/Domain/DisplayableSong.swift",
+     "lines": 89
+    },
+    {
+     "path": "Cassette/Models/Domain/DownloadFormat.swift",
+     "lines": 55
+    },
+    {
+     "path": "Cassette/Models/Domain/DownloadedAlbumDisplay.swift",
+     "lines": 80
+    },
+    {
+     "path": "Cassette/Models/Domain/FeaturedArtist.swift",
+     "lines": 46
+    },
+    {
+     "path": "Cassette/Models/Domain/ListenBrainzUsername.swift",
+     "lines": 38
+    },
+    {
+     "path": "Cassette/Models/Domain/LocalCopyState.swift",
+     "lines": 33
+    },
+    {
+     "path": "Cassette/Models/Domain/LyricsError.swift",
+     "lines": 14
+    },
+    {
+     "path": "Cassette/Models/Domain/MediaSource.swift",
+     "lines": 43
+    },
+    {
+     "path": "Cassette/Models/Domain/Mood.swift",
+     "lines": 63
+    },
+    {
+     "path": "Cassette/Models/Domain/MoodTagMatcher.swift",
+     "lines": 141
+    },
+    {
+     "path": "Cassette/Models/Domain/NowPlayingSnapshot.swift",
+     "lines": 32
+    },
+    {
+     "path": "Cassette/Models/Domain/PlaybackContinuation.swift",
+     "lines": 85
+    },
+    {
+     "path": "Cassette/Models/Domain/PlaybackEventDTO.swift",
+     "lines": 26
+    },
+    {
+     "path": "Cassette/Models/Domain/PlaybackState.swift",
+     "lines": 26
+    },
+    {
+     "path": "Cassette/Models/Domain/PlaylistKind.swift",
+     "lines": 136
+    },
+    {
+     "path": "Cassette/Models/Domain/RepeatMode.swift",
+     "lines": 31
+    },
+    {
+     "path": "Cassette/Models/Domain/ShareLinkError.swift",
+     "lines": 72
+    },
+    {
+     "path": "Cassette/Models/Domain/SongSort.swift",
+     "lines": 100
+    },
+    {
+     "path": "Cassette/Models/Domain/Supporter.swift",
+     "lines": 52
+    },
+    {
+     "path": "Cassette/Models/Domain/TrackMatcher.swift",
+     "lines": 104
+    },
+    {
+     "path": "Cassette/Models/Domain/UserFacingError.swift",
+     "lines": 190
+    },
+    {
+     "path": "Cassette/Models/Domain/WrappedData.swift",
+     "lines": 156
+    },
+    {
+     "path": "Cassette/Models/Integrations/ExternalReleaseProvider.swift",
+     "lines": 78
+    },
+    {
+     "path": "Cassette/Models/ListenBrainz/ListenBrainzSnapshot.swift",
+     "lines": 22
+    },
+    {
+     "path": "Cassette/Models/ListenBrainz/ListenBrainzValidation.swift",
+     "lines": 24
+    },
+    {
+     "path": "Cassette/Models/Navigation/HomeDestination.swift",
+     "lines": 51
+    },
+    {
+     "path": "Cassette/Models/Persistence/CachedLyrics.swift",
+     "lines": 26
+    },
+    {
+     "path": "Cassette/Models/Persistence/CachedTrack.swift",
+     "lines": 37
+    },
+    {
+     "path": "Cassette/Models/Persistence/DownloadedAlbum.swift",
+     "lines": 52
+    },
+    {
+     "path": "Cassette/Models/Persistence/DownloadedPlaylist.swift",
+     "lines": 55
+    },
+    {
+     "path": "Cassette/Models/Persistence/DownloadedTrack.swift",
+     "lines": 87
+    },
+    {
+     "path": "Cassette/Models/Persistence/FavoriteRecord.swift",
+     "lines": 33
+    },
+    {
+     "path": "Cassette/Models/Persistence/PinnedItem.swift",
+     "lines": 76
+    },
+    {
+     "path": "Cassette/Models/Persistence/PlaybackEvent.swift",
+     "lines": 65
+    },
+    {
+     "path": "Cassette/Models/Persistence/PlaybackSession.swift",
+     "lines": 81
+    },
+    {
+     "path": "Cassette/Models/Persistence/PlaylistCoverChoice.swift",
+     "lines": 50
+    },
+    {
+     "path": "Cassette/Models/Persistence/QueueSnapshot.swift",
+     "lines": 35
+    },
+    {
+     "path": "Cassette/Models/Persistence/SearchHistoryEntry.swift",
+     "lines": 30
+    },
+    {
+     "path": "Cassette/Models/Persistence/ServerConfig.swift",
+     "lines": 70
+    },
+    {
+     "path": "Cassette/Models/Recommendations/AlbumRecommendation.swift",
+     "lines": 16
+    },
+    {
+     "path": "Cassette/Models/Recommendations/SimilarArtistRecommendation.swift",
+     "lines": 16
+    },
+    {
+     "path": "Cassette/Models/Wave/WaveModels.swift",
+     "lines": 84
+    },
+    {
+     "path": "Cassette/Models/Wrapped/WrappedStoryAvailability.swift",
+     "lines": 66
+    },
+    {
+     "path": "Cassette/ObservableState/CacheSettings.swift",
+     "lines": 110
+    },
+    {
+     "path": "Cassette/ObservableState/CrossfadeSettings.swift",
+     "lines": 89
+    },
+    {
+     "path": "Cassette/ObservableState/PlayerState.swift",
+     "lines": 71
+    },
+    {
+     "path": "Cassette/ObservableState/ReplayGainSettings.swift",
+     "lines": 135
+    },
+    {
+     "path": "Cassette/ObservableState/ServerState.swift",
+     "lines": 76
+    },
+    {
+     "path": "Cassette/ObservableState/WaveModel.swift",
+     "lines": 1000
+    },
+    {
+     "path": "Cassette/Services/Cache/ExternalArtworkCache.swift",
+     "lines": 212
+    }
+   ],
+   "dups": []
+  },
+  {
+   "id": "FAT05",
+   "name": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+   "lines": 4954,
+   "files": [
+    {
+     "path": "Cassette/Services/Implementations/ArtworkImageCache.swift",
+     "lines": 625
+    },
+    {
+     "path": "Cassette/Services/Implementations/ArtworkLoader.swift",
+     "lines": 53
+    },
+    {
+     "path": "Cassette/Services/Implementations/AudioContainerSniffer.swift",
+     "lines": 58
+    },
+    {
+     "path": "Cassette/Services/Implementations/AudioFaststartRemuxer.swift",
+     "lines": 274
+    },
+    {
+     "path": "Cassette/Services/Implementations/AudioResponseValidator.swift",
+     "lines": 71
+    },
+    {
+     "path": "Cassette/Services/Implementations/AudioStreamCache.swift",
+     "lines": 303
+    },
+    {
+     "path": "Cassette/Services/Implementations/CoverRevalidationStore.swift",
+     "lines": 135
+    },
+    {
+     "path": "Cassette/Services/Implementations/DominantColorExtractor.swift",
+     "lines": 265
+    },
+    {
+     "path": "Cassette/Services/Implementations/DownloadService.swift",
+     "lines": 917
+    },
+    {
+     "path": "Cassette/Services/Implementations/FavoritesService.swift",
+     "lines": 137
+    },
+    {
+     "path": "Cassette/Services/Implementations/LibraryService.swift",
+     "lines": 633
+    },
+    {
+     "path": "Cassette/Services/Implementations/LyricsService.swift",
+     "lines": 133
+    },
+    {
+     "path": "Cassette/Services/Implementations/MediaResolver.swift",
+     "lines": 81
+    },
+    {
+     "path": "Cassette/Services/Implementations/MoodPlaylistService.swift",
+     "lines": 266
+    },
+    {
+     "path": "Cassette/Services/Implementations/MoodTrackProviders.swift",
+     "lines": 177
+    },
+    {
+     "path": "Cassette/Services/Implementations/NetworkMonitor.swift",
+     "lines": 34
+    },
+    {
+     "path": "Cassette/Services/Implementations/NowPlayingService.swift",
+     "lines": 478
+    },
+    {
+     "path": "Cassette/Services/Implementations/PinService.swift",
+     "lines": 193
+    },
+    {
+     "path": "Cassette/Services/Implementations/PlaybackSessionService.swift",
+     "lines": 121
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Services/Implementations/NowPlayingService.swift:174-186",
+     "lines": 13,
+     "same_as": [
+      "Cassette/Services/Implementations/NowPlayingService.swift:258"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT06",
+   "name": "Cassette/Services: и ещё 2",
+   "lines": 5824,
+   "files": [
+    {
+     "path": "Cassette/Services/Implementations/PlayerService.swift",
+     "lines": 2925
+    },
+    {
+     "path": "Cassette/Services/Implementations/PlaylistCoverManager.swift",
+     "lines": 95
+    },
+    {
+     "path": "Cassette/Services/Implementations/PlaylistCoverStore.swift",
+     "lines": 73
+    },
+    {
+     "path": "Cassette/Services/Implementations/PlaylistGradientRenderer.swift",
+     "lines": 30
+    },
+    {
+     "path": "Cassette/Services/Implementations/PlaylistGradientResolver.swift",
+     "lines": 45
+    },
+    {
+     "path": "Cassette/Services/Implementations/PlaylistService.swift",
+     "lines": 346
+    },
+    {
+     "path": "Cassette/Services/Implementations/RadioService.swift",
+     "lines": 52
+    },
+    {
+     "path": "Cassette/Services/Implementations/ReplayGainService.swift",
+     "lines": 123
+    },
+    {
+     "path": "Cassette/Services/Implementations/ScrobbleThresholdDetector.swift",
+     "lines": 27
+    },
+    {
+     "path": "Cassette/Services/Implementations/SearchHistoryService.swift",
+     "lines": 67
+    },
+    {
+     "path": "Cassette/Services/Implementations/ServerService.swift",
+     "lines": 462
+    },
+    {
+     "path": "Cassette/Services/Implementations/ShareService.swift",
+     "lines": 57
+    },
+    {
+     "path": "Cassette/Services/Implementations/StatsService.swift",
+     "lines": 416
+    },
+    {
+     "path": "Cassette/Services/Implementations/SubsonicTrackResolver.swift",
+     "lines": 65
+    },
+    {
+     "path": "Cassette/Services/Implementations/ToastService.swift",
+     "lines": 124
+    },
+    {
+     "path": "Cassette/Services/Implementations/WidgetSyncService.swift",
+     "lines": 232
+    },
+    {
+     "path": "Cassette/Services/Implementations/WrappedCoverRenderer.swift",
+     "lines": 91
+    },
+    {
+     "path": "Cassette/Services/Implementations/WrappedPlaylistService.swift",
+     "lines": 289
+    },
+    {
+     "path": "Cassette/Services/Integrations/ExternalArtistImageResolver.swift",
+     "lines": 252
+    },
+    {
+     "path": "Cassette/Services/Integrations/ExternalProvidersStore.swift",
+     "lines": 53
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Services/Implementations/RadioService.swift:16-30",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Services/Implementations/ShareService.swift:19",
+      "Cassette/Services/Implementations/PlaylistService.swift:29"
+     ]
+    },
+    {
+     "at": "Cassette/Services/Implementations/PlayerService.swift:417-430",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Services/Implementations/PlayerService.swift:537"
+     ]
+    },
+    {
+     "at": "Cassette/Services/Implementations/PlaylistCoverManager.swift:73-86",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Services/Implementations/WrappedPlaylistService.swift:224"
+     ]
+    },
+    {
+     "at": "Cassette/Services/Implementations/StatsService.swift:127-139",
+     "lines": 13,
+     "same_as": [
+      "Cassette/Services/Implementations/StatsService.swift:157"
+     ]
+    },
+    {
+     "at": "Cassette/Services/Implementations/StatsService.swift:253-265",
+     "lines": 13,
+     "same_as": [
+      "Cassette/Services/Implementations/StatsService.swift:173"
+     ]
+    },
+    {
+     "at": "Cassette/Services/Implementations/StatsService.swift:27-38",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Services/Implementations/StatsService.swift:73"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT07",
+   "name": "Cassette: Services/ListenBrainz, Services/Networking, и ещё 6",
+   "lines": 3727,
+   "files": [
+    {
+     "path": "Cassette/Services/ListenBrainz/LBFreshReleaseDTO.swift",
+     "lines": 49
+    },
+    {
+     "path": "Cassette/Services/ListenBrainz/LBSimilarArtistDTO.swift",
+     "lines": 47
+    },
+    {
+     "path": "Cassette/Services/ListenBrainz/LBSubmitListensDTO.swift",
+     "lines": 95
+    },
+    {
+     "path": "Cassette/Services/ListenBrainz/ListenBrainzClient.swift",
+     "lines": 363
+    },
+    {
+     "path": "Cassette/Services/ListenBrainz/ListenBrainzError.swift",
+     "lines": 76
+    },
+    {
+     "path": "Cassette/Services/ListenBrainz/ListenBrainzService.swift",
+     "lines": 373
+    },
+    {
+     "path": "Cassette/Services/ListenBrainz/PendingListen.swift",
+     "lines": 21
+    },
+    {
+     "path": "Cassette/Services/Networking/CustomHeadersTransport.swift",
+     "lines": 62
+    },
+    {
+     "path": "Cassette/Services/Networking/ListenBrainzTransport.swift",
+     "lines": 37
+    },
+    {
+     "path": "Cassette/Services/Protocols/AudioStreamCacheProtocol.swift",
+     "lines": 31
+    },
+    {
+     "path": "Cassette/Services/Protocols/DownloadServiceProtocol.swift",
+     "lines": 102
+    },
+    {
+     "path": "Cassette/Services/Protocols/FavoritesServiceProtocol.swift",
+     "lines": 14
+    },
+    {
+     "path": "Cassette/Services/Protocols/LibraryServiceProtocol.swift",
+     "lines": 167
+    },
+    {
+     "path": "Cassette/Services/Protocols/MediaResolverProtocol.swift",
+     "lines": 16
+    },
+    {
+     "path": "Cassette/Services/Protocols/NowPlayingServiceProtocol.swift",
+     "lines": 35
+    },
+    {
+     "path": "Cassette/Services/Protocols/PinServiceProtocol.swift",
+     "lines": 77
+    },
+    {
+     "path": "Cassette/Services/Protocols/PlayerServiceProtocol.swift",
+     "lines": 81
+    },
+    {
+     "path": "Cassette/Services/Protocols/PlaylistServiceProtocol.swift",
+     "lines": 24
+    },
+    {
+     "path": "Cassette/Services/Protocols/RadioServiceProtocol.swift",
+     "lines": 13
+    },
+    {
+     "path": "Cassette/Services/Protocols/RecommendationProvider.swift",
+     "lines": 17
+    },
+    {
+     "path": "Cassette/Services/Protocols/ServerServiceProtocol.swift",
+     "lines": 73
+    },
+    {
+     "path": "Cassette/Services/Protocols/ShareServiceProtocol.swift",
+     "lines": 15
+    },
+    {
+     "path": "Cassette/Services/Recommendations/RecommendationService.swift",
+     "lines": 45
+    },
+    {
+     "path": "Cassette/Services/Recommendations/Providers/ListenBrainzRecommendationProvider.swift",
+     "lines": 176
+    },
+    {
+     "path": "Cassette/Services/Recommendations/Providers/SubsonicRecommendationProvider.swift",
+     "lines": 40
+    },
+    {
+     "path": "Cassette/Services/Wave/WaveClient.swift",
+     "lines": 347
+    },
+    {
+     "path": "Cassette/Services/MoodPreferences.swift",
+     "lines": 156
+    },
+    {
+     "path": "Cassette/Services/WrappedPreferences.swift",
+     "lines": 111
+    },
+    {
+     "path": "Cassette/Shared/NowPlayingBridge.swift",
+     "lines": 13
+    },
+    {
+     "path": "Cassette/Shared/PlayPauseIntent.swift",
+     "lines": 18
+    },
+    {
+     "path": "Cassette/Shared/SharedNowPlayingState.swift",
+     "lines": 15
+    },
+    {
+     "path": "Cassette/Shared/SharedStorage.swift",
+     "lines": 65
+    },
+    {
+     "path": "Cassette/Shared/WidgetKind.swift",
+     "lines": 13
+    },
+    {
+     "path": "Cassette/Utilities/AudioSessionDiagnostics.swift",
+     "lines": 418
+    },
+    {
+     "path": "Cassette/Utilities/BackgroundActivity.swift",
+     "lines": 62
+    },
+    {
+     "path": "Cassette/Utilities/CassetteURLs.swift",
+     "lines": 14
+    },
+    {
+     "path": "Cassette/Utilities/Color+Luminance.swift",
+     "lines": 16
+    },
+    {
+     "path": "Cassette/Utilities/DurationFormatting.swift",
+     "lines": 45
+    },
+    {
+     "path": "Cassette/Utilities/ExternalLinkOpener.swift",
+     "lines": 54
+    },
+    {
+     "path": "Cassette/Utilities/HapticFeedback.swift",
+     "lines": 54
+    },
+    {
+     "path": "Cassette/Utilities/HeaderValidator.swift",
+     "lines": 49
+    },
+    {
+     "path": "Cassette/Utilities/Logger+Cassette.swift",
+     "lines": 51
+    },
+    {
+     "path": "Cassette/Utilities/LyricsEncoding.swift",
+     "lines": 45
+    },
+    {
+     "path": "Cassette/Utilities/PlatformImage+Encoding.swift",
+     "lines": 47
+    },
+    {
+     "path": "Cassette/Utilities/PlatformImage.swift",
+     "lines": 25
+    },
+    {
+     "path": "Cassette/Utilities/Pluralization.swift",
+     "lines": 27
+    },
+    {
+     "path": "Cassette/Utilities/SmartShuffleControl.swift",
+     "lines": 33
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Services/ListenBrainz/ListenBrainzClient.swift:184-195",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Services/ListenBrainz/ListenBrainzClient.swift:120"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT08",
+   "name": "Cassette/ViewModels",
+   "lines": 2730,
+   "files": [
+    {
+     "path": "Cassette/ViewModels/AddToPlaylistViewModel.swift",
+     "lines": 147
+    },
+    {
+     "path": "Cassette/ViewModels/AlbumDetailViewModel.swift",
+     "lines": 184
+    },
+    {
+     "path": "Cassette/ViewModels/AlbumListViewModel.swift",
+     "lines": 38
+    },
+    {
+     "path": "Cassette/ViewModels/AllFreshReleasesViewModel.swift",
+     "lines": 49
+    },
+    {
+     "path": "Cassette/ViewModels/ArtistBestOfViewModel.swift",
+     "lines": 88
+    },
+    {
+     "path": "Cassette/ViewModels/ArtistDetailViewModel.swift",
+     "lines": 255
+    },
+    {
+     "path": "Cassette/ViewModels/ArtistListViewModel.swift",
+     "lines": 33
+    },
+    {
+     "path": "Cassette/ViewModels/BulkDownload.swift",
+     "lines": 73
+    },
+    {
+     "path": "Cassette/ViewModels/CreatePlaylistViewModel.swift",
+     "lines": 51
+    },
+    {
+     "path": "Cassette/ViewModels/CustomHeaderEntry.swift",
+     "lines": 19
+    },
+    {
+     "path": "Cassette/ViewModels/DiscoverViewModel.swift",
+     "lines": 78
+    },
+    {
+     "path": "Cassette/ViewModels/DownloadsViewModel.swift",
+     "lines": 102
+    },
+    {
+     "path": "Cassette/ViewModels/EditServerViewModel.swift",
+     "lines": 145
+    },
+    {
+     "path": "Cassette/ViewModels/FavoritesViewModel.swift",
+     "lines": 117
+    },
+    {
+     "path": "Cassette/ViewModels/FullPlayerViewModel.swift",
+     "lines": 70
+    },
+    {
+     "path": "Cassette/ViewModels/HomeViewModel.swift",
+     "lines": 65
+    },
+    {
+     "path": "Cassette/ViewModels/ListenBrainzSettingsViewModel.swift",
+     "lines": 233
+    },
+    {
+     "path": "Cassette/ViewModels/LyricsViewModel.swift",
+     "lines": 207
+    },
+    {
+     "path": "Cassette/ViewModels/OnboardingViewModel.swift",
+     "lines": 124
+    },
+    {
+     "path": "Cassette/ViewModels/PlaylistDetailViewModel.swift",
+     "lines": 303
+    },
+    {
+     "path": "Cassette/ViewModels/PlaylistListViewModel.swift",
+     "lines": 94
+    },
+    {
+     "path": "Cassette/ViewModels/SearchViewModel.swift",
+     "lines": 78
+    },
+    {
+     "path": "Cassette/ViewModels/SongsListViewModel.swift",
+     "lines": 177
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/ViewModels/AlbumDetailViewModel.swift:88-112",
+     "lines": 25,
+     "same_as": [
+      "Cassette/ViewModels/ArtistDetailViewModel.swift:98",
+      "Cassette/ViewModels/PlaylistDetailViewModel.swift:160"
+     ]
+    },
+    {
+     "at": "Cassette/ViewModels/EditServerViewModel.swift:80-96",
+     "lines": 17,
+     "same_as": [
+      "Cassette/ViewModels/OnboardingViewModel.swift:69"
+     ]
+    },
+    {
+     "at": "Cassette/ViewModels/FavoritesViewModel.swift:64-77",
+     "lines": 14,
+     "same_as": [
+      "Cassette/ViewModels/SongsListViewModel.swift:107"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT09",
+   "name": "Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift",
+   "lines": 5922,
+   "files": [
+    {
+     "path": "Cassette/Views/Browse/AddToPlaylistSheet.swift",
+     "lines": 212
+    },
+    {
+     "path": "Cassette/Views/Browse/AlbumDetailView.swift",
+     "lines": 713
+    },
+    {
+     "path": "Cassette/Views/Browse/AlbumsListView.swift",
+     "lines": 246
+    },
+    {
+     "path": "Cassette/Views/Browse/ArtistBestOfView.swift",
+     "lines": 233
+    },
+    {
+     "path": "Cassette/Views/Browse/ArtistDetailView.swift",
+     "lines": 950
+    },
+    {
+     "path": "Cassette/Views/Browse/ArtistListView.swift",
+     "lines": 303
+    },
+    {
+     "path": "Cassette/Views/Browse/CoverArtView.swift",
+     "lines": 227
+    },
+    {
+     "path": "Cassette/Views/Browse/CreatePlaylistSheet.swift",
+     "lines": 251
+    },
+    {
+     "path": "Cassette/Views/Browse/DownloadedView.swift",
+     "lines": 205
+    },
+    {
+     "path": "Cassette/Views/Browse/EditPlaylistSheet.swift",
+     "lines": 398
+    },
+    {
+     "path": "Cassette/Views/Browse/FavoritesView.swift",
+     "lines": 289
+    },
+    {
+     "path": "Cassette/Views/Browse/FeaturedArtistAvatar.swift",
+     "lines": 52
+    },
+    {
+     "path": "Cassette/Views/Browse/PlaylistCoverPicker.swift",
+     "lines": 107
+    },
+    {
+     "path": "Cassette/Views/Browse/PlaylistDetailView.swift",
+     "lines": 1142
+    },
+    {
+     "path": "Cassette/Views/Browse/PlaylistListView.swift",
+     "lines": 468
+    },
+    {
+     "path": "Cassette/Views/Browse/RadioListView.swift",
+     "lines": 126
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Views/Browse/EditPlaylistSheet.swift:239-292",
+     "lines": 54,
+     "same_as": [
+      "Cassette/Views/Browse/PlaylistDetailView.swift:633",
+      "Cassette/Views/Browse/CreatePlaylistSheet.swift:158"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/DownloadedView.swift:73-126",
+     "lines": 54,
+     "same_as": [
+      "Cassette/Views/Browse/DownloadedView.swift:132"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/AlbumDetailView.swift:563-601",
+     "lines": 39,
+     "same_as": [
+      "Cassette/Views/Browse/PlaylistDetailView.swift:942"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/EditPlaylistSheet.swift:122-151",
+     "lines": 30,
+     "same_as": [
+      "Cassette/Views/Browse/PlaylistDetailView.swift:301",
+      "Cassette/Views/Browse/CreatePlaylistSheet.swift:89"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/PlaylistListView.swift:307-336",
+     "lines": 30,
+     "same_as": [
+      "Cassette/DesignSystem/Components/PlaylistGridCell.swift:60"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/ArtistDetailView.swift:746-769",
+     "lines": 24,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:185"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/PlaylistDetailView.swift:374-394",
+     "lines": 21,
+     "same_as": [
+      "Cassette/Views/Browse/AlbumDetailView.swift:251"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/PlaylistDetailView.swift:350-364",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:71"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/PlaylistDetailView.swift:530-544",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:229"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/ArtistDetailView.swift:333-347",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Views/Browse/ArtistBestOfView.swift:174"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/FavoritesView.swift:167-180",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Views/Browse/SongsListView.swift:236"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/SongsListView.swift:19-32",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Views/Browse/FavoritesView.swift:15"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/ArtistDetailView.swift:473-485",
+     "lines": 13,
+     "same_as": [
+      "Cassette/Views/Browse/ArtistDetailView.swift:588"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/EditPlaylistSheet.swift:367-378",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Browse/PlaylistDetailView.swift:765"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/AlbumDetailView.swift:393-404",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Browse/PlaylistDetailView.swift:563"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/ArtistListView.swift:63-74",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/ArtistsListMacOS.swift:41"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT10",
+   "name": "Cassette/Views: Browse/SongsListView.swift, Discover, Main",
+   "lines": 5514,
+   "files": [
+    {
+     "path": "Cassette/Views/Browse/SongsListView.swift",
+     "lines": 347
+    },
+    {
+     "path": "Cassette/Views/Discover/MoodCard.swift",
+     "lines": 38
+    },
+    {
+     "path": "Cassette/Views/Main/AllFreshReleasesView.swift",
+     "lines": 197
+    },
+    {
+     "path": "Cassette/Views/Main/DiscoverView.swift",
+     "lines": 465
+    },
+    {
+     "path": "Cassette/Views/Main/FreshReleaseDetailSheet.swift",
+     "lines": 103
+    },
+    {
+     "path": "Cassette/Views/Main/FreshReleasesCard.swift",
+     "lines": 196
+    },
+    {
+     "path": "Cassette/Views/Main/FullPlayerView.swift",
+     "lines": 1497
+    },
+    {
+     "path": "Cassette/Views/Main/HomeDestinationView.swift",
+     "lines": 84
+    },
+    {
+     "path": "Cassette/Views/Main/HomeView.swift",
+     "lines": 797
+    },
+    {
+     "path": "Cassette/Views/Main/MainTabView.swift",
+     "lines": 324
+    },
+    {
+     "path": "Cassette/Views/Main/MiniPlayerAccessoryView.swift",
+     "lines": 297
+    },
+    {
+     "path": "Cassette/Views/Main/QueueView.swift",
+     "lines": 490
+    },
+    {
+     "path": "Cassette/Views/Main/RootView.swift",
+     "lines": 58
+    },
+    {
+     "path": "Cassette/Views/Main/SearchView.swift",
+     "lines": 621
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:123-171",
+     "lines": 49,
+     "same_as": [
+      "Cassette/DesignSystem/Components/SongRow.swift:167",
+      "Cassette/Views/Main/QueueView.swift:285"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/FullPlayerView.swift:266-285",
+     "lines": 20,
+     "same_as": [
+      "Cassette/Views/Main/FullPlayerView.swift:563"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/MiniPlayerAccessoryView.swift:115-134",
+     "lines": 20,
+     "same_as": [
+      "Cassette/Views/Main/MiniPlayerAccessoryView.swift:73"
+     ]
+    },
+    {
+     "at": "Cassette/DesignSystem/Components/SongRow.swift:229-246",
+     "lines": 18,
+     "same_as": [
+      "Cassette/DesignSystem/Components/ItemContextMenus.swift:157",
+      "Cassette/Views/Main/QueueView.swift:322"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/FullPlayerView.swift:326-342",
+     "lines": 17,
+     "same_as": [
+      "Cassette/Views/Main/FullPlayerView.swift:766"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/MiniPlayerAccessoryView.swift:190-205",
+     "lines": 16,
+     "same_as": [
+      "Cassette/Views/Wave/WavePlayingElsewhereRow.swift:87"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/FullPlayerView.swift:503-517",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Views/Main/FullPlayerView.swift:639"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/FavoritesView.swift:167-180",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Views/Browse/SongsListView.swift:236"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/SongsListView.swift:19-32",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Views/Browse/FavoritesView.swift:15"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/FreshReleasesCard.swift:118-131",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Views/Main/DiscoverView.swift:439"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/FreshReleasesCard.swift:178-191",
+     "lines": 14,
+     "same_as": [
+      "Cassette/Views/Main/AllFreshReleasesView.swift:176"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/QueueView.swift:113-124",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:706"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT11",
+   "name": "Cassette/Views/Onboarding",
+   "lines": 1457,
+   "files": [
+    {
+     "path": "Cassette/Views/Onboarding/ConnectionErrorView.swift",
+     "lines": 67
+    },
+    {
+     "path": "Cassette/Views/Onboarding/OnboardingCacheStepView.swift",
+     "lines": 274
+    },
+    {
+     "path": "Cassette/Views/Onboarding/OnboardingCompleteView.swift",
+     "lines": 84
+    },
+    {
+     "path": "Cassette/Views/Onboarding/OnboardingEntrance.swift",
+     "lines": 32
+    },
+    {
+     "path": "Cassette/Views/Onboarding/OnboardingExternalProvidersStepView.swift",
+     "lines": 243
+    },
+    {
+     "path": "Cassette/Views/Onboarding/OnboardingListenBrainzStepView.swift",
+     "lines": 284
+    },
+    {
+     "path": "Cassette/Views/Onboarding/OnboardingView.swift",
+     "lines": 80
+    },
+    {
+     "path": "Cassette/Views/Onboarding/OnboardingWelcomeView.swift",
+     "lines": 171
+    },
+    {
+     "path": "Cassette/Views/Onboarding/ServerFormView.swift",
+     "lines": 222
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Views/Onboarding/ServerFormView.swift:63-107",
+     "lines": 45,
+     "same_as": [
+      "Cassette/Views/Settings/EditServerView.swift:165"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Onboarding/OnboardingCacheStepView.swift:62-79",
+     "lines": 18,
+     "same_as": [
+      "Cassette/Views/Onboarding/OnboardingExternalProvidersStepView.swift:94",
+      "Cassette/Views/Onboarding/OnboardingListenBrainzStepView.swift:92"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Settings/EditServerView.swift:200-216",
+     "lines": 17,
+     "same_as": [
+      "Cassette/Views/Onboarding/ServerFormView.swift:91"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Onboarding/OnboardingCacheStepView.swift:215-229",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Views/Onboarding/OnboardingExternalProvidersStepView.swift:194",
+      "Cassette/Views/Onboarding/OnboardingListenBrainzStepView.swift:219"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT12",
+   "name": "Cassette/Views/Platform",
+   "lines": 4613,
+   "files": [
+    {
+     "path": "Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift",
+     "lines": 220
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift",
+     "lines": 346
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/ArtistsListMacOS.swift",
+     "lines": 88
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/BottomPlayerBar.swift",
+     "lines": 538
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/CarouselAlbumCard.swift",
+     "lines": 80
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/CarouselSection.swift",
+     "lines": 42
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/CassetteSettingsScene.swift",
+     "lines": 280
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/DetailHeroView.swift",
+     "lines": 93
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift",
+     "lines": 817
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/MiniPlayerWindowConfigurator.swift",
+     "lines": 55
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/MiniPlayerWindowView.swift",
+     "lines": 203
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift",
+     "lines": 429
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/RailModel.swift",
+     "lines": 115
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/RailState.swift",
+     "lines": 99
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/RailView.swift",
+     "lines": 602
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/RootViewMacOS.swift",
+     "lines": 517
+    },
+    {
+     "path": "Cassette/Views/Platform/macOS/SidebarSection.swift",
+     "lines": 89
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Views/Browse/ArtistDetailView.swift:746-769",
+     "lines": 24,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:185"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:257-273",
+     "lines": 17,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:142",
+      "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:328"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:164-179",
+     "lines": 16,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:111"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/PlaylistDetailView.swift:350-364",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:71"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/PlaylistDetailView.swift:530-544",
+     "lines": 15,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:229"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Main/QueueView.swift:113-124",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:706"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Browse/ArtistListView.swift:63-74",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/ArtistsListMacOS.swift:41"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:340-351",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:188"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:473-484",
+     "lines": 12,
+     "same_as": [
+      "Cassette/Views/Platform/macOS/BottomPlayerBar.swift:182",
+      "Cassette/Views/Platform/macOS/MiniPlayerWindowView.swift:172"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT13",
+   "name": "Cassette/Views/Settings",
+   "lines": 1895,
+   "files": [
+    {
+     "path": "Cassette/Views/Settings/EditServerView.swift",
+     "lines": 240
+    },
+    {
+     "path": "Cassette/Views/Settings/ListenBrainzSettingsView.swift",
+     "lines": 348
+    },
+    {
+     "path": "Cassette/Views/Settings/SettingsView.swift",
+     "lines": 453
+    },
+    {
+     "path": "Cassette/Views/Settings/Integrations/AudioMuseSettingsView.swift",
+     "lines": 269
+    },
+    {
+     "path": "Cassette/Views/Settings/Integrations/ExternalProviderEditView.swift",
+     "lines": 163
+    },
+    {
+     "path": "Cassette/Views/Settings/Integrations/ExternalProvidersSettingsView.swift",
+     "lines": 161
+    },
+    {
+     "path": "Cassette/Views/Settings/Sections/CrossfadeSettingsSection.swift",
+     "lines": 66
+    },
+    {
+     "path": "Cassette/Views/Settings/Sections/KofiSupportSection.swift",
+     "lines": 52
+    },
+    {
+     "path": "Cassette/Views/Settings/Sections/ReplayGainSettingsSection.swift",
+     "lines": 114
+    },
+    {
+     "path": "Cassette/Views/Settings/Sections/SupportersSection.swift",
+     "lines": 29
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Views/Onboarding/ServerFormView.swift:63-107",
+     "lines": 45,
+     "same_as": [
+      "Cassette/Views/Settings/EditServerView.swift:165"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Settings/EditServerView.swift:200-216",
+     "lines": 17,
+     "same_as": [
+      "Cassette/Views/Onboarding/ServerFormView.swift:91"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT14",
+   "name": "Cassette/Views/Wave",
+   "lines": 4628,
+   "files": [
+    {
+     "path": "Cassette/Views/Wave/WaveBlockVariants.swift",
+     "lines": 373
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveCourseViews.swift",
+     "lines": 234
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveFixtures.swift",
+     "lines": 203
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveMapLayout.swift",
+     "lines": 422
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveMapView.swift",
+     "lines": 555
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveNowViews.swift",
+     "lines": 346
+    },
+    {
+     "path": "Cassette/Views/Wave/WavePlayerViews.swift",
+     "lines": 380
+    },
+    {
+     "path": "Cassette/Views/Wave/WavePlayingElsewhereRow.swift",
+     "lines": 114
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveRoomPalette.swift",
+     "lines": 74
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveScreen.swift",
+     "lines": 633
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveScreenParts.swift",
+     "lines": 463
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveSteerViews.swift",
+     "lines": 501
+    },
+    {
+     "path": "Cassette/Views/Wave/WaveSwipe.swift",
+     "lines": 330
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Views/Main/MiniPlayerAccessoryView.swift:190-205",
+     "lines": 16,
+     "same_as": [
+      "Cassette/Views/Wave/WavePlayingElsewhereRow.swift:87"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FAT15",
+   "name": "Cassette/Views/Wrapped, fr.mathieu-dubart.CassetteWidgets, и ещё 1",
+   "lines": 3249,
+   "files": [
+    {
+     "path": "Cassette/Views/Wrapped/WrappedView.swift",
+     "lines": 204
+    },
+    {
+     "path": "Cassette/Views/Wrapped/WrappedYearlyListView.swift",
+     "lines": 101
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedAwardMedal.swift",
+     "lines": 174
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedAwardsSection.swift",
+     "lines": 81
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedCurrentYearCard.swift",
+     "lines": 66
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedPeriodPicker.swift",
+     "lines": 49
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedRecapMonthCard.swift",
+     "lines": 80
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedStatHero.swift",
+     "lines": 109
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedTopAlbumsSection.swift",
+     "lines": 104
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedTopArtistsSection.swift",
+     "lines": 142
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedTopTracksSection.swift",
+     "lines": 112
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedYearCard.swift",
+     "lines": 120
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Components/WrappedYearlyCard.swift",
+     "lines": 68
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/WrappedShareCardView.swift",
+     "lines": 92
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/WrappedSlideEntrance.swift",
+     "lines": 31
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/WrappedStoryPlayerView.swift",
+     "lines": 330
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/WrappedStoryProgressBar.swift",
+     "lines": 39
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/WrappedStorySlideKind.swift",
+     "lines": 19
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedClosingSlide.swift",
+     "lines": 78
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedDiscoveriesSlide.swift",
+     "lines": 65
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedIntroSlide.swift",
+     "lines": 54
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedMinutesSlide.swift",
+     "lines": 89
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedTopAlbumSlide.swift",
+     "lines": 73
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedTopArtistSlide.swift",
+     "lines": 67
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedTopGenreSlide.swift",
+     "lines": 54
+    },
+    {
+     "path": "Cassette/Views/Wrapped/Story/Slides/WrappedTopTrackSlide.swift",
+     "lines": 73
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/fr_mathieu_dubart_CassetteWidgets.swift",
+     "lines": 37
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/fr_mathieu_dubart_CassetteWidgetsBundle.swift",
+     "lines": 18
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/Helpers/SharedWidgetData.swift",
+     "lines": 51
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingEntry.swift",
+     "lines": 66
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingMediumView.swift",
+     "lines": 71
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingSmallView.swift",
+     "lines": 58
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingWidgetComponents.swift",
+     "lines": 76
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedEntry.swift",
+     "lines": 67
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedLargeView.swift",
+     "lines": 57
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedMediumView.swift",
+     "lines": 52
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedWidget.swift",
+     "lines": 37
+    },
+    {
+     "path": "fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedWidgetComponents.swift",
+     "lines": 41
+    },
+    {
+     "path": "scripts/generate-supporters.py",
+     "lines": 144
+    }
+   ],
+   "dups": [
+    {
+     "at": "Cassette/Views/Wrapped/Components/WrappedTopAlbumsSection.swift:72-101",
+     "lines": 30,
+     "same_as": [
+      "Cassette/Views/Wrapped/Components/WrappedTopArtistsSection.swift:84"
+     ]
+    },
+    {
+     "at": "Cassette/Views/Wrapped/Components/WrappedStatHero.swift:87-103",
+     "lines": 17,
+     "same_as": [
+      "Cassette/Views/Wrapped/Story/Slides/WrappedMinutesSlide.swift:67"
+     ]
+    }
+   ]
+  }
+ ],
+ "biggest": [
+  {
+   "path": "Cassette/Services/Implementations/PlayerService.swift",
+   "lines": 2925
+  },
+  {
+   "path": "Cassette/Views/Main/FullPlayerView.swift",
+   "lines": 1497
+  },
+  {
+   "path": "Cassette/Views/Browse/PlaylistDetailView.swift",
+   "lines": 1142
+  },
+  {
+   "path": "Cassette/ObservableState/WaveModel.swift",
+   "lines": 1000
+  },
+  {
+   "path": "Cassette/Views/Browse/ArtistDetailView.swift",
+   "lines": 950
+  },
+  {
+   "path": "Cassette/Services/Implementations/DownloadService.swift",
+   "lines": 917
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift",
+   "lines": 817
+  },
+  {
+   "path": "Cassette/Views/Main/HomeView.swift",
+   "lines": 797
+  },
+  {
+   "path": "Cassette/Views/Browse/AlbumDetailView.swift",
+   "lines": 713
+  },
+  {
+   "path": "Cassette/DesignSystem/Components/AddMusicSheet.swift",
+   "lines": 706
+  },
+  {
+   "path": "Cassette/Services/Implementations/LibraryService.swift",
+   "lines": 633
+  },
+  {
+   "path": "Cassette/Views/Wave/WaveScreen.swift",
+   "lines": 633
+  },
+  {
+   "path": "Cassette/DesignSystem/Components/ItemContextMenus.swift",
+   "lines": 629
+  },
+  {
+   "path": "Cassette/Services/Implementations/ArtworkImageCache.swift",
+   "lines": 625
+  },
+  {
+   "path": "Cassette/Views/Main/SearchView.swift",
+   "lines": 621
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/RailView.swift",
+   "lines": 602
+  },
+  {
+   "path": "Cassette/DesignSystem/Components/TrackSwipe.swift",
+   "lines": 574
+  },
+  {
+   "path": "Cassette/Views/Wave/WaveMapView.swift",
+   "lines": 555
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/BottomPlayerBar.swift",
+   "lines": 538
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/RootViewMacOS.swift",
+   "lines": 517
+  },
+  {
+   "path": "Cassette/Views/Wave/WaveSteerViews.swift",
+   "lines": 501
+  },
+  {
+   "path": "Cassette/Views/Main/QueueView.swift",
+   "lines": 490
+  },
+  {
+   "path": "Cassette/Services/Implementations/NowPlayingService.swift",
+   "lines": 478
+  },
+  {
+   "path": "Cassette/Views/Browse/PlaylistListView.swift",
+   "lines": 468
+  },
+  {
+   "path": "Cassette/Views/Main/DiscoverView.swift",
+   "lines": 465
+  },
+  {
+   "path": "Cassette/Views/Wave/WaveScreenParts.swift",
+   "lines": 463
+  },
+  {
+   "path": "Cassette/Services/Implementations/ServerService.swift",
+   "lines": 462
+  },
+  {
+   "path": "Cassette/Views/Settings/SettingsView.swift",
+   "lines": 453
+  },
+  {
+   "path": "Cassette/App/AppContainer.swift",
+   "lines": 429
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift",
+   "lines": 429
+  }
+ ],
+ "churn": [
+  {
+   "path": "Cassette/Views/Main/FullPlayerView.swift",
+   "commits": 91,
+   "lines": 1497
+  },
+  {
+   "path": "Cassette/Views/Browse/PlaylistDetailView.swift",
+   "commits": 63,
+   "lines": 1142
+  },
+  {
+   "path": "Cassette/Services/Implementations/PlayerService.swift",
+   "commits": 48,
+   "lines": 2925
+  },
+  {
+   "path": "Cassette/Views/Browse/AlbumDetailView.swift",
+   "commits": 39,
+   "lines": 713
+  },
+  {
+   "path": "Cassette/Views/Browse/ArtistDetailView.swift",
+   "commits": 38,
+   "lines": 950
+  },
+  {
+   "path": "Cassette/Views/Wave/WaveScreen.swift",
+   "commits": 23,
+   "lines": 633
+  },
+  {
+   "path": "Cassette/App/CassetteApp.swift",
+   "commits": 23,
+   "lines": 231
+  },
+  {
+   "path": "Cassette/App/AppContainer.swift",
+   "commits": 21,
+   "lines": 429
+  },
+  {
+   "path": "Cassette/Views/Main/HomeView.swift",
+   "commits": 21,
+   "lines": 797
+  },
+  {
+   "path": "Cassette/Services/Implementations/DownloadService.swift",
+   "commits": 21,
+   "lines": 917
+  },
+  {
+   "path": "Cassette/Views/Main/MainTabView.swift",
+   "commits": 19,
+   "lines": 324
+  },
+  {
+   "path": "Cassette/ObservableState/WaveModel.swift",
+   "commits": 18,
+   "lines": 1000
+  },
+  {
+   "path": "Cassette/Views/Browse/SongsListView.swift",
+   "commits": 18,
+   "lines": 347
+  },
+  {
+   "path": "Cassette/DesignSystem/Theming/PlaylistThemedBackground.swift",
+   "commits": 18,
+   "lines": 114
+  },
+  {
+   "path": "Cassette/Services/Implementations/LibraryService.swift",
+   "commits": 17,
+   "lines": 633
+  },
+  {
+   "path": "Cassette/Views/Wave/WaveScreenParts.swift",
+   "commits": 16,
+   "lines": 463
+  },
+  {
+   "path": "Cassette/Views/Browse/PlaylistListView.swift",
+   "commits": 16,
+   "lines": 468
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift",
+   "commits": 15,
+   "lines": 346
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift",
+   "commits": 15,
+   "lines": 429
+  },
+  {
+   "path": "Cassette/Views/Platform/macOS/RootViewMacOS.swift",
+   "commits": 15,
+   "lines": 517
+  },
+  {
+   "path": "Cassette/Views/Browse/FavoritesView.swift",
+   "commits": 14,
+   "lines": 289
+  },
+  {
+   "path": "Cassette/DesignSystem/Components/ToastView.swift",
+   "commits": 13,
+   "lines": 213
+  },
+  {
+   "path": "Cassette/Services/Implementations/AudioFaststartRemuxer.swift",
+   "commits": 13,
+   "lines": 274
+  },
+  {
+   "path": "Cassette/Views/Wave/WaveSteerViews.swift",
+   "commits": 12,
+   "lines": 501
+  },
+  {
+   "path": "Cassette/Views/Browse/EditPlaylistSheet.swift",
+   "commits": 12,
+   "lines": 398
+  },
+  {
+   "path": "Cassette/Services/Protocols/LibraryServiceProtocol.swift",
+   "commits": 12,
+   "lines": 167
+  },
+  {
+   "path": "Cassette/Views/Browse/CreatePlaylistSheet.swift",
+   "commits": 12,
+   "lines": 251
+  },
+  {
+   "path": "Cassette/Views/Main/QueueView.swift",
+   "commits": 11,
+   "lines": 490
+  },
+  {
+   "path": "Cassette/Views/Main/MiniPlayerAccessoryView.swift",
+   "commits": 11,
+   "lines": 297
+  },
+  {
+   "path": "Cassette/Views/Settings/SettingsView.swift",
+   "commits": 11,
+   "lines": 453
+  }
+ ],
+ "dups": [
+  {
+   "at": "Cassette/Views/Browse/EditPlaylistSheet.swift:239-292",
+   "lines": 54,
+   "same_as": [
+    "Cassette/Views/Browse/PlaylistDetailView.swift:633",
+    "Cassette/Views/Browse/CreatePlaylistSheet.swift:158"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/DownloadedView.swift:73-126",
+   "lines": 54,
+   "same_as": [
+    "Cassette/Views/Browse/DownloadedView.swift:132"
+   ]
+  },
+  {
+   "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:123-171",
+   "lines": 49,
+   "same_as": [
+    "Cassette/DesignSystem/Components/SongRow.swift:167",
+    "Cassette/Views/Main/QueueView.swift:285"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Onboarding/ServerFormView.swift:63-107",
+   "lines": 45,
+   "same_as": [
+    "Cassette/Views/Settings/EditServerView.swift:165"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/AlbumDetailView.swift:563-601",
+   "lines": 39,
+   "same_as": [
+    "Cassette/Views/Browse/PlaylistDetailView.swift:942"
+   ]
+  },
+  {
+   "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:250-286",
+   "lines": 37,
+   "same_as": [
+    "Cassette/DesignSystem/Components/ItemContextMenus.swift:385"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/EditPlaylistSheet.swift:122-151",
+   "lines": 30,
+   "same_as": [
+    "Cassette/Views/Browse/PlaylistDetailView.swift:301",
+    "Cassette/Views/Browse/CreatePlaylistSheet.swift:89"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/PlaylistListView.swift:307-336",
+   "lines": 30,
+   "same_as": [
+    "Cassette/DesignSystem/Components/PlaylistGridCell.swift:60"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Wrapped/Components/WrappedTopAlbumsSection.swift:72-101",
+   "lines": 30,
+   "same_as": [
+    "Cassette/Views/Wrapped/Components/WrappedTopArtistsSection.swift:84"
+   ]
+  },
+  {
+   "at": "Cassette/ViewModels/AlbumDetailViewModel.swift:88-112",
+   "lines": 25,
+   "same_as": [
+    "Cassette/ViewModels/ArtistDetailViewModel.swift:98",
+    "Cassette/ViewModels/PlaylistDetailViewModel.swift:160"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/ArtistDetailView.swift:746-769",
+   "lines": 24,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:185"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/PlaylistDetailView.swift:374-394",
+   "lines": 21,
+   "same_as": [
+    "Cassette/Views/Browse/AlbumDetailView.swift:251"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/FullPlayerView.swift:266-285",
+   "lines": 20,
+   "same_as": [
+    "Cassette/Views/Main/FullPlayerView.swift:563"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/MiniPlayerAccessoryView.swift:115-134",
+   "lines": 20,
+   "same_as": [
+    "Cassette/Views/Main/MiniPlayerAccessoryView.swift:73"
+   ]
+  },
+  {
+   "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:198-216",
+   "lines": 19,
+   "same_as": [
+    "Cassette/DesignSystem/Components/ItemContextMenus.swift:326"
+   ]
+  },
+  {
+   "at": "Cassette/DesignSystem/Components/SongRow.swift:229-246",
+   "lines": 18,
+   "same_as": [
+    "Cassette/DesignSystem/Components/ItemContextMenus.swift:157",
+    "Cassette/Views/Main/QueueView.swift:322"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Onboarding/OnboardingCacheStepView.swift:62-79",
+   "lines": 18,
+   "same_as": [
+    "Cassette/Views/Onboarding/OnboardingExternalProvidersStepView.swift:94",
+    "Cassette/Views/Onboarding/OnboardingListenBrainzStepView.swift:92"
+   ]
+  },
+  {
+   "at": "Cassette/ViewModels/EditServerViewModel.swift:80-96",
+   "lines": 17,
+   "same_as": [
+    "Cassette/ViewModels/OnboardingViewModel.swift:69"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:257-273",
+   "lines": 17,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:142",
+    "Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift:328"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/FullPlayerView.swift:326-342",
+   "lines": 17,
+   "same_as": [
+    "Cassette/Views/Main/FullPlayerView.swift:766"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Settings/EditServerView.swift:200-216",
+   "lines": 17,
+   "same_as": [
+    "Cassette/Views/Onboarding/ServerFormView.swift:91"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Wrapped/Components/WrappedStatHero.swift:87-103",
+   "lines": 17,
+   "same_as": [
+    "Cassette/Views/Wrapped/Story/Slides/WrappedMinutesSlide.swift:67"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:164-179",
+   "lines": 16,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:111"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/MiniPlayerAccessoryView.swift:190-205",
+   "lines": 16,
+   "same_as": [
+    "Cassette/Views/Wave/WavePlayingElsewhereRow.swift:87"
+   ]
+  },
+  {
+   "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:17-31",
+   "lines": 15,
+   "same_as": [
+    "Cassette/DesignSystem/Components/ItemContextMenus.swift:61"
+   ]
+  },
+  {
+   "at": "Cassette/Services/Implementations/RadioService.swift:16-30",
+   "lines": 15,
+   "same_as": [
+    "Cassette/Services/Implementations/ShareService.swift:19",
+    "Cassette/Services/Implementations/PlaylistService.swift:29"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/PlaylistDetailView.swift:350-364",
+   "lines": 15,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:71"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/PlaylistDetailView.swift:530-544",
+   "lines": 15,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:229"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/ArtistDetailView.swift:333-347",
+   "lines": 15,
+   "same_as": [
+    "Cassette/Views/Browse/ArtistBestOfView.swift:174"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/FullPlayerView.swift:503-517",
+   "lines": 15,
+   "same_as": [
+    "Cassette/Views/Main/FullPlayerView.swift:639"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Onboarding/OnboardingCacheStepView.swift:215-229",
+   "lines": 15,
+   "same_as": [
+    "Cassette/Views/Onboarding/OnboardingExternalProvidersStepView.swift:194",
+    "Cassette/Views/Onboarding/OnboardingListenBrainzStepView.swift:219"
+   ]
+  },
+  {
+   "at": "Cassette/Services/Implementations/PlayerService.swift:417-430",
+   "lines": 14,
+   "same_as": [
+    "Cassette/Services/Implementations/PlayerService.swift:537"
+   ]
+  },
+  {
+   "at": "Cassette/Services/Implementations/PlaylistCoverManager.swift:73-86",
+   "lines": 14,
+   "same_as": [
+    "Cassette/Services/Implementations/WrappedPlaylistService.swift:224"
+   ]
+  },
+  {
+   "at": "Cassette/ViewModels/FavoritesViewModel.swift:64-77",
+   "lines": 14,
+   "same_as": [
+    "Cassette/ViewModels/SongsListViewModel.swift:107"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/FavoritesView.swift:167-180",
+   "lines": 14,
+   "same_as": [
+    "Cassette/Views/Browse/SongsListView.swift:236"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/SongsListView.swift:19-32",
+   "lines": 14,
+   "same_as": [
+    "Cassette/Views/Browse/FavoritesView.swift:15"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/FreshReleasesCard.swift:118-131",
+   "lines": 14,
+   "same_as": [
+    "Cassette/Views/Main/DiscoverView.swift:439"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/FreshReleasesCard.swift:178-191",
+   "lines": 14,
+   "same_as": [
+    "Cassette/Views/Main/AllFreshReleasesView.swift:176"
+   ]
+  },
+  {
+   "at": "Cassette/DesignSystem/Components/SwipeReveal.swift:169-181",
+   "lines": 13,
+   "same_as": [
+    "Cassette/DesignSystem/Components/TrackSwipe.swift:224"
+   ]
+  },
+  {
+   "at": "Cassette/Services/Implementations/NowPlayingService.swift:174-186",
+   "lines": 13,
+   "same_as": [
+    "Cassette/Services/Implementations/NowPlayingService.swift:258"
+   ]
+  },
+  {
+   "at": "Cassette/Services/Implementations/StatsService.swift:127-139",
+   "lines": 13,
+   "same_as": [
+    "Cassette/Services/Implementations/StatsService.swift:157"
+   ]
+  },
+  {
+   "at": "Cassette/Services/Implementations/StatsService.swift:253-265",
+   "lines": 13,
+   "same_as": [
+    "Cassette/Services/Implementations/StatsService.swift:173"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/ArtistDetailView.swift:473-485",
+   "lines": 13,
+   "same_as": [
+    "Cassette/Views/Browse/ArtistDetailView.swift:588"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/EditPlaylistSheet.swift:367-378",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Views/Browse/PlaylistDetailView.swift:765"
+   ]
+  },
+  {
+   "at": "Cassette/DesignSystem/Components/ItemContextMenus.swift:220-231",
+   "lines": 12,
+   "same_as": [
+    "Cassette/DesignSystem/Components/ItemContextMenus.swift:348"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Main/QueueView.swift:113-124",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:706"
+   ]
+  },
+  {
+   "at": "Cassette/Services/Implementations/StatsService.swift:27-38",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Services/Implementations/StatsService.swift:73"
+   ]
+  },
+  {
+   "at": "Cassette/Services/ListenBrainz/ListenBrainzClient.swift:184-195",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Services/ListenBrainz/ListenBrainzClient.swift:120"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/AlbumDetailView.swift:393-404",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Views/Browse/PlaylistDetailView.swift:563"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Browse/ArtistListView.swift:63-74",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/ArtistsListMacOS.swift:41"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift:340-351",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift:188"
+   ]
+  },
+  {
+   "at": "Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift:473-484",
+   "lines": 12,
+   "same_as": [
+    "Cassette/Views/Platform/macOS/BottomPlayerBar.swift:182",
+    "Cassette/Views/Platform/macOS/MiniPlayerWindowView.swift:172"
+   ]
+  }
+ ]
+}
