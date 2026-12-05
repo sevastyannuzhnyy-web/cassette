@@ -28,6 +28,11 @@ struct WaveScreenData {
     /// Песни с «Не нравится» (WaveModel.hiddenIds): шапка, «С чего начну» и счётчик их не показывают,
     /// даже пока ответ сервера ещё со старой очередью.
     var hiddenIds: Set<String> = []
+    /// Ручки, ушедшие на сервер и ещё без ответа (WaveModel.pendingTune).
+    var pendingTune: WaveTune?
+
+    /// Ползунки: ушедшее на сервер, иначе принятое. nil — сервер без ручек.
+    var tune: WaveTune? { pendingTune ?? state?.tune }
 
     /// Экран волны: курс, «Не нравится», «почему». Иначе тот же плеер для любого источника.
     var isWave: Bool { playerQueue == nil }
@@ -100,6 +105,7 @@ struct WaveActions {
     var setCourse: (WavePoint) -> Void = { _ in }
     var setDraft: (WavePoint?) -> Void = { _ in }
     var reset: () -> Void = {}
+    var setTune: (WaveTune) -> Void = { _ in }
     /// True, если сервер принял вопрос.
     var ask: (String) async -> Bool = { _ in false }
     /// Черновик поля «Скажи словами» (WaveModel.askDraft): живёт в модели, не в листе.

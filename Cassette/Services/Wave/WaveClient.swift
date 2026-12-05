@@ -220,6 +220,11 @@ final class WaveClient {
         try await call("reset", body: Optional<CourseBody>.none)
     }
 
+    /// POST /tune: ручки «Как сейчас ↔ Разнообразно» и «Новизна».
+    func tune(_ tune: WaveTune) async throws -> WaveState {
+        try await call("tune", body: tune)
+    }
+
     func ask(_ text: String) async throws -> WaveState {
         try await call("ask", body: AskBody(text: text), timeout: Self.askTimeout)
     }

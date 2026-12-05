@@ -58,6 +58,13 @@ struct WaveStep: Codable, Hashable, Sendable {
     let reaction: Reaction
 }
 
+/// Ручки волны, 0…1. flow: 0 = следующий как сейчас (похож по звуку, энергия плавно), 1 = разнообразно;
+/// novelty: доля нового (ещё не в библиотеке) в очереди.
+struct WaveTune: Codable, Hashable, Sendable {
+    var flow: Double
+    var novelty: Double
+}
+
 struct WaveState: Codable, Hashable, Sendable {
     let course: WaveCourse
     let isDefault: Bool
@@ -65,6 +72,8 @@ struct WaveState: Codable, Hashable, Sendable {
     let history: [WaveStep]
     let answer: String?
     let answerTrackIds: [String]
+    /// nil: сервер без ручек (до /tune), ползунков нет.
+    var tune: WaveTune? = nil
 }
 
 enum WaveNudge: String, Codable, Sendable { case up, down, left, right }

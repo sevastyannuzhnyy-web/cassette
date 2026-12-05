@@ -193,6 +193,7 @@ final class WaveServerStub {
     private let catalog = (1...40).map { "t\($0)" }
     private var head = 0
     private var courseY = 0.5
+    private var tune = WaveTune(flow: 0.3, novelty: 0.2)
     private var answer: String?
     private var log: [String] = []
     private var gates: [String: WaveGate] = [:]
@@ -227,6 +228,9 @@ final class WaveServerStub {
             case "nudge": courseY += 0.15
             case "course": courseY = Double(body["y"] ?? "") ?? courseY
             case "reset": courseY = 0.5
+            case "tune":
+                tune = WaveTune(flow: Double(body["flow"] ?? "") ?? tune.flow,
+                                novelty: Double(body["novelty"] ?? "") ?? tune.novelty)
             case "ask":
                 answer = "Понял: \(body["text"] ?? "")"
                 if let askHead { head = askHead }
@@ -240,7 +244,8 @@ final class WaveServerStub {
                 }
             default: break
             }
-            let state = WaveAPIFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
+            var state = WaveAPIFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
+            state.tune = tune
             return WaveAPIFixtures.ok(state)
         }
     }
@@ -1005,6 +1010,45 @@ struct WaveModelTests {
         #expect(h.model.pendingCourse == nil)
         #expect(h.model.state?.course.y == 0.65)
         #expect(h.transport.requests.filter { $0.url?.lastPathComponent == "nudge" }.count == 1)
+    }
+
+    @Test("ползунки: стоят где поставили до ответа, повтор не шлёт второй запрос, ответ их принимает")
+    func tuneIsOptimisticAndIgnoresRepeat() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        #expect(h.model.state?.tune == WaveTune(flow: 0.3, novelty: 0.2))
+        let gate = h.server.gate("tune")
+        let wanted = WaveTune(flow: 0, novelty: 0.5)
+
+        let first = Task { await h.model.setTune(wanted) }
+        await gate.arrived()
+        #expect(h.model.pendingTune == wanted)
+        await h.model.setTune(wanted)
+        gate.open()
+        await first.value
+
+        #expect(h.model.pendingTune == nil)
+        #expect(h.model.state?.tune == wanted)
+        let sent = h.transport.requests.filter { $0.url?.lastPathComponent == "tune" }
+        #expect(sent.count == 1)
+        #expect(sent.first.map(WaveAPIFixtures.bodyJSON) == ["flow": "0", "novelty": "0.5"])
+        #expect(h.player.state.currentTrack?.id == "t1")
+    }
+
+    @Test("ползунки: ошибка сервера возвращает их на принятое")
+    func tuneFailureRestores() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        let gate = h.server.gate("tune")
+        let change = Task { await h.model.setTune(WaveTune(flow: 1, novelty: 0.2)) }
+        await gate.arrived()
+        h.server.setOffline(true)
+        gate.open()
+        await change.value
+        #expect(h.model.pendingTune == nil)
+        #expect(h.model.state?.tune == WaveTune(flow: 0.3, novelty: 0.2))
     }
 
     @Test("«Как обычно»: подпись сразу, ошибка сервера снимает ожидание")

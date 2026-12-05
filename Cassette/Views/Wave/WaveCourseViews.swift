@@ -40,6 +40,11 @@ struct WaveCourseSheet: View {
             WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
                          enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, 6)
+            if !askFocused, let tune = data.tune {
+                WaveTuneControls(tune: tune, enabled: data.canSteer, accent: palette.accent, onChange: actions.setTune)
+                    .padding(.top, 18)
+                    .transition(.opacity)
+            }
             if !askFocused, !data.upNext.isEmpty {
                 next
                     .padding(.top, 18)
@@ -112,7 +117,8 @@ struct WaveCourseSheet: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(WaveColors.secondary)
                 .padding(.bottom, CassetteSpacing.xs)
-            ForEach(data.upNext.prefix(3), id: \.id) { track in
+            // На крупном шрифте под ползунками одна песня: три съели бы карту.
+            ForEach(data.upNext.prefix(dynamicTypeSize.isAccessibilitySize && data.tune != nil ? 1 : 3), id: \.id) { track in
                 HStack(spacing: CassetteSpacing.m) {
                     WaveCover(id: track.coverId, size: 42, cornerRadius: 7)
                     VStack(alignment: .leading, spacing: 1) {
