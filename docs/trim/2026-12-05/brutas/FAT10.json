@@ -1,0 +1,193 @@
+[
+  {
+    "id": "FAT10-01",
+    "type": "чистка",
+    "title": "macOS-раскладка FullPlayerView, который на macOS не открывается",
+    "area": "Код целиком",
+    "pain": "Около 220 строк плеера живут только под #else os(macOS): playerSurface, queueSurface, collapsedTrackHeader, morphCover, размытый фон. На macOS FullPlayerView никто не показывает, но каждую правку плеера читают и тянут через обе ветки.",
+    "how": "Удалить из FullPlayerView всё, что вызывается только из macOS-ветки surfaceStack: playerSurface, queueSurface, collapsedTrackHeader, extension morphCover, macOS-фон в content, safeAreaInset со sharedFooter, ручки playerCoverSize/playerCoverHPadding, параметр isPlaying цепочки content -> surfaceStack. sharedFooter остаётся (его зовёт widePlayer на iPad). MainTabView обернуть в #if os(iOS) целиком и снять его ветку #else с .sheet(FullPlayerView) и внутренние #if os(iOS). PlayerTrackMenu, ProgressSlider, VolumeSection, AirPlayRouteButton не трогать: их зовут macOS-вью и волна.",
+    "details": [
+      "Почему мёртвое: RootView.swift:33 на macOS ставит RootViewMacOS, MainTabView только на iOS; FullPlayerView зовут лишь MainTabView.swift:72 и :148, в Platform/macOS ссылок нет.",
+      "Удаляется: FullPlayerView.swift:18-29, 59-62, 122-128, 134/142-158, 173-175, 243-244, 383-406, 541-631, 633-668, 670-685; MainTabView.swift:142-150, 170-172 и обёртки #if os(iOS).",
+      "Не сломать: iPad widePlayer (sharedFooter, InlineQueueList), iPhone радио через FullPlayerView, isQueueVisible (нужен content).",
+      "Тесты: CassetteTests/WaveAccessoryLoopTests.swift строит MainTabView только под #if os(iOS); тестов на FullPlayerView нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Main/FullPlayerView.swift:383 Cassette/Views/Main/FullPlayerView.swift:544 Cassette/Views/Main/RootView.swift:33 Cassette/Views/Main/MainTabView.swift:142"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 406,
+      "after": 8
+    },
+    "note": "Паттерн: параллельная macOS-копия iOS-вью, оставшаяся после переезда macOS на свой RootViewMacOS. Вслед мертвеют FullPlayerViewModel.coverImage (FAT08) и TrackSkipSwipeModifier, если FAT10-03 не берётся."
+  },
+  {
+    "id": "FAT10-02",
+    "type": "чистка",
+    "title": "Платформенные ветки экранов, которые на этой платформе не показываются",
+    "area": "Cassette/Views: Browse/SongsListView.swift, Discover, Main",
+    "pain": "DiscoverView и FreshReleasesCard держат macOS-ветки (sheet, карусели, onTap), хотя на macOS экрана нет; QueueView держит iOS-ветки (шапка shuffle/repeat, onMove, editMode), хотя на iOS его не создают. Около 160 строк не исполняются нигде.",
+    "how": "DiscoverView: убрать selectedRelease, .sheet под #else, macOS-половины recentlyPlayedSection/mostPlayedSection/freshReleasesSection/horizontalAlbumScroll, оставив iOS-тела без #if. FreshReleasesCard: убрать параметр onTap и macOS-ячейку (FreshReleaseAlbumCell.onTap остаётся, его зовёт AllFreshReleasesView на macOS). QueueView: обернуть struct QueueView в #if os(macOS), удалить queueControlsHeader, все #if !os(macOS) и iOS-ветку body. HomeView: удалить navigateToAllAlbums и его .navigationDestination: флаг ставится только в ветке #else внутри macOS-блока.",
+    "details": [
+      "DiscoverView.swift:17-21, 76, 87-98, 151, 159-167, 171-187, 197, 201-217, 227, 380-382, 389; экран зовёт только MainTabView.swift:193 (iOS).",
+      "FreshReleasesCard.swift:15-16, 43, 50-53; FreshReleasesCard зовёт только DiscoverView.",
+      "QueueView.swift:46-50, 73-79, 129-139, 153-158, 171-213; QueueView() зовёт только Platform/macOS/BottomPlayerBar.swift:462. QueueRow и InlineQueueList не трогать: их зовут iOS-плеер и WavePlayerViews.swift:251.",
+      "HomeView.swift:37, 156-158, 213-217 (HomeView живой на обеих платформах, мёртв только флаг).",
+      "Тесты: DiscoverViewModelFreshReleasesTests про модель, вью не покрыты."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Main/DiscoverView.swift:171 Cassette/Views/Main/QueueView.swift:47 Cassette/Views/Main/QueueView.swift:172 Cassette/Views/Main/HomeView.swift:213 Cassette/Views/Platform/macOS/BottomPlayerBar.swift:462"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 161,
+      "after": 2
+    },
+    "note": "Паттерн: мёртвый код после фичи (iOS-очередь переехала в InlineQueueList, macOS ушла на RootViewMacOS), ветки #if оставлены «чтобы компилировалось». Комментарий QueueView.swift:47-48 сам это признаёт."
+  },
+  {
+    "id": "FAT10-03",
+    "type": "чистка",
+    "title": "Копия свайп-скипа и play/pause в мини-плеере -> trackSkipSwipe",
+    "area": "Код целиком",
+    "pain": "Мини-плеер несёт 70 строк копии TrackSkipSwipeModifier, а сам модификатор зовётся лишь из мёртвой macOS-ветки плеера, где он no-op. Play/pause с PlaybackCommandOrigin написан руками трижды при готовом togglePlayPause.",
+    "how": "TrackSkipSwipeModifier: добавить параметры isEnabled и swipeThreshold (мини-плеер 100, по умолчанию 80). MiniPlayerAccessoryView: убрать dragOffset, isAnimatingSwipe, пороги, offset/opacity, swipeSkipGesture, commitSwipe, bounceback; вместо них .trackSkipSwipe(playerState:, isEnabled: isAvailable && !isLiveStream, swipeThreshold: 100). Снять неиспользуемые параметры audioFormat и isLiveStream у inlineBar/expandedBar. Play/pause в MiniPlayerAccessoryView, PlaybackControlsView и WavePlayingElsewhereRow: тело Task -> PlaybackCommandOrigin.$current.withValue(.ui) { await svc.togglePlayPause() }.",
+    "details": [
+      "Копия: MiniPlayerAccessoryView.swift:13-17, 58-59, 62, 221-282; оригинал DesignSystem/Components/TrackSkipSwipeModifier.swift:9-70, единственный вызов FullPlayerView.swift:601 (ветка только macOS).",
+      "Play/pause: MiniPlayerAccessoryView.swift:190-201, FullPlayerView.swift:1301-1310, Wave/WavePlayingElsewhereRow.swift:88-97; готовое PlayerService.swift:1195 togglePlayPause.",
+      "Не сломать: модификатор сбрасывает offset при смене трека (у мини-плеера этого нет, вреда нет); порядок offset -> opacity -> gesture тот же; тег .ui для журнала аудиосессии сохраняется.",
+      "Тестов на жест и кнопки нет; PlayerBufferingTests про состояние буфера, не про вью."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Main/MiniPlayerAccessoryView.swift:221 Cassette/DesignSystem/Components/TrackSkipSwipeModifier.swift:9 Cassette/Services/Implementations/PlayerService.swift:1195"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 184,
+      "after": 93
+    },
+    "note": "Паттерн: копипаст вместо общего компонента и ручная реализация того, что уже есть в кодбазе. Если берётся только FAT10-01, TrackSkipSwipeModifier станет мёртвым целиком: тогда удалить его, а не эту копию."
+  },
+  {
+    "id": "FAT10-04",
+    "type": "чистка",
+    "title": "SearchView: отладка [DIAG], _printChanges и комментарий-аудит",
+    "area": "Код целиком",
+    "pain": "В экране поиска остались Self._printChanges() дважды, замеры и логи [SEARCH-OPEN] в body, init, onAppear и task, и 62 строки шапки, половина которых отчёт об аудите с «Fix direction (not applied here)».",
+    "how": "Удалить оба Self._printChanges(), все строки с [DIAG]/[SEARCH-OPEN]/[BODY-SLOW], t0/bodyStart/filterMs, onAppear у списка истории. onAppear SearchView свести к guard + созданию модели, task к одному await viewModel?.search. В шапке оставить предупреждение (что нельзя наблюдать в body и почему, одной фразой про пять регрессий) и список «The safe pattern»; блок AUDIT (2026-05-27) и пересказ регрессий 1-5 убрать (история есть в git).",
+    "details": [
+      "Отладка: SearchView.swift:102-104, 219-231, 233-239, 480-483, 491, 499-508, 560-564.",
+      "Комментарий: SearchView.swift:11-72; оставить смысл строк 11-24 и 66-72.",
+      "Не сломать: SearchHistoryListView остаётся отдельной вью с @Query, логика serverHistory и rowsData без изменений.",
+      "Тесты: SearchViewModelDebounceTests про модель, на вью тестов нет; логи никто не читает в тестах (grep SEARCH-OPEN только в этом файле)."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Main/SearchView.swift:102 Cassette/Views/Main/SearchView.swift:499 Cassette/Views/Main/SearchView.swift:26"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 340,
+      "after": 110
+    },
+    "note": "Паттерн: отладка, оставленная после расследования, и раздутый комментарий-отчёт вместо правила. Предупреждение про @Query в body само по себе оправдано, режется только хроника."
+  },
+  {
+    "id": "FAT10-05",
+    "type": "чистка",
+    "title": "Две карточки Главной -> одна, офлайн-песни через localAlbumData",
+    "area": "Cassette/Views: Browse/SongsListView.swift, Discover, Main",
+    "pain": "Две карточки Главной почти одинаковы: обложка или PlaylistCoverThumbnail, подпись, загрузка обложки для превью, lazyCollectionContextMenu. Обе руками выбирают офлайн-песни из SwiftData, хотя DownloadService это уже умеет.",
+    "how": "Оставить одну private struct HomeCollectionCard(kind: album/playlist, itemId, name, subtitle, coverArtId, destination, namespace?). Песни для меню: онлайн album(id:)/playlist(id:) как сейчас у закреплённых, офлайн container.downloadService.localAlbumData(albumId:serverId:)?.songs и localPlaylistData(...)?.songs с активным сервером. pinnedSection строит destination из PinnedItem (нынешний homeNavDestination), recentlySection уже строит dest. HomeDownloadedItemCard удалить.",
+    "details": [
+      "Копии: HomeView.swift:416-516 (HomePinnedCard), 653-730 (HomeDownloadedItemCard); офлайн-выборка дважды: 486-510 и 705-726.",
+      "Оригинал выборки: Services/Implementations/DownloadService.swift:263 localAlbumData, :335 localPlaylistData (тот же порядок по trackNumber и songIds).",
+      "Не сломать: zoom-источник только у закреплённых (hasZoomSource), закреплённые сначала пробуют сервер, недавние загрузки только диск; favoriteType .album только для альбомов.",
+      "Тестов на HomeView нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Main/HomeView.swift:418 Cassette/Views/Main/HomeView.swift:655 Cassette/Services/Implementations/DownloadService.swift:263"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 179,
+      "after": 75
+    },
+    "note": "Паттерн: копипаст вместо общего компонента плюс ручная реализация того, что есть в сервисе. Отличие: сервис фильтрует по serverId, текущий код нет; на одном сервере одинаково, на нескольких это исправление."
+  },
+  {
+    "id": "FAT10-06",
+    "type": "чистка",
+    "title": "Контекстное меню песни в трёх копиях -> одно SongMenuItems",
+    "area": "Код целиком",
+    "pain": "Play, Play Next, Add to Queue, Instant Mix, Share и Favorite написаны трижды почти слово в слово: SongContextMenuModifier, SongRow, QueueRow. Правка делается в трёх местах, копии уже разошлись (у очереди нет Instant Mix).",
+    "how": "Завести в ItemContextMenus.swift @ViewBuilder-вью SongMenuItems(song:, isFavorite:, showsInstantMix: Bool = true, favoriteDisabled: Bool = false, @ViewBuilder extra) с общими пунктами по порядку: Play, Play Next, Add to Queue, [Instant Mix], Divider, Share, Divider, extra, Favorite. SongContextMenuModifier зовёт её без extra; SongRow передаёт в extra Add to Playlist, Remove from Playlist, Download, Remove Download; QueueRow передаёт Add to Playlist и showsInstantMix: false, Remove from Queue остаётся после.",
+    "details": [
+      "Копии: DesignSystem/Components/ItemContextMenus.swift:117-170, DesignSystem/Components/SongRow.swift:166-246, Views/Main/QueueView.swift:284-347.",
+      "Не сломать: порядок пунктов и Divider в каждом месте, .disabled(!isOnline) у Favorite в SongRow и QueueRow, превью SongContextPreview у первых двух.",
+      "Тестов на меню нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/DesignSystem/Components/ItemContextMenus.swift:123 Cassette/DesignSystem/Components/SongRow.swift:167 Cassette/Views/Main/QueueView.swift:285"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 199,
+      "after": 100
+    },
+    "note": "Паттерн: копипаст вместо общего компонента (каждая новая строка списка получала своё меню). Пересекается с FAT10-07 в трёх кнопках Favorite: экономию не складывать."
+  },
+  {
+    "id": "FAT10-07",
+    "type": "чистка",
+    "title": "13 копий «if fav unstar else star» -> один setFavorite",
+    "area": "Код целиком",
+    "pain": "Переключение избранного написано руками в 13 местах одним и тем же if/else с двумя вызовами сервиса. Шум в каждом меню и кнопке, а правка (например, тост на ошибку) потребует обойти все 13.",
+    "how": "В FavoritesServiceProtocol.swift добавить extension FavoritesServiceProtocol { func setFavorite(_ on: Bool, itemType: FavoriteType, itemId: String) async throws { on ? star : unstar } }. Расширение, а не требование протокола: моки в тестах (WaveFakeFavorites и др.) не меняются. Каждую копию заменить одной строкой try? await svc.setFavorite(!fav, itemType:, itemId:), сохраняя try? или do/catch, как было на месте.",
+    "details": [
+      "Места: SongRow.swift:234, SongSwipeActions.swift:66, ItemContextMenus.swift:162, :277, :411, AlbumDetailView.swift:290, ArtistDetailView.swift:354, QueueView.swift:327, FullPlayerView.swift:870.",
+      "Ещё: Platform/macOS/RootViewMacOS.swift:287, BottomPlayerBar.swift:492, FullPlayerExpandedView.swift:762, Services/Implementations/NowPlayingService.swift:334.",
+      "Не сломать: значение fav захватывается до Task (как сейчас), isFavorite.toggle() после успеха в macOS-вью остаётся.",
+      "Тесты: моки FavoritesServiceProtocol в CassetteTests/WaveModelTests.swift:119 не затрагиваются."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Main/FullPlayerView.swift:870 Cassette/Views/Main/QueueView.swift:327 Cassette/DesignSystem/Components/SongRow.swift:234 Cassette/Services/Implementations/FavoritesService.swift:39"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 65,
+      "after": 19
+    },
+    "note": "Паттерн: однотипное ветвление вместо одного хелпера после десятого повтора. Срез FAT10 владеет двумя копиями из 13, остальные в FAT02, FAT05, FAT09, FAT12."
+  },
+  {
+    "id": "FAT10-08",
+    "type": "чистка",
+    "title": "SongsListRows и FavoriteSongRows: одна вью строк с живыми загрузками",
+    "area": "Код целиком",
+    "pain": "Две вью строк почти одинаковы: @Query DownloadedTrack по серверу, сборка множества скачанных, SongRow с download/remove и свайпами. Отличаются флагом избранного и onAddToPlaylist, а правка строки делается дважды.",
+    "how": "Вынести в DesignSystem/Components общую LiveDownloadSongRows(songs, serverId, downloadingIds, favorites: .query/.all, onTap, onDownload, onRemoveDownload, onAddToPlaylist: optional). Для .query вью держит @Query FavoriteRecord (как SongsListRows), для .all ставит isFavorite: true без запроса. ForEach по songs.indices (нужен A-Z скроллу SongsListView). SongsListView и FavoritesView зовут её вместо своих приватных структур.",
+    "details": [
+      "Копии: Views/Browse/SongsListView.swift:277-346, Views/Browse/FavoritesView.swift:230-288.",
+      "Не сломать: идентичность по индексу для scrollTo в SongsListView, отсутствие .id() на строках (200k песен), множества строятся раз на body.",
+      "Тесты: SongsListLetterIndexTests про индекс букв в модели, строки не покрыты."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/SongsListView.swift:283 Cassette/Views/Browse/FavoritesView.swift:235"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 129,
+      "after": 68
+    },
+    "note": "Паттерн: копипаст вместо общего компонента. Риск: у избранного сейчас ForEach по id песни, по индексу анимация снятия звезды будет другой; при сомнении передать id-стратегию параметром."
+  }
+]

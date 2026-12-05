@@ -1,0 +1,378 @@
+.github/scripts/pick-simulator.py (27): 
+.github/scripts/verify-i18n.py (142): die, find_app, resources_dir, read_plist, translatable, main
+Cassette/App/AppContainer.swift (429): AppContainer, setup, ModelContainer, cassette, session, invalidateCoverArtCacheIfNeeded, migrateAudioExtensionsIfNeeded, migrateM4AFaststartIfNeeded, audioExtFromMime, AppContainerKey, EnvironmentValues
+Cassette/App/AppDelegate.swift (35): AppDelegate, application
+Cassette/App/AppLaunchSteps+Live.swift (184): AppContainer, launched, sessionRestored, AppLaunchSteps, runCoverArtGarbageCollection, runOfflineCoverHeal, runWrappedUpdate, runMoodUpdate
+Cassette/App/AppLauncher.swift (110): AppLauncher, container, sessionRestored, launch, trackConnectivity, AppLaunchSteps
+Cassette/App/CassetteApp.swift (231): CassetteApp, scheduleWrappedUpdate, attachBackgroundTasks
+Cassette/App/CassetteCommands.swift (119): CassetteCommands, sectionButton
+Cassette/App/CassetteNotifications.swift (85): postNavigateToAlbum, postNavigateToArtist, postNavigateToPlaylist, postPlaylistDeleted, Notification
+Cassette/CarPlay/CarPlayArtwork.swift (57): CarPlayArtwork, attach, load, fitted
+Cassette/CarPlay/CarPlayLibrary.swift (385): CarPlayLibrary, start, loadHome, loadRecents, buildSearchTab, buildLibraryMenu, showPlaylists, showAlbums, showArtists, showFavourites, openPlaylist, openAlbum, openArtist, playAllHeader, play, showNowPlaying, playlistItem, artistItem, albumItem, songItems, item, coverRow, push, section, fill, fail, log, trackCount
+Cassette/CarPlay/CarPlayNowPlaying.swift (85): CarPlayNowPlaying, configure, refreshButtons, shuffleButton, repeatButton, nowPlayingTemplateUpNextButtonTapped
+Cassette/CarPlay/CarPlaySceneDelegate.swift (52): CarPlaySceneDelegate, templateApplicationScene
+Cassette/CarPlay/CarPlaySearch.swift (134): CarPlaySearch, searchTemplate, rows, row
+Cassette/CarPlay/CarPlaySessionLimits.swift (42): CarPlaySessionLimits, sessionConfiguration
+Cassette/DesignSystem/CassetteColors.swift (125): CassetteColors, Violet, Color
+Cassette/DesignSystem/CassetteHitTarget.swift (22): CassetteHitTarget, View, cassetteHitTarget
+Cassette/DesignSystem/CassettePlayingAccent.swift (23): CassettePlayingAccentKey, EnvironmentValues
+Cassette/DesignSystem/CassetteSpacing.swift (239): CassetteSpacing, CassetteCornerRadius, CassetteLayout, CassetteMacOSLayout, CassetteRailLayout, ContentWidthModifier, body, View, cassetteContentWidth, cassetteHideTopScrollEdgeEffect, CassetteCoverModifier, cassetteCoverStyle
+Cassette/DesignSystem/CassetteTypography.swift (85): Font, cassetteWaveTitle
+Cassette/DesignSystem/ColorContrastUtils.swift (89): CassetteColors, accentForeground, prefersLightControl, heroButtonVariant, sRGBLuminance, contrastRatio, linearize, sRGBComponents
+Cassette/DesignSystem/Components/AddMusicSheet.swift (706): AddMusicSelection, isSelected, isExisting, toggle, add, addableCount, AddMusicRoute, AddMusicSongSource, AddMusicSheet, destination, AddMusicLibraryRow, AddMusicSongRow, AddMusicSongPicker, load, AddMusicAlbumList, Mode, AddMusicArtistList, AddMusicArtistAlbumList, AddMusicPlaylistList, AddMusicDownloadsList, AddMusicSearchResults, search, AddMusicCoverRow, AddMusicLoadPhase, AddMusicPhaseView, AddMusicCommitter, commit, deriveFirstTrackCoverIfNeeded
+Cassette/DesignSystem/Components/AlbumCard.swift (49): AlbumCard
+Cassette/DesignSystem/Components/AlbumGridCell.swift (62): AlbumGridCell
+Cassette/DesignSystem/Components/AlbumRow.swift (69): AlbumRow
+Cassette/DesignSystem/Components/AlbumSortMenu.swift (33): AlbumSortMenu
+Cassette/DesignSystem/Components/AlphabetJumpBar.swift (119): AlphabetJumpBar, alphabetFirstLetter, Collection, availableAlphabetLetters, firstAlphabetItemID
+Cassette/DesignSystem/Components/ArtistGridCard.swift (50): ArtistGridCard
+Cassette/DesignSystem/Components/ArtistPlaceholderView.swift (50): ArtistPlaceholderView
+Cassette/DesignSystem/Components/ArtistRow.swift (42): ArtistRow
+Cassette/DesignSystem/Components/ArtistSortMenu.swift (24): ArtistSortMenu
+Cassette/DesignSystem/Components/AudioFormatBadge.swift (25): AudioFormatBadge
+Cassette/DesignSystem/Components/BulkDownloadConfirmation.swift (35): View, bulkDownloadConfirmation
+Cassette/DesignSystem/Components/CassetteTapeIcon.swift (63): CassetteTapeIcon, path
+Cassette/DesignSystem/Components/CircleToolbarLabel.swift (23): CircleToolbarLabel
+Cassette/DesignSystem/Components/CopyableCodeLabel.swift (63): CopyableCodeLabel, copyCode
+Cassette/DesignSystem/Components/CoverArtCard.swift (57): CoverArtCard
+Cassette/DesignSystem/Components/DeletePlaylistConfirmation.swift (41): View, deletePlaylistConfirmation
+Cassette/DesignSystem/Components/DownloadProgressView.swift (70): DownloadProgressView
+Cassette/DesignSystem/Components/EmptyStateView.swift (87): EmptyStateView, Action, UserFacingError, retryAction
+Cassette/DesignSystem/Components/ExpandedCoverOverlay.swift (159): ExpandedCoverOverlay, toggleZoom
+Cassette/DesignSystem/Components/ExternalCoverView.swift (35): ExternalCoverView
+Cassette/DesignSystem/Components/GlassButtonModifier.swift (66): View, cassetteGlassButton, cassetteGlassCapsule, cassetteHeroButton
+Cassette/DesignSystem/Components/ImagePickerController.swift (73): ImagePickerController, makeCoordinator, makeUIViewController, updateUIViewController, Coordinator, imagePickerController, imagePickerControllerDidCancel
+Cassette/DesignSystem/Components/InstantMixAction.swift (39): runInstantMix, startInstantMix
+Cassette/DesignSystem/Components/ItemContextMenus.swift (629): CollectionContextPreview, SongContextPreview, SongContextMenuModifier, body, CollectionContextMenuModifier, LazyCollectionContextMenuModifier, PinActions, pin, unpin, restore, PinMenuButton, PinDragPreview, View, cassettePinDraggable, songContextMenu, collectionContextMenu, lazyCollectionContextMenu
+Cassette/DesignSystem/Components/JustifiedText.swift (91): JustifiedText, Backing, makeUIView, updateUIView, sizeThatFits, makeNSView, updateNSView
+Cassette/DesignSystem/Components/LoadingStateView.swift (135): LoadingStateView, SkeletonAlbumCard, SkeletonSongRow, ShimmerModifier, body, View, shimmer
+Cassette/DesignSystem/Components/Lyrics/LyricsLineView.swift (67): LyricsLineView
+Cassette/DesignSystem/Components/Lyrics/LyricsView.swift (183): LyricsView, loadedContent, errorState, displayName
+Cassette/DesignSystem/Components/MeshGradientBackground.swift (66): MeshGradientBackground
+Cassette/DesignSystem/Components/MiniPlayerBottomMargin.swift (61): MiniPlayerBottomMargin, body, View, miniPlayerBottomMargin
+Cassette/DesignSystem/Components/MusicFolderScopePicker.swift (86): MusicFolderScopePicker, loadFolders, apply
+Cassette/DesignSystem/Components/NowPlayingBarsIndicator.swift (48): NowPlayingBarsIndicator, startAnimating, stopAnimating
+Cassette/DesignSystem/Components/PlayButton.swift (42): PlayButton
+Cassette/DesignSystem/Components/PlaylistCoverCarousel.swift (198): PlaylistCoverCarousel, CoverOption, card, handleTap, commitSelection, platformImage
+Cassette/DesignSystem/Components/PlaylistCoverThumbnail.swift (94): PlaylistCoverThumbnail, resolveSpec
+Cassette/DesignSystem/Components/PlaylistGridCell.swift (91): PlaylistGridCell
+Cassette/DesignSystem/Components/PlaylistKindFilterMenu.swift (111): PlaylistKindFilterMenu, binding, apply
+Cassette/DesignSystem/Components/RadioCard.swift (83): RadioCard, play
+Cassette/DesignSystem/Components/ReorderIndicator.swift (45): ReorderIndicator
+Cassette/DesignSystem/Components/SearchHistoryEntryRow.swift (65): SearchHistoryRowData, SearchHistoryEntryRow
+Cassette/DesignSystem/Components/SectionHeader.swift (28): SectionHeader
+Cassette/DesignSystem/Components/SimilarArtistCell.swift (46): SimilarArtistCell
+Cassette/DesignSystem/Components/SongRow.swift (256): SongRow
+Cassette/DesignSystem/Components/SongShareButton.swift (167): SongShareButton, createPublicLink, MacOSSongSharePresenter, present, PickerKeeper, hold, sharingServicePicker, SongSharePasteboard, copy, SongShareContent
+Cassette/DesignSystem/Components/SongSortMenu.swift (25): SongSortMenu
+Cassette/DesignSystem/Components/SongSwipeActions.swift (227): SongSwipeAction, SongSwipeQueueActions, SongSwipeRemoval, SongSwipePresentation, SongSwipeActionSet, leading, trailing, SongSwipeActionsModifier, body, nativeButton, View, songSwipeActions
+Cassette/DesignSystem/Components/SquareCropView.swift (160): SquareCropView, baseSize, clampedOffset, dimAndGrid, performCrop, CroppableImage
+Cassette/DesignSystem/Components/SwipeBackEnabler.swift (77): SwipeBackGestureDelegate, gestureRecognizerShouldBegin, SwipeBackEnablerRepresentable, makeCoordinator, makeUIViewController, updateUIViewController, dismantleUIViewController, View, enableSwipeBack
+Cassette/DesignSystem/Components/SwipeReveal.swift (234): SwipeRevealGroup, SwipeRevealModifier, body, clampedOffset, settle, actionStrip, SwipeRevealPan, makeCoordinator, makeUIGestureRecognizer, updateUIGestureRecognizer, handleUIGestureRecognizerAction, Coordinator, gestureRecognizerShouldBegin, gestureRecognizer
+Cassette/DesignSystem/Components/SystemVolumeView.swift (156): SystemVolumeView, SystemVolumeObserver, refreshFromSystem, HiddenVolumeWriter, makeUIView, updateUIView, VolumeWriterHost
+Cassette/DesignSystem/Components/ToastView.swift (213): ToastView, Part, ToastTopBandKey, reduce, ToastAboveCoursePlaqueKey, ToastAtTopKey, ToastOverlay, body, pill, handleTap, View, toastOverlay
+Cassette/DesignSystem/Components/TrackSkipSwipeModifier.swift (83): TrackSkipSwipeModifier, body, commitSwipe, bounceBack, View, trackSkipSwipe
+Cassette/DesignSystem/Components/TrackSwipe.swift (574): TrackSwipeInteraction, Direction, destinationIndex, activeTranslation, destination, changed, ended, skip, reset, cancel, commit, direction, bounceBack, View, trackSwipeGesture, HorizontalTrackPanGesture, makeCoordinator, makeUIGestureRecognizer, updateUIGestureRecognizer, handleUIGestureRecognizerAction, Coordinator, gestureRecognizerShouldBegin, TrackTextEdgeMask, edge, edgeMask, SwipeableTrackMetadata, swipeableRow, marqueeContent, page, fixed, animateMarquee, resetMarqueeOffset, SubtitleIdentity, MarqueeAnimationKey
+Cassette/DesignSystem/Platform/Color+Cassette.swift (26): Color
+Cassette/DesignSystem/Platform/ColorPicker+Cassette.swift (128): View, cassetteColorPicker, UndimmedColorPickerPresenter, makeCoordinator, makeUIViewController, updateUIViewController, Coordinator, colorPickerViewController, colorPickerViewControllerDidFinish, MacColorPickerSheet
+Cassette/DesignSystem/Platform/FullScreenCover+Cassette.swift (23): View, cassetteFullScreenCover
+Cassette/DesignSystem/Platform/ListStyles+Cassette.swift (18): View, cassetteSheetListStyle
+Cassette/DesignSystem/Platform/NavigationTitle+Cassette.swift (27): View, navigationBarTitleDisplayModeInline, navigationBarTitleDisplayModeLarge
+Cassette/DesignSystem/Platform/NavigationTransitions+Cassette.swift (38): View, cassetteZoomTransition, cassetteMatchedTransitionSource
+Cassette/DesignSystem/Platform/PlatformPasteboard.swift (28): PlatformPasteboard, copy
+Cassette/DesignSystem/Platform/SharedBackground+Cassette.swift (22): ToolbarContent, cassetteSharedBackgroundVisibility
+Cassette/DesignSystem/SkeletonBlock.swift (53): SkeletonBlock, SkeletonTextLine
+Cassette/DesignSystem/Theming/Color+GradientAdjust.swift (70): Color, adjusted, vibranceBoosted
+Cassette/DesignSystem/Theming/ImmersiveCoverHero.swift (111): ImmersiveCoverHero
+Cassette/DesignSystem/Theming/Mood+Appearance.swift (41): Mood
+Cassette/DesignSystem/Theming/PlaylistGradient.swift (206): PlaylistGradientShape, PlaylistGradientSpec, neutral, PlaylistGradientView, meshOrFallback, AnimatedGradientHeroView, points, meshColors
+Cassette/DesignSystem/Theming/PlaylistTheme.swift (32): PlaylistTheme
+Cassette/DesignSystem/Theming/PlaylistThemedBackground.swift (114): PlaylistThemedBackground, blurredMelt
+Cassette/DesignSystem/WrappedYearPalette.swift (77): WrappedYearPalette, colors
+Cassette/Keychain/KeychainService.swift (80): KeychainService, store, retrieve, delete
+Cassette/Keychain/KeychainServiceProtocol.swift (13): KeychainServiceProtocol, store, retrieve, delete
+Cassette/Keychain/ServerCredentials.swift (37): ServerCredentials, keychainKey
+Cassette/Models/Domain/AlbumSort.swift (156): AlbumSort, sorted, compare, nameAscending, sortKey, alphabetAddressableAlbums, AlbumID3
+Cassette/Models/Domain/ArtistBestOf.swift (88): ArtistBestOf, all, songs, matches, filteredByLocalStars, Array
+Cassette/Models/Domain/ArtistSort.swift (65): ArtistSort, sorted, key
+Cassette/Models/Domain/CacheFormat.swift (52): CacheFormat
+Cassette/Models/Domain/CassetteError.swift (78): CassetteError
+Cassette/Models/Domain/ConnectionErrorPresentation.swift (16): ConnectionErrorPresentation
+Cassette/Models/Domain/ConnectionTestError.swift (151): ConnectionTestError
+Cassette/Models/Domain/DisplayableSong.swift (89): DisplayableSong, withDownloaded
+Cassette/Models/Domain/DownloadFormat.swift (55): DownloadFormat
+Cassette/Models/Domain/DownloadedAlbumDisplay.swift (80): DownloadedAlbumDisplay, DownloadedAlbumMerger, merge
+Cassette/Models/Domain/FeaturedArtist.swift (46): FeaturedArtist, from
+Cassette/Models/Domain/ListenBrainzUsername.swift (38): ListenBrainzUsername, isPlausible, pathSegment
+Cassette/Models/Domain/LocalCopyState.swift (33): LocalCopyState
+Cassette/Models/Domain/LyricsError.swift (14): LyricsError
+Cassette/Models/Domain/MediaSource.swift (43): MediaSource
+Cassette/Models/Domain/Mood.swift (63): Mood
+Cassette/Models/Domain/MoodTagMatcher.swift (141): SongTagFeatures, MoodTagMatcher, moodKeywords, genres, bpmRange, normalise, matches, score, rank
+Cassette/Models/Domain/NowPlayingSnapshot.swift (32): NowPlayingSnapshot
+Cassette/Models/Domain/PlaybackContinuation.swift (85): PlaybackContinuationPreference, isEnabled, PlaybackContinuationPlan, Plan, make
+Cassette/Models/Domain/PlaybackEventDTO.swift (26): PlaybackEventDTO
+Cassette/Models/Domain/PlaybackState.swift (26): PlaybackState
+Cassette/Models/Domain/PlaylistKind.swift (136): PlaylistKind, decodeHidden, encodeHidden, isLastVisible, PlaylistClassifier, kind, isWrapped, PlaylistDisplayName, of
+Cassette/Models/Domain/RepeatMode.swift (31): RepeatMode
+Cassette/Models/Domain/ShareLinkError.swift (72): ShareLinkError
+Cassette/Models/Domain/SongSort.swift (100): SongSort, sorted, key, available
+Cassette/Models/Domain/Supporter.swift (52): Supporter, SupportersList, load, decode, Document
+Cassette/Models/Domain/TrackMatcher.swift (104): TrackDescriptor, TrackMatcher, normalise, bestMatch, Candidate
+Cassette/Models/Domain/UserFacingError.swift (190): UserFacingError, from
+Cassette/Models/Domain/WrappedData.swift (156): WrappedPeriod, dateRange, currentMonth, previousMonth, currentYear, TopTrackEntry, TopAlbumEntry, TopArtistEntry, WrappedData
+Cassette/Models/Integrations/ExternalReleaseProvider.swift (78): ExternalReleaseProvider, buildURL, validate, ValidationResult
+Cassette/Models/ListenBrainz/ListenBrainzSnapshot.swift (22): ValidationStatus, ListenBrainzSnapshot
+Cassette/Models/ListenBrainz/ListenBrainzValidation.swift (24): ListenBrainzValidation, ScrobblingSnapshot
+Cassette/Models/Navigation/HomeDestination.swift (51): HomeDestination
+Cassette/Models/Persistence/CachedLyrics.swift (26): CachedLyrics
+Cassette/Models/Persistence/CachedTrack.swift (37): CachedTrack
+Cassette/Models/Persistence/DownloadedAlbum.swift (52): DownloadedAlbum
+Cassette/Models/Persistence/DownloadedPlaylist.swift (55): DownloadedPlaylist
+Cassette/Models/Persistence/DownloadedTrack.swift (87): DownloadedTrack
+Cassette/Models/Persistence/FavoriteRecord.swift (33): FavoriteType, FavoriteRecord
+Cassette/Models/Persistence/PinnedItem.swift (76): PinnedItemType, UTType, PinRef, PinnedItem
+Cassette/Models/Persistence/PlaybackEvent.swift (65): PlaybackEvent
+Cassette/Models/Persistence/PlaybackSession.swift (81): PlaybackSession, decodedQueue, decodedRepeatMode, update
+Cassette/Models/Persistence/PlaylistCoverChoice.swift (50): PlaylistCoverChoice
+Cassette/Models/Persistence/QueueSnapshot.swift (35): QueueSnapshot
+Cassette/Models/Persistence/SearchHistoryEntry.swift (30): SearchHistoryEntry
+Cassette/Models/Persistence/ServerConfig.swift (70): ServerConfig
+Cassette/Models/Recommendations/AlbumRecommendation.swift (16): AlbumRecommendation
+Cassette/Models/Recommendations/SimilarArtistRecommendation.swift (16): SimilarArtistRecommendation
+Cassette/Models/Wave/WaveModels.swift (84): WaveTrack, EnergySource, WaveMapAlbum, WaveBounds, WaveMap, WaveCourse, WaveStep, Reaction, WaveTune, WaveState, WaveNudge, WaveEvent
+Cassette/Models/Wrapped/WrappedStoryAvailability.swift (66): WrappedStoryAvailability, isStoryAvailable, isWrappedCardVisible, daysUntilStoryUnlock
+Cassette/ObservableState/CacheSettings.swift (110): CacheSettings
+Cassette/ObservableState/CrossfadeSettings.swift (89): CrossfadeConfig, CrossfadeSettings
+Cassette/ObservableState/PlayerState.swift (71): PlayerState
+Cassette/ObservableState/ReplayGainSettings.swift (135): ReplayGainMode, ReplayGainConfig, ReplayGainSettings
+Cassette/ObservableState/ServerState.swift (76): ServerSnapshot, LibraryLoadKey, ServerState
+Cassette/ObservableState/WaveModel.swift (1000): WaveModel, Phase, current, upNext, isLiked, PendingLike, PendingCourse, label, PendingDislike, start, prepare, retry, recover, nudge, setCourse, reset, setTune, steer, ask, toggleLike, toggleStar, dislike, commitPendingDislike, undoDislike, seconds, skip, load, playWave, Ticket, isCurrent, perform, enqueueEvent, setState, apply, handle, fail, message, isSettled, rememberLike, favoritesDidChange, observePlayer, playerStateDidChange, noteQueueEdits, forgetUserQueue, updatePlaying, leaveWave, syncTail, scheduleTailSync, replaceTail, WaveTrack
+Cassette/Services/Cache/ExternalArtworkCache.swift (212): ExternalArtworkFetcher, fetchData, URLSessionExternalFetcher, ExternalArtworkCache, image, clearMemoryCache, runGarbageCollection, diskURL, diskImage, storeMemory, touchMemory, sha256
+Cassette/Services/Implementations/ArtworkImageCache.swift (625): ArtworkTier, CoverFetchGate, acquire, release, ArtworkImageCache, cached, cachedImage, localImage, load, makeLoadTask, largerTierInRAM, largerTierInFlight, reuse, fetchUncached, serverFetch, revalidateIfDue, revalidate, refetchChangedCover, invalidate, clearCache, clearAllCovers, clearRevalidationMetadata, cacheKey, store, drop, bytes, touch, downscaled, thumbnailImage
+Cassette/Services/Implementations/ArtworkLoader.swift (53): ArtworkLoader, artwork, clearCache
+Cassette/Services/Implementations/AudioContainerSniffer.swift (58): AudioContainer, sniff, matches
+Cassette/Services/Implementations/AudioFaststartRemuxer.swift (274): AudioFaststartRemuxer, Outcome, FaststartState, shouldExportDespiteDetection, remuxToFaststartIfNeeded, fileSize, isM4AContainer, classify, isUsableFaststartOutput, topLevelBoxTypes, scanBoxTypes
+Cassette/Services/Implementations/AudioResponseValidator.swift (71): AudioResponseRejection, AudioResponseValidator, validate, firstMeaningfulByte
+Cassette/Services/Implementations/AudioStreamCache.swift (303): AudioStreamCache, setMaxTracks, cachedURL, touch, store, audioExtension, evictToFitLimit, invalidate, clearAll, clearAllForServer
+Cassette/Services/Implementations/CoverRevalidationStore.swift (135): CoverRevalidationOutcome, decide, CoverRevalidationStore, Entry, isDue, lastModified, record, removeAll, flush, scheduleSave, saveNow, defaultFileURL
+Cassette/Services/Implementations/DominantColorExtractor.swift (265): DominantColorExtractor, dominantColor, bottomStripColor, cachedColor, colorOverride, setColorOverride, pack, storeColor, packedAverageColor, cachedColors, invalidate, clearCache, unpack, persistColor, removePersistedColor, extract
+Cassette/Services/Implementations/DownloadService.swift (917): DownloadService, defaultBaseDirectory, downloadedURL, isDownloaded, downloadedSongIds, localCoverArtURL, persistCover, removeCover, isStreamingCoverFile, clearStreamingCovers, healMissingCovers, addNext, garbageCollectOrphanedCovers, localAlbumData, localArtistData, localPlaylistData, backfillPlaylistSongIds, download, _downloadSong, HTTPError, isDownloading, isDownloadingAlbum, isDownloadingPlaylist, cancelDownload, remove, taskKey, emit, _downloadCoverArt
+Cassette/Services/Implementations/FavoritesService.swift (137): FavoritesService, isFavorite, star, unstar, postDidChange, syncFromServer, upsert
+Cassette/Services/Implementations/LibraryService.swift (633): LibraryService, musicFolderScope, reloadMusicFolderScope, client, musicFolders, artists, artist, album, playlists, playlist, search, coverArtURL, streamURL, star, unstar, getStarred2, recentlyAddedAlbums, allAlbums, allSongs, savePlayQueue, getPlayQueue, fetchAllTracks, fetchAlbumTracks, scrobble, reportPlayback, swiftSonicPlaybackReportState, recentlyPlayedAlbums, mostPlayedAlbums, songsByGenre, randomSongs, smartShuffleQueue, onlineSmartShuffle, similaritySeeds, assembleBackfill, similarBackfillQueue, endlessExtension, topSongs, instantMix, assembleMix, getArtistInfo, getArtistMBID, findArtist, buildArtistNameIndex, normalizeArtistName, offlineSmartShuffle
+Cassette/Services/Implementations/LyricsService.swift (133): LyricsService, fetchLyrics, selectBestLanguage, normalized, best, cachedLyrics, persistLyrics
+Cassette/Services/Implementations/MediaResolver.swift (81): MediaResolver, resolve, resolveRadio
+Cassette/Services/Implementations/MoodPlaylistService.swift (266): MoodSyncOutcome, MoodSkipReason, MoodPlaylistService, runWeeklySyncIfNeeded, rebuildNow, refresh, resolvePlaylistId, playlistId, lastRefresh, lastSource, forgetLocalState
+Cassette/Services/Implementations/MoodTrackProviders.swift (177): MoodTrackProvider, prepare, trackIds, MoodSourceKind, MoodProviderError, SonicTrack, AudioMuseTrackProvider, LibraryTagTrackProvider, genreCandidates, randomCandidates, features
+Cassette/Services/Implementations/NetworkMonitor.swift (34): NetworkMonitor, start, stop
+Cassette/Services/Implementations/NowPlayingService.swift (478): NowPlayingService, setFavoritesService, start, stop, update, pushPosition, pushPlaybackRate, toggleFavoriteForCurrentTrack, refreshLikeCommandState, updateRemoteCommandsAvailability, postDiscordRPC, appendToDebugLog, RemoteCommandDebugLog, log, DiscordRPCEvent, DiscordNowPlayingInfo
+Cassette/Services/Implementations/PinService.swift (193): PinService, setWidgetSyncService, isPinned, currentPinnedCount, pin, restore, insert, unpin, updateCoverArtId, reorder, fetchItem, fetchAllSorted, refreshPinnedIds, renumber, syncWidget
+Cassette/Services/Implementations/PlaybackSessionService.swift (121): PlaybackSessionService, save, savePosition, loadRestoredSession, clear, fetchOrCreateSession, fetchSession, SessionPayload, RestoredSession
+Cassette/Services/Implementations/PlayerService.swift (2925): CrossfadePhase, PlayerService, persistedVolume, setNowPlayingService, setWidgetSyncService, setReplayGainService, play, playShuffled, startPlayback, playRadio, LiveStreamCodecResult, checkCodecSupport, startLiveStreamStallMonitor, handleLiveStreamFailure, SmartShuffleSnapshot, playSmartShuffle, toggleSmartShuffle, exitSmartShuffle, playInstantMix, starterTrack, appendInstantMix, buildThenPlayInstantMix, setVolume, replayGainSettingsDidChange, crossfadeSettingsDidChange, setAutoExtendEnabled, setAutoExtendSuspended, shouldAutoExtend, evaluateAutoExtend, clearAutoExtendFetchTask, appendAutoExtension, anchorOriginalQueueBoundaryIfNeeded, truncationTarget, truncateExtensions, pause, resume, refreshedColdStartSource, togglePlayPause, logPlaybackCommand, stop, seek, SkipStep, nextStep, previousStep, skipToNext, skipToPrevious, setRepeatMode, toggleShuffle, shuffleUpNext, restoreOriginalQueueOrder, appendToQueue, playNext, addToQueue, waveQueueConfirmation, presentQueueConfirmation, removeFromQueue, moveInQueue, continuePlayback, saveCurrentPosition, saveSession, restoreFromOtherDevice, saveServerPlayQueueIfNeeded, restoreSession, prepareCurrentTrackForRestoration, handleNetworkRestored, startPositionSaveTimer, stopPositionSaveTimer, startProgressTimer, stopProgressTimer, cancelPendingScrobble, checkScrobbleThreshold, fireScrobbleIfThresholdMet, cancelPendingCacheDownload, cancelPendingPrefetch, shouldSchedulePrefetch, PrefetchStep, prefetchStep, shouldProceedWithPrefetch, checkPrefetchThreshold, prefetchNextTrack, cancelFadeTasks, isGaplessPair, shouldStartFadeOut, checkFadeOutThreshold, crossfadeVolume, performFadeOut, performFadeIn, isProblematicRoute, isPersonalAudioRoute, finalizePlaySegment, resetTrackAccumulator, recordCurrentTrackPlayback, handleEndOfTrack, pauseAtEndOfQueue, handleAudioStateChanged, handleAudioError, updateSoundWait, beginAwaitingSound, showAwaitingSound, endAwaitingSound, preloadNextTrackArtwork, resolveArtworkURL, downloadAndCache, CacheDownloadError, enqueuePlaybackReport, playbackReportPositionMilliseconds, pushPositionSnapshot, periodicNowPlayingPush, stopAudioEngineSync, postPlaybackCategory, configureAudioSessionIfNeeded, handleAudioSessionInterruption, handleRouteChange, AudioStreamingDelegate, audioPlayerDidStartPlaying, audioPlayerDidFinishBuffering, audioPlayerStateChanged, audioPlayerDidFinishPlaying, audioPlayerUnexpectedError, audioPlayerDidCancel, audioPlayerDidReadMetadata, AVAudioSession
+Cassette/Services/Implementations/PlaylistCoverManager.swift (95): PlaylistCoverManager, applyGradientCover, applyImageCover, cacheLocally, uploadIfPossible
+Cassette/Services/Implementations/PlaylistCoverStore.swift (73): PlaylistCoverStore, match, choice, save, remove
+Cassette/Services/Implementations/PlaylistGradientRenderer.swift (30): PlaylistGradientRenderer, jpegData
+Cassette/Services/Implementations/PlaylistGradientResolver.swift (45): PlaylistGradientResolver, resolve
+Cassette/Services/Implementations/PlaylistService.swift (346): PlaylistService, client, listPlaylists, getPlaylist, createPlaylist, deletePlaylist, isNotFound, renamePlaylist, updateDescription, addTracks, removeTracks, reorderTracks, syncDownloadedPlaylistAfterAdd, syncDownloadedPlaylistAfterRemove, retryMissingPlaylistDownloads, copying
+Cassette/Services/Implementations/RadioService.swift (52): RadioService, client, listStations, cachedStations, clearCache
+Cassette/Services/Implementations/ReplayGainService.swift (123): ReplayGainService, attach, apply, resetGain, computeGain, Comparable, clamped
+Cassette/Services/Implementations/ScrobbleThresholdDetector.swift (27): ScrobbleThresholdDetector
+Cassette/Services/Implementations/SearchHistoryService.swift (67): SearchHistoryService, record, clear
+Cassette/Services/Implementations/ServerService.swift (462): ServerService, addServer, removeServer, setActiveServer, updateCustomHeaders, updateServer, loadPersistedState, migrateCredentialsAccessibility, testConnection, makeSwiftSonicClient, activeCredentials, setMusicFolderScope, setHiddenPlaylistKinds, setPlaylistKindHidden, setAudioMuseConfig, mapToConnectionTestError, validateHeaders
+Cassette/Services/Implementations/ShareService.swift (57): ShareService, client, createPublicLink
+Cassette/Services/Implementations/StatsService.swift (416): StatsService, recordPlayback, eventCount, recentEvents, deleteAllEvents, hasEventsInPeriod, wrappedData, topTracks, aggregate, buildTopTracks, buildTopAlbums, buildTopArtists, buildDominantGenre, buildStreak, effectiveDuration, buildFirstLast
+Cassette/Services/Implementations/SubsonicTrackResolver.swift (65): SubsonicTrackResolver, resolve, resolveAll
+Cassette/Services/Implementations/ToastService.swift (124): ToastAction, ToastService, Style, Toast, show, hold, scheduleDismiss, showError, showSuccess, showConfirmation, dismiss
+Cassette/Services/Implementations/WidgetSyncService.swift (232): WidgetSyncError, WidgetSyncService, onTrackStarted, onPlayStateChanged, syncPinned, fullSync, syncDominantColors, bridgeCoverArt, reloadTimelinesIfNeeded
+Cassette/Services/Implementations/WrappedCoverRenderer.swift (91): WrappedCoverRenderer, generateCoverData, WrappedCoverImage
+Cassette/Services/Implementations/WrappedPlaylistService.swift (289): PlaylistSyncClient, getPlaylists, createPlaylist, SwiftSonicClient, WrappedYearlyPlaylist, SyncResult, WrappedPlaylistService, runYearlyPlaylistSyncIfNeeded, playlistId, handleYearTransitionIfNeeded, fetchYearlyPlaylists, replacePlaylistTracks, uploadWrappedCover, reconcileCurrentYearPlaylist, getOrCreatePlaylist
+Cassette/Services/Integrations/ExternalArtistImageResolver.swift (252): ArtistImageHTTPClient, data, URLSession, ExternalArtistImageResolver, resolveImageURL, resolve, pipeline, searchMBID, fetchWikidataID, fetchCommonsFilename, enforceMBRateLimit, MBsearchResponse, MBartistCandidate, MBartistResponse, MBrelation, MBurl, WDentitiesResponse, WDentity, WDclaim, WDmainsnak, WDdatavalue, CodingKeys
+Cassette/Services/Integrations/ExternalProvidersStore.swift (53): ExternalProvidersStore, load, save, add, remove, update
+Cassette/Services/ListenBrainz/LBFreshReleaseDTO.swift (49): LBListenCountResponse, Payload, LBFreshReleasesResponse, LBFreshReleasesPayload, LBFreshReleaseDTO, CodingKeys
+Cassette/Services/ListenBrainz/LBSimilarArtistDTO.swift (47): LBSimilarArtistsResponse, LBSimilarArtistsPayload, CodingKeys, LBFailableArtistDTO, LBSimilarArtistDTO
+Cassette/Services/ListenBrainz/LBSubmitListensDTO.swift (95): LBTrackMetadata, LBSubmitListensBody, CodingKeys, LBListenPayload, encode, LBAdditionalInfo, LBEncodableTrackMetadata
+Cassette/Services/ListenBrainz/ListenBrainzClient.swift (363): ListenBrainzClient, validateToken, validateUsername, freshReleases, similarArtists, submitPlayingNow, submitListen, submitImport, sendSubmitListens, LBValidateTokenResponse, CodingKeys
+Cassette/Services/ListenBrainz/ListenBrainzError.swift (76): ListenBrainzError
+Cassette/Services/ListenBrainz/ListenBrainzService.swift (373): ListenBrainzService, makeDefaultQueueFileURL, loadPersistedState, currentSnapshot, enable, disable, revalidate, clearCredentials, scrobblingSnapshot, validateAndSaveScrobblingToken, enableScrobbling, disableScrobbling, clearScrobblingToken, notifyTrackStarted, notifyScrobbleThreshold, flushOfflineQueue, loadQueue, saveQueue, enqueue, normalizeServerURL
+Cassette/Services/ListenBrainz/PendingListen.swift (21): PendingListen
+Cassette/Services/MoodPreferences.swift (156): MoodCycle, start, MoodPreferences, cycleKey, playlistIdKey, lastAttemptKey, lastSourceKey, coverKey, syncedCycle, setSyncedCycle, lastRefresh, playlistId, setPlaylistId, lastAttempt, setLastAttempt, hasCover, setHasCover, lastSource, setLastSource, markAllDue, reset
+Cassette/Services/Networking/CustomHeadersTransport.swift (62): CustomHeadersTransport, data
+Cassette/Services/Networking/ListenBrainzTransport.swift (37): ListenBrainzTransport, send, URLSessionListenBrainzTransport
+Cassette/Services/Protocols/AudioStreamCacheProtocol.swift (31): AudioStreamCacheProtocol, cachedURL, touch, store, setMaxTracks, invalidate, clearAll, clearAllForServer
+Cassette/Services/Protocols/DownloadServiceProtocol.swift (102): DownloadProgress, LocalAlbumData, LocalArtistData, LocalPlaylistData, DownloadServiceProtocol, downloadedURL, isDownloaded, downloadedSongIds, localCoverArtURL, persistCover, removeCover, clearStreamingCovers, healMissingCovers, garbageCollectOrphanedCovers, localAlbumData, localPlaylistData, localArtistData, backfillPlaylistSongIds, download, isDownloading, isDownloadingAlbum, isDownloadingPlaylist, cancelDownload, remove
+Cassette/Services/Protocols/FavoritesServiceProtocol.swift (14): FavoritesServiceProtocol, star, unstar, syncFromServer, isFavorite
+Cassette/Services/Protocols/LibraryServiceProtocol.swift (167): PlaybackReportState, InstantMixSeed, LibraryServiceProtocol, musicFolders, reloadMusicFolderScope, artists, artist, album, fetchAllTracks, playlists, playlist, search, coverArtURL, streamURL, star, unstar, getStarred2, recentlyAddedAlbums, allAlbums, allSongs, scrobble, reportPlayback, recentlyPlayedAlbums, mostPlayedAlbums, randomSongs, songsByGenre, smartShuffleQueue, similarBackfillQueue, endlessExtension, savePlayQueue, getPlayQueue, getArtistInfo, getArtistMBID, findArtist, topSongs, instantMix
+Cassette/Services/Protocols/MediaResolverProtocol.swift (16): MediaResolverProtocol, resolve, resolveRadio
+Cassette/Services/Protocols/NowPlayingServiceProtocol.swift (35): NowPlayingServiceProtocol, start, stop, setFavoritesService, update, pushPosition, pushPlaybackRate
+Cassette/Services/Protocols/PinServiceProtocol.swift (77): PinLimits, PinError, PinSnapshot, PinServiceProtocol, pin, unpin, restore, isPinned, reorder, currentPinnedCount, updateCoverArtId
+Cassette/Services/Protocols/PlayerServiceProtocol.swift (81): PlayerServiceProtocol, play, playShuffled, resume, pause, stop, skipToNext, skipToPrevious, seek, setRepeatMode, toggleShuffle, appendToQueue, playNext, addToQueue, removeFromQueue, moveInQueue, restoreSession, restoreFromOtherDevice, handleNetworkRestored, playRadio, playSmartShuffle, toggleSmartShuffle, playInstantMix, setAutoExtendEnabled, setAutoExtendSuspended, setVolume, togglePlayPause, saveCurrentPosition, replayGainSettingsDidChange, crossfadeSettingsDidChange, stopAudioEngineSync
+Cassette/Services/Protocols/PlaylistServiceProtocol.swift (24): PlaylistServiceProtocol, listPlaylists, getPlaylist, createPlaylist, renamePlaylist, updateDescription, addTracks, removeTracks, reorderTracks, deletePlaylist
+Cassette/Services/Protocols/RadioServiceProtocol.swift (13): RadioServiceProtocol, listStations, cachedStations, clearCache
+Cassette/Services/Protocols/RecommendationProvider.swift (17): RecommendationProvider, similarArtists, freshReleases
+Cassette/Services/Protocols/ServerServiceProtocol.swift (73): ServerServiceProtocol, addServer, removeServer, setActiveServer, updateCustomHeaders, updateServer, setMusicFolderScope, setHiddenPlaylistKinds, setPlaylistKindHidden, setAudioMuseConfig, testConnection, makeSwiftSonicClient, activeCredentials, loadPersistedState
+Cassette/Services/Protocols/ShareServiceProtocol.swift (15): ShareServiceProtocol, createPublicLink
+Cassette/Services/Recommendations/Providers/ListenBrainzRecommendationProvider.swift (176): ListenBrainzRecommendationProvider, CacheKey, CacheEntry, freshReleases, similarArtists, map
+Cassette/Services/Recommendations/Providers/SubsonicRecommendationProvider.swift (40): SubsonicRecommendationProvider, similarArtists, freshReleases
+Cassette/Services/Recommendations/RecommendationService.swift (45): RecommendationService, similarArtists, freshReleases
+Cassette/Services/Wave/WaveClient.swift (347): Logger, WaveLog, describe, decodingPath, WaveClientError, WaveEndpoint, url, live, WaveTransport, send, URLSessionWaveTransport, WaveClient, CachedMap, CourseBody, NudgeBody, AskBody, EventBody, ErrorBody, cachedMap, map, state, setCourse, nudge, reset, tune, ask, call, resolveEndpoint, makeRequest, perform, decode, cacheFile, cached, store
+Cassette/Services/WrappedPreferences.swift (111): YearMonth, advanced, WrappedPreferences, lastMonthKey, playlistIdKey, lastYearKey, lastUpdatedMonth, setLastUpdatedMonth, clearLastUpdatedMonth, playlistId, setPlaylistId, clearPlaylistId, lastWrappedYear, setLastWrappedYear
+Cassette/Shared/NowPlayingBridge.swift (13): NowPlayingBridge
+Cassette/Shared/PlayPauseIntent.swift (18): PlayPauseIntent, perform
+Cassette/Shared/SharedNowPlayingState.swift (15): SharedNowPlayingState
+Cassette/Shared/SharedStorage.swift (65): SharedStorage, ensureDirectoriesExist, SharedStorageKey, SharedTrackInfo, SharedPinnedItem, Kind
+Cassette/Shared/WidgetKind.swift (13): WidgetKind
+Cassette/Utilities/AudioSessionDiagnostics.swift (418): PlaybackCommandOrigin, AudioSessionLog, log, nextSequence, describe, fourCC, sessionSummary, activitySummary, environmentSummary, modelIdentifier, describeInterruption, describeRouteChange, describeObservedOnly, integer, object, append, makeExportFile, clear, AudioSessionDiagnosticsLink, AudioSessionDiagnosticsLinkHandler, handle, presentExport
+Cassette/Utilities/BackgroundActivity.swift (62): BackgroundActivity, TaskBox, run
+Cassette/Utilities/CassetteURLs.swift (14): CassetteURLs
+Cassette/Utilities/Color+Luminance.swift (16): Color
+Cassette/Utilities/DurationFormatting.swift (45): TimeInterval, wrappedHeroFormat, wrappedHeroMinutesFormat, wrappedCompactLabel
+Cassette/Utilities/ExternalLinkOpener.swift (54): ExternalLinkOpener, open, topmostViewController, topmost
+Cassette/Utilities/HapticFeedback.swift (54): HapticFeedback, trigger
+Cassette/Utilities/HeaderValidator.swift (49): HeaderValidator, isValidName, isValidValue, isTChar
+Cassette/Utilities/Logger+Cassette.swift (51): Logger
+Cassette/Utilities/LyricsEncoding.swift (45): Line, CodingKeys, encode, StructuredLyrics, LyricsList
+Cassette/Utilities/PlatformImage+Encoding.swift (47): PlatformImage, resized, jpgData
+Cassette/Utilities/PlatformImage.swift (25): PlatformImage, Image
+Cassette/Utilities/Pluralization.swift (27): Int, plural, ruForm
+Cassette/Utilities/SmartShuffleControl.swift (33): SmartShuffleControl, toggle, errorMessage
+Cassette/ViewModels/AddToPlaylistViewModel.swift (147): AddToPlaylistResult, AddToPlaylistViewModel, load, checkAndAdd, forceAdd, handleNewPlaylistCreated, performAdd, DisplayableSong, asSong
+Cassette/ViewModels/AlbumDetailViewModel.swift (184): AlbumDetailViewModel, load, loadFromAPI, keepLocalCopy, loadFromLocal, downloadAlbum, cancelAlbumDownload, downloadSong, downloadMissingTracks, deleteDownload
+Cassette/ViewModels/AlbumListViewModel.swift (38): AlbumListViewModel, load
+Cassette/ViewModels/AllFreshReleasesViewModel.swift (49): AllFreshReleasesViewModel, loadReleases, group
+Cassette/ViewModels/ArtistBestOfViewModel.swift (88): ArtistBestOfViewModel, load, downloadAll, download, removeDownload
+Cassette/ViewModels/ArtistDetailViewModel.swift (255): ArtistDetailViewModel, load, loadFromAPI, keepLocalCopy, loadFromLocal, loadTopSongs, loadLikedSongs, loadArtistInfo, loadSimilarArtists, loadOutOfLibraryImages, String
+Cassette/ViewModels/ArtistListViewModel.swift (33): ArtistListViewModel, load
+Cassette/ViewModels/BulkDownload.swift (73): BulkDownload, missing, run, attempt
+Cassette/ViewModels/CreatePlaylistViewModel.swift (51): CreatePlaylistViewModel, create
+Cassette/ViewModels/CustomHeaderEntry.swift (19): CustomHeaderEntry
+Cassette/ViewModels/DiscoverViewModel.swift (78): DiscoverViewModel, load, loadFreshReleases
+Cassette/ViewModels/DownloadsViewModel.swift (102): DownloadedPlaylistDTO, DownloadsViewModel, loadData, removeAlbum, removePlaylist, clearAll
+Cassette/ViewModels/EditServerViewModel.swift (145): EditServerViewModel, loadCredentials, save, addCustomHeader, removeCustomHeader, headersDict, headersMatch
+Cassette/ViewModels/FavoritesViewModel.swift (117): FavoritesViewModel, load, refreshPendingDownloadCount, downloadAll, downloadSong, removeDownload, pendingDownloads
+Cassette/ViewModels/FullPlayerViewModel.swift (70): FullPlayerViewModel, updateColors
+Cassette/ViewModels/HomeViewModel.swift (65): HomeViewModel, load, loadLibraryArtwork
+Cassette/ViewModels/ListenBrainzSettingsViewModel.swift (233): ScrobblingConnectionState, ListenBrainzSettingsViewModel, refreshSnapshot, validateUsernameInputLocally, connect, disconnect, revalidate, resetCredentials, refreshScrobblingSnapshot, toggleScrobbling, validateScrobblingToken, startTokenReplacement, disableScrobbling, resetScrobblingToken, userFacingMessage, userFacingScrobblingMessage
+Cassette/ViewModels/LyricsViewModel.swift (207): LyricsViewModel, State, load, update, userTapped, userStartedScrolling, userStoppedScrolling, selectLanguage, setVisible, reconcileTracking, startTimer, stopTimer, applyCurrentLanguage, networkErrorMessage
+Cassette/ViewModels/OnboardingViewModel.swift (124): OnboardingViewModel, testConnection, addServer, addCustomHeader, removeCustomHeader, headersDict
+Cassette/ViewModels/PlaylistDetailViewModel.swift (303): PlaylistDetailViewModel, key, restore, persist, applySort, load, loadFromAPI, keepLocalCopy, loadFromLocal, downloadPlaylist, cancelPlaylistDownload, downloadSong, downloadMissingTracks, deleteDownload, removeTrack, moveTracks
+Cassette/ViewModels/PlaylistListViewModel.swift (94): PlaylistListViewModel, applyFilter, loadBestOf, load
+Cassette/ViewModels/SearchViewModel.swift (78): SearchViewModel, search, isCancellation
+Cassette/ViewModels/SongsListViewModel.swift (177): SongsListViewModel, load, changeSort, refreshPendingDownloadCount, downloadAll, downloadSong, removeDownload, pendingDownloads, recomputeDisplay
+Cassette/Views/Browse/AddToPlaylistSheet.swift (212): AddToPlaylistSheet, content, DuplicateConfirmation, AddToPlaylistRow
+Cassette/Views/Browse/AlbumDetailView.swift (713): AlbumDetailMode, AlbumDetailView, resetThemeColor, isLoadingSkeleton, filteredSongs, displaySongs, loadDominantColor, downloadState, expandCover, displayTitle, albumHeader, AlbumDownloadState, AlbumSongRows
+Cassette/Views/Browse/AlbumsListView.swift (246): AlbumsListView, sortedAlbums, content, albumsList, albumsGrid, gridColumnCount, OfflineAlbumsContent
+Cassette/Views/Browse/ArtistBestOfView.swift (233): ArtistBestOfView, play
+Cassette/Views/Browse/ArtistDetailView.swift (950): ArtistDetailView, artistHero, heroContent, loadDominantColor, latestRelease, sectionHeader, featuredReleaseSection, topSongsSection, likedSongs, expandCover, bestOfSection, likedSongsSection, albumsSection, albumCell, albumTracks, playAll, similarArtistsSection, ArtistBioView, ArtistBioSkeleton, OutOfLibraryArtistSheet, externalLinkButton
+Cassette/Views/Browse/ArtistListView.swift (303): ArtistListView, browseContent, indexedList, flatList, artistsGrid, OfflineAlbumSummary, OfflineArtistSummary, OfflineBrowseContent, AlbumEntry, destination, OfflineArtistRow, OfflineArtistAlbumsView
+Cassette/Views/Browse/CoverArtView.swift (227): CoverArtView, CoverArtViewContent, apply
+Cassette/Views/Browse/CreatePlaylistSheet.swift (251): CreatePlaylistSheet, content, presentCrop, coverCarousel, applyCover
+Cassette/Views/Browse/DownloadedView.swift (205): DownloadedView, DownloadedContent
+Cassette/Views/Browse/EditPlaylistSheet.swift (398): EditPlaylistSheet, trackRow, removeSelectedTracks, presentCrop, loadCurrentChoice, commit, applyCover, deletePlaylist
+Cassette/Views/Browse/FavoritesView.swift (289): FavoritesView, content, songsSection, downloadAllButton, albumsSection, artistsSection, FavoriteSongRows
+Cassette/Views/Browse/FeaturedArtistAvatar.swift (52): FeaturedArtistAvatar, resolveArtistPhoto
+Cassette/Views/Browse/PlaylistCoverPicker.swift (107): PlaylistCoverPicker, platformImage, PlaylistCoverSwatch
+Cassette/Views/Browse/PlaylistDetailView.swift (1142): PlaylistDetailView, metadataLine, isLoadingSkeleton, resolvedSongs, navBarIcon, loadDominantColor, downloadState, enterEdit, cancelEdit, commitEdit, applyCoverInPlace, editTrackRow, removeSelectedTracks, deletePlaylistInPlace, loadEditGradientChoice, presentCrop, playlistHeader, featuredArtistsSection, PlaylistDownloadState, PlaylistSongRows, makeRow
+Cassette/Views/Browse/PlaylistListView.swift (468): PlaylistListView, content, serverPlaylistRows, playlistsGrid, gridSectionHeader, syncFilter, clearFilter, OnlinePlaylistRow, BestOfPlaylistRow, BestOfGridCell, OfflinePlaylistContent, OfflinePlaylistRow
+Cassette/Views/Browse/RadioListView.swift (126): RadioListView, load, play, RadioStationRow
+Cassette/Views/Browse/SongsListView.swift (347): SongsListView, content, loadingProgress, songList, playShuffleHeader, headerButtonTitle, downloadAllButton, play, SongsListRows
+Cassette/Views/Discover/MoodCard.swift (38): MoodCard
+Cassette/Views/Main/AllFreshReleasesView.swift (197): AllFreshReleasesView, FreshReleaseRow
+Cassette/Views/Main/DiscoverView.swift (465): DiscoverView, refreshMoods, freshReleasesSection, recentlyPlayedSection, mostPlayedSection, section, horizontalAlbumScroll, errorBanner, skeletonScroll, emptyStateMessage
+Cassette/Views/Main/FreshReleaseDetailSheet.swift (103): FreshReleaseDetailView, externalLinkButton
+Cassette/Views/Main/FreshReleasesCard.swift (196): FreshReleasesCard, emptyStatePlaceholder, FreshReleaseAlbumCell
+Cassette/Views/Main/FullPlayerView.swift (1497): PlayerSurface, View, morphCover, PlayerThemeKey, FullPlayerView, content, adaptiveSurface, widePlayer, surfaceStack, flowGap, flowingCover, flowingQueueContent, isQueueVisible, playerSurface, queueSurface, collapsedTrackHeader, queuePills, queuePill, upNextHeader, queueStatusLine, sharedFooter, TrackInfoSection, metadata, metadataSubtitle, artistLabel, metadataTitle, goToArtist, goToPlayingArtist, PlayerTrackMenu, ScrubberView, ScrubberTimeLabels, ProgressSlider, progressWidth, PlaybackControlsView, BottomToolbar, AirPlayRouteButton, makeUIView, updateUIView, sizeThatFits, AirPlayRoutePickerView, hitTest, accessibilityActivate, VolumeSection
+Cassette/Views/Main/HomeDestinationView.swift (84): HomeDestinationView
+Cassette/Views/Main/HomeView.swift (797): HomeView, isAvailableOffline, pick, HomePinnedCard, HomeLibraryEntry, HomeLibraryArtwork, HomeLibraryTile, HomeLibraryThumbnail, HomeLibraryTileStyle, makeBody, EqualWidthRow, sizeThatFits, placeSubviews, Font, HomeDownloadedItemCard, DownloadedItem, ItemType, HomeAlbumCell
+Cassette/Views/Main/MainTabView.swift (324): MainTabView, AppTab, SidebarAdaptableTabStyle, body, View, bottomAccessory, LibraryNavigationView
+Cassette/Views/Main/MiniPlayerAccessoryView.swift (297): MiniPlayerAccessoryView, playerContent, inlineBar, expandedBar, playPauseButton, commitSwipe, bounceback, MiniPlayerPlacementReader
+Cassette/Views/Main/QueueView.swift (490): QueueView, queueList, queueControlsHeader, QueueRow, InlineQueueList, moveToNext, removeFromQueue, QueueReorderDropDelegate, dropEntered, dropUpdated, performDrop
+Cassette/Views/Main/RootView.swift (58): LaunchLoadingView, RootView, View, launchedScreen
+Cassette/Views/Main/SearchView.swift (621): SearchHistoryNavTarget, SearchView, activeSearchContent, visibleArtists, hasAnyResults, artistResultsSection, albumResultsSection, LocalSearchResultsSection, matches, SearchSongResultsSection, SearchHistoryListView, HistoryRecordingView, SearchScopeKey, SearchResultsSection
+Cassette/Views/Onboarding/ConnectionErrorView.swift (67): ConnectionErrorView
+Cassette/Views/Onboarding/OnboardingCacheStepView.swift (274): OnboardingCacheStepView, stepDots, cacheContent, maxTracksCard, formatPills, cellularToggle, formatShortName, WaveformHero
+Cassette/Views/Onboarding/OnboardingCompleteView.swift (84): OnboardingCompleteView, startTransition
+Cassette/Views/Onboarding/OnboardingEntrance.swift (32): OnboardingEntrance, body, View, onboardingEntrance
+Cassette/Views/Onboarding/OnboardingExternalProvidersStepView.swift (243): OnboardingExternalProvidersStepView, stepDots, providersContent, providerRow, BouncingIconHero
+Cassette/Views/Onboarding/OnboardingListenBrainzStepView.swift (284): OnboardingListenBrainzStepView, stepDots, connectionContent, notConnectedCard, connectedCard, MergingCirclesHero
+Cassette/Views/Onboarding/OnboardingView.swift (80): OnboardingStep, OnboardingView
+Cassette/Views/Onboarding/OnboardingWelcomeView.swift (171): OnboardingWelcomeView, triggerHaptic, AnimatedCassetteHero
+Cassette/Views/Onboarding/ServerFormView.swift (222): ServerFormView, CustomHeaderRowView, copyValueToClipboard
+Cassette/Views/Platform/macOS/AlbumDetailMacOS.swift (220): AlbumDetailMacOS, albumContent, secondaryLine
+Cassette/Views/Platform/macOS/ArtistDetailMacOS.swift (346): ArtistDetailMacOS, artistContent, albumsGridSection, similarArtistsSection, heroSection, heroMetadata, playAll
+Cassette/Views/Platform/macOS/ArtistsListMacOS.swift (88): ArtistsListMacOS, artistsContent, gridColumnCount
+Cassette/Views/Platform/macOS/BottomPlayerBar.swift (538): BottomPlayerBar, refreshFavorite, refreshDownloadState, toggleFavorite, toggleDownload, scheduleSliderDismiss, AirPlayButton, makeNSView, updateNSView
+Cassette/Views/Platform/macOS/CarouselAlbumCard.swift (80): CarouselAlbumCard
+Cassette/Views/Platform/macOS/CarouselSection.swift (42): CarouselSection
+Cassette/Views/Platform/macOS/CassetteSettingsScene.swift (280): CassetteSettingsScene, SettingsTab, MacOSSettingsView, PlaybackSettingsTab, GeneralSettingsTab, ServerSettingsTab, CacheSettingsTab, IntegrationsSettingsTab, AboutSettingsTab
+Cassette/Views/Platform/macOS/DetailHeroView.swift (93): DetailHeroView
+Cassette/Views/Platform/macOS/FullPlayerExpandedView.swift (817): RightPanel, FullPlayerExpandedView, contentLayout, wideLayout, artworkSize, narrowLayout, ColorPalette, generatePalette, playerColumn, artworkView, timeString, refreshFavorite, toggleFavorite, ExpandedQueueRow
+Cassette/Views/Platform/macOS/MiniPlayerWindowConfigurator.swift (55): NonactivatingMiniPlayerPanel, MiniPlayerWindowConfigurator, makeNSView, updateNSView
+Cassette/Views/Platform/macOS/MiniPlayerWindowView.swift (203): MiniPlayerWindowView
+Cassette/Views/Platform/macOS/PlaylistDetailMacOS.swift (429): PlaylistDetailMacOS, playlistContent, saveEdit, deletePlaylistMacOS, PlaylistEditSheet
+Cassette/Views/Platform/macOS/RailModel.swift (115): RailModel, toggle, setExpanded, edgeDragChanged, edgeDragEnded, cancelEdgeDrag, finishDrag, installEscapeMonitor, labelAnimation
+Cassette/Views/Platform/macOS/RailState.swift (99): RailState, width, dragWidth, settlesExpanded, labelOpacity, minimumHeight, L, dropIndex, dropLineY, moving, stepIndex
+Cassette/Views/Platform/macOS/RailView.swift (602): L, RailView, sectionRow, help, contentY, updateDropTarget, autoscroll, handleDrop, movePin, step, unpin, PinsScroll, RailRowChrome, RailRowButtonStyle, makeBody, RailPinRow, RailPinCover, RailFooter, serverRow, RailEdgeHandle, RailDropDelegate, validateDrop, dropEntered, dropUpdated, dropExited, performDrop, RailUnpinDropDelegate, View, railGlass
+Cassette/Views/Platform/macOS/RootViewMacOS.swift (517): RootViewMacOS, select, openNowPlaying, ref, railHandlers, commandHandlers, navigationHandlers, seekRelative, toggleCurrentTrackFavorite, handleTogglePlayPause, detailView, sectionView, pinnedDetail, FreshReleasesSidebarView, MainWindowConfigurator, makeNSView, updateNSView, MainWindowMinHeightKey, reduce, MainWindowFrameAutosave, Keeper, viewDidMoveToWindow, windowChanged
+Cassette/Views/Platform/macOS/SidebarSection.swift (89): SidebarSection, SidebarDestination
+Cassette/Views/Settings/EditServerView.swift (240): EditServerView, EditServerDestinationView
+Cassette/Views/Settings/Integrations/AudioMuseSettingsView.swift (269): AudioMuseSettingsView, TestResult, testAndSave, disconnect, rebuildPlaylists, loadLastRefresh, message
+Cassette/Views/Settings/Integrations/ExternalProviderEditView.swift (163): ExternalProviderEditView, Mode
+Cassette/Views/Settings/Integrations/ExternalProvidersSettingsView.swift (161): ExternalProvidersSettingsViewModel, save, delete, ExternalProvidersSettingsView, content
+Cassette/Views/Settings/ListenBrainzSettingsView.swift (348): ListenBrainzSettingsView, aboutSection, connectionSection, notConnectedSection, connectedSection, previouslyConnectedSection, scrobblingToggleSection, scrobblingConfigSection, scrobblingInputSection, scrobblingConnectedSection, statusBadge, statusColor, statusLabel
+Cassette/Views/Settings/Sections/CrossfadeSettingsSection.swift (66): CrossfadeSettingsSection, crossfadeDurationLabel
+Cassette/Views/Settings/Sections/KofiSupportSection.swift (52): KofiSupportSection
+Cassette/Views/Settings/Sections/ReplayGainSettingsSection.swift (114): ReplayGainSettingsSection, preAmpLabel
+Cassette/Views/Settings/Sections/SupportersSection.swift (29): SupportersSection
+Cassette/Views/Settings/SettingsView.swift (453): SettingsView, form, serverSection, integrationsSection, aboutSection, SettingsIcon, CacheSectionView, usageDescription, refreshUsage, clearCache, clearArtworkCache, DownloadsSectionView
+Cassette/Views/Wave/WaveBlockVariants.swift (373): WaveBlockVariant, WaveCourseText, label, isPending, isWaiting, next, blocked, width, PlatformFont, WavePhoneStartBlock, WaveGlassButton, body, WaveCourseMiniPlayer, row, titles, nudge, WaveCourseMenu, item, WaveCourseToolbar, title
+Cassette/Views/Wave/WaveCourseViews.swift (234): WaveCourseSheet, WaveSquareCap, sizeThatFits, placeSubviews, WaveHugHeight, WaveCourseAccessoryHost, WaveCourseSheetHost, WaveAccessoryPlacementReader
+Cassette/Views/Wave/WaveFixtures.swift (203): WaveFixtures, row, track, queued, step, state, player
+Cassette/Views/Wave/WaveMapLayout.swift (422): WavePoint, WaveMapInsets, WaveMapGeometry, point, course, clamp, WaveTile, moved, WaveMapLayout, visibleTiles, pickWinners, tile, distance, nearestAlbums, pullToCloud, canNudge, trailOpacity, trailSegments, litDelay, clear, inside, covers, WaveText, splitTitle, trimToSentence, Piece, refs, words, flushChunk, flushWord, lineBreaks, greedyLines, nextLine
+Cassette/Views/Wave/WaveMapView.swift (555): WaveMapMetrics, WaveMapView, MapScene, scene, place, chipRects, content, axes, lines, tiles, TileLook, badge, nowMark, dragGhost, tooltip, chip, helpText, NudgeShortcut, body, dragGesture, pulled, WaveRoutePath, path
+Cassette/Views/Wave/WaveNowViews.swift (346): WaveHeroCover, Dim, CoverSlide, body, WaveTitleBlock, WaveProgressRow, format, WaveTransportControls, iconButton, playButton, likeButton, WaveStartButton, WavePhoneStartButton, WaveRoundButtonStyle, makeBody, WavePressStyle
+Cassette/Views/Wave/WavePlayerViews.swift (380): PhonePlayerView, playerData, playerActions, WavePlayerTools, Sheet, tool, WaveLyricsSheet, WaveQueueSheet, WaveQueueModes, mode, WaveEqualRow, fitsRow, sizeThatFits, placeSubviews, closeItem
+Cassette/Views/Wave/WavePlayingElsewhereRow.swift (114): WavePlayingElsewhereRow, playPause
+Cassette/Views/Wave/WaveRoomPalette.swift (74): WaveRoomPalette, WaveRoomBackground
+Cassette/Views/Wave/WaveScreen.swift (633): WaveScreen, WaveWiring, WaveScreenWired, subtitle, loadPalette, WaveRoomPalette, follow, WaveScreenContent, WaveHeadline, songs, WaveWideLayout, WaveNowColumn, info, WavePhoneWhy, attributed, WavePhoneFailureActions, buttons, capsule, shape, WaveCompactLayout
+Cassette/Views/Wave/WaveScreenParts.swift (463): WaveScreenData, canNudge, track, player, WaveActions, send, WaveScreenStyle, WaveRenderHints, EnvironmentValues, WaveFullPlayerLink, WaveColors, WaveMetrics, WaveCover, WaveTrack, View, waveGlassCapsule, waveGlassCircle, WaveSpinner, WaveGlassGroup, WaveMotion, pick, swap, swapOut, swapIn, WaveWordEntrance, body, WaveWordFlow, sizeThatFits, placeSubviews, WaveTitleFit, size, measure, WaveRichText, wordView
+Cassette/Views/Wave/WaveSteerViews.swift (501): WaveSay, Mark, phoneStatus, make, WaveSayView, WaveNextLine, WaveAskField, newlines, send, WaveCapsuleButtonStyle, makeBody, WaveTuneControls, row, binding, commit, percent, flowValue
+Cassette/Views/Wave/WaveSwipe.swift (330): WaveSwipe, Outcome, Back, back, isHorizontal, rubber, offset, outcome, step, WavePhoneLayout, Plan, plan, WavePhoneStack, sizeThatFits, placeSubviews, WaveSwipeCover, Item, centerIndex, showsNeighbor, gesture, commit, Array
+Cassette/Views/Wrapped/Components/WrappedAwardMedal.swift (174): AwardIcon, WrappedAwardMedal
+Cassette/Views/Wrapped/Components/WrappedAwardsSection.swift (81): WrappedAwardsSection, carouselCell, AwardEntry
+Cassette/Views/Wrapped/Components/WrappedCurrentYearCard.swift (66): WrappedCurrentYearCard
+Cassette/Views/Wrapped/Components/WrappedPeriodPicker.swift (49): WrappedPeriodPicker, shortLabel
+Cassette/Views/Wrapped/Components/WrappedRecapMonthCard.swift (80): WrappedRecapMonthCard
+Cassette/Views/Wrapped/Components/WrappedStatHero.swift (109): WrappedStatHero, triggerAnimation, AnimatedHeroText
+Cassette/Views/Wrapped/Components/WrappedTopAlbumsSection.swift (104): WrappedTopAlbumsSection, albumCard, medalColor, rankBadge, emptyLabel
+Cassette/Views/Wrapped/Components/WrappedTopArtistsSection.swift (142): WrappedTopArtistsSection, artistCard, medalColor, rankBadge, emptyLabel, preloadColors
+Cassette/Views/Wrapped/Components/WrappedTopTracksSection.swift (112): WrappedTopTracksSection, trackRow, medalColor, emptyLabel
+Cassette/Views/Wrapped/Components/WrappedYearCard.swift (120): WrappedYearCard
+Cassette/Views/Wrapped/Components/WrappedYearlyCard.swift (68): WrappedYearlyCard
+Cassette/Views/Wrapped/Story/Slides/WrappedClosingSlide.swift (78): WrappedClosingSlide, statCard
+Cassette/Views/Wrapped/Story/Slides/WrappedDiscoveriesSlide.swift (65): WrappedDiscoveriesSlide, discoveryRow
+Cassette/Views/Wrapped/Story/Slides/WrappedIntroSlide.swift (54): WrappedIntroSlide
+Cassette/Views/Wrapped/Story/Slides/WrappedMinutesSlide.swift (89): WrappedMinutesSlide, triggerAnimation, AnimatedMinutesText
+Cassette/Views/Wrapped/Story/Slides/WrappedTopAlbumSlide.swift (73): WrappedTopAlbumSlide
+Cassette/Views/Wrapped/Story/Slides/WrappedTopArtistSlide.swift (67): WrappedTopArtistSlide, statBadge
+Cassette/Views/Wrapped/Story/Slides/WrappedTopGenreSlide.swift (54): WrappedTopGenreSlide
+Cassette/Views/Wrapped/Story/Slides/WrappedTopTrackSlide.swift (73): WrappedTopTrackSlide
+Cassette/Views/Wrapped/Story/WrappedShareCardView.swift (92): WrappedShareCardView, shareStatRow
+Cassette/Views/Wrapped/Story/WrappedSlideEntrance.swift (31): WrappedSlideEntrance, body, View, wrappedSlideEntrance
+Cassette/Views/Wrapped/Story/WrappedStoryPlayerView.swift (330): WrappedStoryPlayerView, loadWrappedData, slideContent, goForward, goBack, startTimer, closingShareOverlay, renderAndShare, ShareSheet, makeUIViewController, updateUIViewController
+Cassette/Views/Wrapped/Story/WrappedStoryProgressBar.swift (39): WrappedStoryProgressBar, segmentFill
+Cassette/Views/Wrapped/Story/WrappedStorySlideKind.swift (19): WrappedStorySlideKind
+Cassette/Views/Wrapped/WrappedView.swift (204): WrappedView, refreshData, loadData, View, cascadeAppear, PlaybackEventWatcher
+Cassette/Views/Wrapped/WrappedYearlyListView.swift (101): WrappedYearlyListView
+fr.mathieu-dubart.CassetteWidgets/Helpers/SharedWidgetData.swift (51): SharedWidgetData, image, color, latestRecentlyPlayed, dominantColor
+fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingEntry.swift (66): NowPlayingEntry, NowPlayingProvider, placeholder, getSnapshot, getTimeline, makeEntry
+fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingMediumView.swift (71): NowPlayingMediumView
+fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingSmallView.swift (58): NowPlayingSmallView
+fr.mathieu-dubart.CassetteWidgets/NowPlaying/NowPlayingWidgetComponents.swift (76): WidgetCoverArtView, WidgetPlayButton, WidgetReadableBackground
+fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedEntry.swift (67): PinnedEntry, PinnedProvider, placeholder, getSnapshot, getTimeline, makeEntry
+fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedLargeView.swift (57): PinnedLargeView
+fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedMediumView.swift (52): PinnedMediumView
+fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedWidget.swift (37): PinnedWidget, PinnedWidgetView
+fr.mathieu-dubart.CassetteWidgets/PinnedWidget/PinnedWidgetComponents.swift (41): PinnedTileView
+fr.mathieu-dubart.CassetteWidgets/fr_mathieu_dubart_CassetteWidgets.swift (37): NowPlayingWidget, NowPlayingWidgetView
+fr.mathieu-dubart.CassetteWidgets/fr_mathieu_dubart_CassetteWidgetsBundle.swift (18): CassetteWidgetsBundle
+scripts/generate-supporters.py (144): die, escape_markdown, validated_supporters, render, main

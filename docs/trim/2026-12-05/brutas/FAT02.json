@@ -1,0 +1,150 @@
+[
+  {
+    "id": "FAT02-01",
+    "type": "чистка",
+    "title": "Мёртвый SongContextMenuModifier и 2 копии его меню → SongMenuPlayItems",
+    "area": "Код целиком",
+    "pain": "Общее меню песни написано, но не используется никем, а SongRow и QueueView держат свои копии тех же Play/Play Next/Add to Queue/Share и кнопки избранного. Правка пункта меню делается в трёх местах, одно из них мёртвое.",
+    "how": "Удалить SongContextMenuModifier и songContextMenu() из ItemContextMenus.swift. На их месте два маленьких вида: SongMenuPlayItems(song:, showsInstantMix:) с Play, Play Next, Add to Queue, Instant Mix, Divider, SongShareButton, и FavoriteMenuButton(isFavorite:, itemType:, itemId:) с переключением star/unstar и подписью. SongRow и QueueView вызывают их в своих .contextMenu, свои пункты (Add to Playlist, Remove, Download) оставляют как есть, .disabled(!isOnline) вешают на FavoriteMenuButton сами.",
+    "details": [
+      "Мёртвое: Cassette/DesignSystem/Components/ItemContextMenus.swift:108-178 и :571-573, grep songContextMenu и SongContextMenuModifier по репо и тестам: только объявление.",
+      "Копии: Cassette/DesignSystem/Components/SongRow.swift:167-201 и :229-246; Cassette/Views/Main/QueueView.swift:285-313 и :322-339.",
+      "Не сломать: в QueueView нет Instant Mix (showsInstantMix: false), у SongRow isFavorite приходит параметром, у QueueView из @Query favoriteMatches: кнопка берёт isFavorite снаружи, не из сервиса.",
+      "Порядок пунктов в обоих меню сохраняется; SongContextPreview остаётся, его зовёт SongRow:252.",
+      "Тестов на контекстные меню нет (CassetteTests, CassetteUITests: grep пусто)."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/DesignSystem/Components/ItemContextMenus.swift:111 Cassette/DesignSystem/Components/SongRow.swift:166 Cassette/Views/Main/QueueView.swift:284"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 174,
+      "after": 58
+    },
+    "note": "Паттерн: мёртвый код после фичи плюс копипаст вместо общего компонента: общий модификатор сделали, потом строки пошли своими копиями, а оригинал никто не удалил. FavoriteMenuButton нужен и FAT02-02."
+  },
+  {
+    "id": "FAT02-02",
+    "type": "чистка",
+    "title": "Collection и LazyCollection меню: две копии → один модификатор",
+    "area": "Cassette/DesignSystem/Components/AddMusicSheet.swift…TrackSkipSwipeModifier.swift",
+    "pain": "LazyCollectionContextMenuModifier почти построчно повторяет CollectionContextMenuModifier: pinRef, isFavorite, Play/Shuffle/Next/Queue, Instant Mix, пин, избранное, preview. Разница только в источнике песен.",
+    "how": "Один CollectionContextMenuModifier с полем songs: enum { loaded([DisplayableSong]), lazy(() async throws -> [DisplayableSong]) } и приватным withSongs(_:), который достаёт список (try? для lazy, пусто → выход) и логирует ошибку play. Четыре кнопки воспроизведения становятся по 3 строки через withSongs. Блок воспроизведения показывается, если не loaded([]). Избранное через FavoriteMenuButton из FAT02-01. Обе функции collectionContextMenu и lazyCollectionContextMenu остаются с тем же API и строят один модификатор, вызовы не меняются.",
+    "details": [
+      "Cassette/DesignSystem/Components/ItemContextMenus.swift:180-310 CollectionContextMenuModifier, :312-432 LazyCollectionContextMenuModifier, :575-627 две функции-обёртки.",
+      "Не сломать: у eager меню при пустом songs пункты воспроизведения скрыты, у lazy видны всегда; Edit/Delete только у eager (onEdit/onDelete nil у lazy).",
+      "Не сломать: у lazy ошибка загрузки молча глотается (try?), ошибка play/shuffle пишется в Logger.player; playNext/addToQueue не бросают.",
+      "Вызовы: AlbumRow.swift:49, PlaylistGridCell.swift:63, PlaylistListView.swift:310 и :458 (eager); 8 мест lazy (AlbumCard, AlbumGridCell, CarouselAlbumCard, ArtistDetailView x2, HomeView x3).",
+      "Тестов нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/DesignSystem/Components/ItemContextMenus.swift:186 Cassette/DesignSystem/Components/ItemContextMenus.swift:316 Cassette/DesignSystem/Components/ItemContextMenus.swift:579"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 306,
+      "after": 150
+    },
+    "note": "Паттерн: копипаст вместо параметра. Второй вариант сделали копией первого с заменой источника песен; детектор дублей нашёл 4 совпадающих блока по 12-37 строк внутри файла."
+  },
+  {
+    "id": "FAT02-03",
+    "type": "чистка",
+    "title": "Меню альбома скопировано в 6 вызовах → .albumContextMenu(album)",
+    "area": "Код целиком",
+    "pain": "Шесть экранов передают в lazyCollectionContextMenu одно и то же: .album, id, name, artist, coverArt и загрузку треков через libraryService.album(id:). Ради этого карточки держат container, а ArtistDetailView свой albumTracks.",
+    "how": "В ItemContextMenus.swift маленький приватный модификатор AlbumContextMenu(album:, coverImage:) с @Environment container, который зовёт lazyCollectionContextMenu с загрузкой album(id:).song → DisplayableSong, и функция View.albumContextMenu(_ album: AlbumID3, coverImage: PlatformImage? = nil). Шесть вызовов становятся одной строкой. Удалить @Environment container в AlbumCard и AlbumGridCell (больше не нужен) и albumTracks в ArtistDetailView.",
+    "details": [
+      "Cassette/DesignSystem/Components/AlbumCard.swift:14,34-46; Cassette/DesignSystem/Components/AlbumGridCell.swift:16,47-59.",
+      "Cassette/Views/Platform/macOS/CarouselAlbumCard.swift:64-76 (container там ещё нужен на :39); Cassette/Views/Main/HomeView.swift:783-794.",
+      "Cassette/Views/Browse/ArtistDetailView.swift:431-439, :679-687, помощник :690-694.",
+      "Не сломать: ArtistDetailView передаёт coverArtId album.coverArt ?? album.id, остальные album.coverArt; от этого зависит, будет ли в тосте «Закреплено» обложка. Выбрать один вариант осознанно.",
+      "Тестов нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/DesignSystem/Components/AlbumCard.swift:34 Cassette/DesignSystem/Components/AlbumGridCell.swift:47 Cassette/Views/Platform/macOS/CarouselAlbumCard.swift:64 Cassette/Views/Browse/ArtistDetailView.swift:431 Cassette/Views/Main/HomeView.swift:783"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 78,
+      "after": 26
+    },
+    "note": "Паттерн: копипаст на месте вызова. Каждую новую карточку альбома собирали, копируя соседнюю, а не добавляя вызов в общий компонент. Пиннед-элементы HomeView:470 и :693 сюда не входят: у них своя загрузка."
+  },
+  {
+    "id": "FAT02-04",
+    "type": "чистка",
+    "title": "AddMusicSheet: 5 одинаковых загрузчиков списков → один generic",
+    "area": "Cassette/DesignSystem/Components/AddMusicSheet.swift…TrackSkipSwipeModifier.swift",
+    "pain": "Каждый список выбора заново пишет @State items + phase, guard libraryService, do/catch с логом и .failed, List с AddMusicPhaseView, title и .task. Кнопка «Add all (N)» скопирована трижды, строка песни повторяет AddMusicCoverRow.",
+    "how": "Приватный AddMusicLoadedList<Item: Identifiable, Content: View>(title:, emptyText:, load: (LibraryService) async throws -> [Item], content:) с общей фазой, логом и .task. AddMusicSongPicker, AddMusicAlbumList, AddMusicArtistList, AddMusicPlaylistList становятся вызовами с замыканием загрузки и ForEach. Секцию «Add all» вынести в AddMusicAddAllSection(songs:, title:), её используют SongPicker, ArtistAlbumList, Downloads. AddMusicSongRow рисует AddMusicCoverRow плюс иконку справа. AddMusicArtistAlbumList (два запроса) и Downloads (@Query) остаются своими видами, но на общих кусках.",
+    "details": [
+      "Cassette/DesignSystem/Components/AddMusicSheet.swift:205-243 AddMusicSongRow, :245-299 SongPicker, :301-345 AlbumList, :347-383 ArtistList, :385-437 ArtistAlbumList, :439-476 PlaylistList, :478-507 Downloads, :574-593 CoverRow.",
+      "Не сломать: SongPicker грузит по .task(id: source), остальные по .task; у ArtistAlbumList allSongs через try? и не влияет на фазу; у Search свой debounce, его не трогать.",
+      "AddMusicSelection, AddMusicCommitter и маршруты не трогаются.",
+      "Тесты: CassetteTests/PlaylistSortAddMusicTests.swift проверяет только порядок в коммите; виды списков тестами не покрыты."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/DesignSystem/Components/AddMusicSheet.swift:279 Cassette/DesignSystem/Components/AddMusicSheet.swift:330 Cassette/DesignSystem/Components/AddMusicSheet.swift:372 Cassette/DesignSystem/Components/AddMusicSheet.swift:465"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 322,
+      "after": 220
+    },
+    "note": "Паттерн: копипаст вместо общего компонента. Каждый уровень навигации написан копией предыдущего с заменой одного вызова сервиса; generic-список в SwiftUI здесь стоит ~35 строк."
+  },
+  {
+    "id": "FAT02-05",
+    "type": "чистка",
+    "title": "Три меню сортировки AlbumSort/ArtistSort/SongSort → один SortMenu",
+    "area": "Cassette/DesignSystem/Components/AddMusicSheet.swift…TrackSkipSwipeModifier.swift",
+    "pain": "AlbumSortMenu, ArtistSortMenu и SongSortMenu: три файла с одним и тем же Menu { Picker { ForEach(allCases) } } label: { Label(sort.label, arrow.up.arrow.down) }, отличаются только типом.",
+    "how": "Протокол SortOption: CaseIterable, Hashable { var label: String; var systemImage: String } с пустыми conformances у трёх enum (свойства уже есть). Один SortMenu<Option: SortOption>(sort:, iconOnlyLabel: String? = nil): при iconOnlyLabel рисует иконку с accessibilityLabel, иначе Label. Удалить три файла, 6 вызовов переименовать; ArtistDetailView передаёт iconOnlyLabel \"Sort albums: \\(label)\".",
+    "details": [
+      "Cassette/DesignSystem/Components/AlbumSortMenu.swift:1-33, ArtistSortMenu.swift:1-24, SongSortMenu.swift:1-25.",
+      "Вызовы: ArtistsListMacOS.swift:26, ArtistDetailMacOS.swift:124, ArtistListView.swift:31, ArtistDetailView.swift:616 (iconOnly), AlbumsListView.swift:47, SongsListView.swift:37.",
+      "Не сломать: строку accessibility «Sort albums: ...» и локализацию Picker «Sort By».",
+      "Тестов нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/DesignSystem/Components/AlbumSortMenu.swift:11 Cassette/DesignSystem/Components/ArtistSortMenu.swift:9 Cassette/DesignSystem/Components/SongSortMenu.swift:10"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 82,
+      "after": 40
+    },
+    "note": "Паттерн: копипаст файла под новый тип вместо generic. Третий повтор, то есть ровно порог «абстракция после третьего» из CLAUDE.md."
+  },
+  {
+    "id": "FAT02-06",
+    "type": "чистка",
+    "title": "Плейлист в строке и в сетке: копия меню и удаления → один модификатор",
+    "area": "Код целиком",
+    "pain": "PlaylistGridCell и OnlinePlaylistRow держат одинаковые @Query downloadedMatches, init ради предиката, coverImage, .task обложки, collectionContextMenu и обработчик удаления с тостами. Тексты ошибок правятся в двух местах.",
+    "how": "Модификатор OnlinePlaylistActions(playlist:, onActionCompleted:) в PlaylistGridCell.swift (или рядом): внутри @Query с предикатом в init, @State coverImage и showDeleteConfirm, .task, .collectionContextMenu(..., onDelete:), .deletePlaylistConfirmation и Task с deletePlaylist, тостами и логом. Строка и ячейка оставляют только свою вёрстку и вызывают .onlinePlaylistActions(playlist, onActionCompleted:); их ручные init уходят.",
+    "details": [
+      "Cassette/DesignSystem/Components/PlaylistGridCell.swift:20-33 и :60-88.",
+      "Cassette/Views/Browse/PlaylistListView.swift:276-290 и :307-343 (OnlinePlaylistRow).",
+      "Не сломать: список обновляется (onActionCompleted) только после успешного удаления; комментарии о порядке из PlaylistListView:326-334 перенести.",
+      "PlaylistDetailView:833 и PlaylistDetailMacOS:215 удаляют иначе (in place), их не трогать.",
+      "Тестов нет."
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/DesignSystem/Components/PlaylistGridCell.swift:60 Cassette/Views/Browse/PlaylistListView.swift:307"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 95,
+      "after": 52
+    },
+    "note": "Паттерн: копипаст при добавлении второго вида. Комментарий в PlaylistGridCell:13 прямо говорит, что ячейка несёт меню и удаление строки: их скопировали вместо выноса."
+  }
+]

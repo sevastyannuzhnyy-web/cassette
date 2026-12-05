@@ -1,0 +1,189 @@
+[
+  {
+    "id": "FAT09-01",
+    "type": "чистка",
+    "title": "Мёртвые EditPlaylistSheet и PlaylistCoverPicker → удалить",
+    "area": "Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift",
+    "pain": "Паттерн: мёртвый код после фичи. 505 строк компилируются и читаются, но не вызываются нигде: правку редактора плейлиста ищут в трёх местах, комментарии ссылаются на несуществующий путь «macOS keeps EditPlaylistSheet».",
+    "how": "Удалить Cassette/Views/Browse/EditPlaylistSheet.swift целиком (последний вызов убран в ac6cc26, iOS редактирует на месте в PlaylistDetailView, macOS держит свой private PlaylistEditSheet в PlaylistDetailMacOS.swift:386). Удалить Cassette/Views/Browse/PlaylistCoverPicker.swift вместе с PlaylistCoverSwatch (заменены PlaylistCoverCarousel в d234750 и af19163, других пользователей нет). Поправить комментарии, которые ссылаются на удаляемый лист.",
+    "details": [
+      "Cassette/Views/Browse/EditPlaylistSheet.swift:17 struct EditPlaylistSheet, 398 строк: grep по репо и тестам, вызовов нет",
+      "Cassette/Views/Browse/PlaylistCoverPicker.swift:11 PlaylistCoverPicker и :76 PlaylistCoverSwatch, 107 строк: используются только внутри своего файла",
+      "Комментарии: PlaylistDetailView.swift:77, :700, :781, :822-824 и DesignSystem/Components/AddMusicSheet.swift:672-673 называют EditPlaylistSheet; переписать без него",
+      "Проект на PBXFileSystemSynchronizedRootGroup, pbxproj править не нужно. Тестов на эти вью нет"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/EditPlaylistSheet.swift:17 Cassette/Views/Browse/PlaylistCoverPicker.swift:11 git ac6cc26"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 505,
+      "after": 0
+    },
+    "note": "Ещё один слой того же паттерна: комментарии-отчёты (Gate 2/3, Gate B, R1, Phase 2b) в PlaylistDetailView и CreatePlaylistSheet ссылаются на этапы разработки, а не на код."
+  },
+  {
+    "id": "FAT09-02",
+    "type": "чистка",
+    "title": "Поток выбора фото обложки в двух листах → один модификатор",
+    "area": "Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift",
+    "pain": "Паттерн: копипаст вместо общего компонента. Диалог «Cover Art», три fullScreenCover, fileImporter, presentCrop с задержками и шесть @State повторены в CreatePlaylistSheet и PlaylistDetailView (третья копия в мёртвом EditPlaylistSheet).",
+    "how": "Вынести в DesignSystem/Components один ViewModifier, например .coverPhotoPicker(isPresented:image:title:allowsRemove:), под #if os(iOS): внутри свои @State (showImagePicker, showCamera, showFilePicker, imageToCrop), confirmationDialog, два ImagePickerController, SquareCropView, fileImporter и presentCrop. Снаружи остаются только pendingImage и showImageOptions. Заодно убрать мёртвый hasPhoto и одинаковые showsPhotoOption/photoPreviewImage (дефолт showsPhotoOption в PlaylistCoverCarousel сделать платформенным).",
+    "details": [
+      "Cassette/Views/Browse/CreatePlaylistSheet.swift:24-31, :73-118, :158-189 (hasPhoto :158 нигде не читается)",
+      "Cassette/Views/Browse/PlaylistDetailView.swift:97-104, :299-332, :658-672, :853-860",
+      "Различия сохранить параметрами: заголовок «Add Cover Art» и кнопка «Remove Image» только в создании",
+      "Задержки asyncAfter 0.3/0.4 это обход последовательных fullScreenCover, переносить как есть. Тестов нет, проверка руками на iOS"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/CreatePlaylistSheet.swift:74 Cassette/Views/Browse/PlaylistDetailView.swift:301 Cassette/Views/Browse/EditPlaylistSheet.swift:122"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 151,
+      "after": 72
+    },
+    "note": "Считано без EditPlaylistSheet (уходит в FAT09-01). Если FAT09-01 не берут, третья копия тоже переходит на модификатор."
+  },
+  {
+    "id": "FAT09-03",
+    "type": "чистка",
+    "title": "Кнопка загрузки героя альбома и плейлиста → один компонент",
+    "area": "Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift",
+    "pain": "Паттерн: копипаст между параллельными экранами. Свитч «скачать / докачать / удалить / отмена / заглушка», downloadState() и enum состояния скопированы в Album и Playlist почти байт в байт; правка иконки или логики идёт в двух местах.",
+    "how": "Добавить в DesignSystem/Components HeroDownloadButton: enum состояния (notDownloaded, partiallyDownloaded, fullyDownloaded) со static state(for songs: [DisplayableSong]), параметры isLoaded, isDownloading, tint и замыкания onDownload, onDownloadMissing, onDelete, onCancel. Внутри один helper для 44pt glass-иконки вместо пяти копий Image+font+foregroundStyle+cassetteGlassButton. В AlbumDetailView и PlaylistDetailView оставить по одному вызову; ветка mode == .downloadedOnly с корзиной остаётся в альбоме.",
+    "details": [
+      "Cassette/Views/Browse/AlbumDetailView.swift:551-597 свитч, :419-428 downloadState, :631-637 AlbumDownloadState",
+      "Cassette/Views/Browse/PlaylistDetailView.swift:930-976 свитч, :591-600 downloadState, :1036-1042 PlaylistDownloadState (associated values downloaded/total не читаются)",
+      "Не сломать: disabled(vm.songs.isEmpty) только у notDownloaded, haptic heavy перед алертом удаления, заглушка 0.4 при vm == nil",
+      "Тестов на вью нет; макOS-копии этой логики в AlbumDetailMacOS.swift:189 и PlaylistDetailMacOS.swift:341 (срез FAT12) могут перейти следом"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/AlbumDetailView.swift:563 Cassette/Views/Browse/PlaylistDetailView.swift:942"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 128,
+      "after": 60
+    }
+  },
+  {
+    "id": "FAT09-04",
+    "type": "чистка",
+    "title": "Две одинаковые ветки списка загрузок macOS/iOS → один список",
+    "area": "Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift",
+    "pain": "Паттерн: параллельная macOS-копия iOS-вью. downloadedListMacOS и downloadedListiOS совпадают строка в строку (58 строк), отличаются только хвостовыми модификаторами; правка строки альбома или плейлиста делается дважды.",
+    "how": "Оставить один downloadedList (тело iOS-ветки), убрать #if в body. miniPlayerBottomMargin уже no-op на macOS (MiniPlayerBottomMargin.swift:53), поэтому без гейта; .safeAreaInset с AlphabetJumpBar обернуть в #if os(iOS), чтобы macOS не получил новую полосу. Удалить downloadedListMacOS целиком.",
+    "details": [
+      "Cassette/Views/Browse/DownloadedView.swift:63-67 #if в body, :71-129 downloadedListMacOS, :131-203 downloadedListiOS",
+      "Не сломать: .id(display.id) на альбомах нужен scrollTo из алфавитной полосы; на macOS полосы быть не должно",
+      "Тестов нет; проверить вкладку «Загрузки» на iOS и macOS (RootViewMacOS.swift:371)"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/DownloadedView.swift:73 Cassette/Views/Browse/DownloadedView.swift:132"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 141,
+      "after": 80
+    }
+  },
+  {
+    "id": "FAT09-05",
+    "type": "чистка",
+    "title": "FavoriteSongRows → готовый PlaylistSongRows",
+    "area": "Код целиком",
+    "pain": "Паттерн: своя копия существующего компонента. FavoriteSongRows повторяет PlaylistSongRows (тот же @Query DownloadedTrack по serverId, те же downloadAction/removeAction, SongRow, songSwipeActions); это уже четвёртая версия «живых» строк.",
+    "how": "В FavoritesView.songsSection вызвать PlaylistSongRows(songs:serverId:downloadingIds:onTap:onDownload:onRemoveDownload:onAddToPlaylist:) с теми же замыканиями, без onRemove (ветка без onDelete). Удалить private struct FavoriteSongRows. Вызов остаётся той же длины.",
+    "details": [
+      "Cassette/Views/Browse/FavoritesView.swift:230-288 FavoriteSongRows удалить, :137-155 вызов переключить",
+      "Оригинал: Cassette/Views/Browse/PlaylistDetailView.swift:1048 PlaylistSongRows (уже используют ArtistBestOfView.swift:119 и PlaylistDetailMacOS.swift:145)",
+      "Разница: isFavorite берётся из @Query FavoriteRecord вместо константы true (в избранном все строки со звездой, после снятия звезды значок гаснет сразу) и строка получает listRowBackground(Color.clear) в plain List",
+      "Тестов нет; та же замена возможна для SongsListRows в SongsListView.swift:236 (срез FAT10)"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/FavoritesView.swift:235 Cassette/Views/Browse/PlaylistDetailView.swift:1048"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 78,
+      "after": 19
+    },
+    "note": "Поведение почти то же: звезда в строке теперь живая, а не константа. Если судья считает это изменением, карточку снять."
+  },
+  {
+    "id": "FAT09-06",
+    "type": "чистка",
+    "title": "bodyColor и загрузка цвета темы в 4 вью → PlaylistTheme + хелпер",
+    "area": "Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift",
+    "pain": "Паттерн: копипаст вместо свойства общего типа. bodyColor с #if UIKit/AppKit фоном скопирован 5 раз, связка «кэш цвета, иначе загрузить обложку и анимировать» 4 раза; PlaylistTheme создан как общий движок темы, но этого не держит.",
+    "how": "Добавить в DesignSystem/Theming/PlaylistTheme.swift var bodyColor (dominantColor, иначе системный фон) и заменить им пять копий. Добавить один async-хелпер (extension DominantColorExtractor или функция в Theming) resolveThemeColor(coverArtId:cache:bottomStrip:apply:), который берёт кэш без анимации, иначе грузит через ArtworkImageCache и применяет с easeIn 0.2. В Album, Playlist, Artist, ArtistBestOf .task(id:) сводится к вызову хелпера; гард gradientSpec в Playlist остаётся у вызова.",
+    "details": [
+      "bodyColor: PlaylistDetailView.swift:133-140, AlbumDetailView.swift:120-127, ArtistDetailView.swift:66-75, ArtistBestOfView.swift:35-42, DesignSystem/Theming/PlaylistThemedBackground.swift:32,106-112",
+      "Цвет: PlaylistDetailView.swift:419-430 и :583-589, AlbumDetailView.swift:377-387 и :411-417, ArtistDetailView.swift:162-169 и :376-382, ArtistBestOfView.swift:93-101",
+      "Не сломать: Artist и BestOf берут bottomStripColor, Album и Playlist dominantColor; кэш применяется без анимации, свежий цвет с анимацией",
+      "Тестов на вью нет; PlaylistTheme чистый тип, можно проверить юнит-тестом bodyColor"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/AlbumDetailView.swift:120 Cassette/Views/Browse/PlaylistDetailView.swift:133 Cassette/Views/Browse/ArtistDetailView.swift:66 Cassette/Views/Browse/ArtistBestOfView.swift:35"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 101,
+      "after": 47
+    },
+    "note": "Тернарник theme.isThemed ? (theme.isLight ? .light : .dark) : nil повторён 7 раз; свойство theme.colorScheme его уберёт, но строк почти не сэкономит."
+  },
+  {
+    "id": "FAT09-07",
+    "type": "чистка",
+    "title": "Копии init в PlaylistDetailView и AlbumDetailView → делегирование",
+    "area": "Cassette/Views/Browse/AddToPlaylistSheet.swift…RadioListView.swift",
+    "pain": "Паттерн: копипаст init и параметр на будущее. Три init плейлиста и два альбома с одним телом; init(playlist: DownloadedPlaylist) никто не зовёт, initialDominantColor плейлиста никто не передаёт, stored-копия нигде не читается.",
+    "how": "PlaylistDetailView: оставить init(playlistId:name:...) как основной, init(playlist: Playlist) свести к self.init(playlistId: playlist.id, name: playlist.name, ...), удалить init(playlist: DownloadedPlaylist), параметр initialDominantColor и свойство. AlbumDetailView: init(album:) делегирует в init(albumId:albumName:...), stored initialDominantColor убрать (параметр остаётся только для State, его передаёт HomeDestinationView.swift:39).",
+    "details": [
+      "Cassette/Views/Browse/PlaylistDetailView.swift:15-60: три init, :36 DownloadedPlaylist без вызовов, :18 initialDominantColor пишется и не читается",
+      "Cassette/Views/Browse/AlbumDetailView.swift:19-58: два init с одним телом, :22 initialDominantColor пишется и не читается",
+      "Вызовы не меняются: HomeDestinationView.swift:34,45,55,64, SearchView.swift:155-214, WrappedYearCard.swift:29, MoodCard.swift:22",
+      "Тестов на вью нет; компиляция ловит всё"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/PlaylistDetailView.swift:23 Cassette/Views/Browse/PlaylistDetailView.swift:36 Cassette/Views/Browse/AlbumDetailView.swift:28"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 86,
+      "after": 43
+    }
+  },
+  {
+    "id": "FAT09-08",
+    "type": "чистка",
+    "title": "Меню и удаление плейлиста в строке и ячейке → один модификатор",
+    "area": "Код целиком",
+    "pain": "Паттерн: копипаст вместо общего компонента. OnlinePlaylistRow и PlaylistGridCell несут одинаковые @Query downloadedMatches, загрузку coverImage, collectionContextMenu и 15-строчное удаление с тостами; текст ошибки уже правили бы дважды.",
+    "how": "Вынести в DesignSystem/Components модификатор .playlistActions(playlist:onActionCompleted:) со своим @State coverImage и showDeleteConfirm, @Query downloadedMatches (через вложенную View, как сейчас в init), .task загрузки обложки, collectionContextMenu и deletePlaylistConfirmation с вызовом playlistService.deletePlaylist и тостами. Строка и ячейка оставляют только раскладку и один вызов модификатора; их init упрощаются до memberwise.",
+    "details": [
+      "Cassette/Views/Browse/PlaylistListView.swift:276-290 и :307-339 OnlinePlaylistRow",
+      "Cassette/DesignSystem/Components/PlaylistGridCell.swift:20-33 и :59-87",
+      "Не сломать: onActionCompleted только после подтверждённого удаления, при ошибке ничего локально не трогать (комментарий PlaylistListView.swift:333)",
+      "Тестов нет; проверить удаление из списка и из сетки"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Views/Browse/PlaylistListView.swift:307 Cassette/DesignSystem/Components/PlaylistGridCell.swift:60"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 91,
+      "after": 52
+    }
+  }
+]

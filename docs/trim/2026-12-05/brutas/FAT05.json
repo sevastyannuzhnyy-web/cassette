@@ -1,0 +1,196 @@
+[
+  {
+    "id": "FAT05-01",
+    "type": "чистка",
+    "title": "NowPlayingService.update: копии публикации info → два помощника",
+    "area": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+    "pain": "update() на 143 строки: словарь info собран 3 раза, блок MainActor.run с nowPlayingInfo и playbackState повторён 7 раз (ещё 2 в pushPosition/pushPlaybackRate), мердж артворка 3 раза, Discord RPC 3 раза. Новое поле правится в трёх ветках.",
+    "how": "Ввести static info(for:) (title, rate, defaultRate, artist; для радио флаг IsLiveStream, иначе elapsed, duration, album), static publish(_ fields:, merge:, fallback:, rate:) с одним MainActor.run (merge в текущий nowPlayingInfo, playbackState на macOS по rate), artwork(for:) (кэш hero, иначе artworkLoader для не-радио) и postNowPlaying(_:) для Discord. update() становится тремя шагами: позиционный merge, новый трек или радио, артворк. pushPosition и pushPlaybackRate тоже через publish.",
+    "details": [
+      "Cassette/Services/Implementations/NowPlayingService.swift:154-296 update(with:); повтор из карты: 174-186 = 258-264",
+      "NowPlayingService.swift:300-324 pushPosition, pushPlaybackRate: тот же блок MainActor.run",
+      "Не сломать: у радио на macOS playbackState всегда .playing (передать rate 1), у радио нет elapsed, duration, album; позиционный апдейт мерджит, новый трек строит info с нуля",
+      "pushPlaybackRate молчит при nowPlayingInfo == nil: guard сохранить",
+      "Тестов на настоящий NowPlayingService нет: CassetteTests/InterruptionNowPlayingRateTests.swift подменяет его шпионом NowPlayingSpy"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/NowPlayingService.swift:154 :167 :187 :206 :251 :272 :287 :302 :315"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 167,
+      "after": 70
+    },
+    "note": "Паттерн: копипаст ветки при каждой новой фиче (радио, потом Discord RPC, потом macOS playbackState) вместо общего помощника. updateRemoteCommandsAvailability в ветке радио переедет в начало, для системы порядок не важен."
+  },
+  {
+    "id": "FAT05-02",
+    "type": "чистка",
+    "title": "Отладочный файл-лог RemoteCommandDebugLog после фикса → удалить",
+    "area": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+    "pain": "69 строк диагностики next/previous: файловый логгер с ротацией, флаг debug.rccFileLog, логи BEFORE/AFTER в двух видах на каждый апдейт трека. Баг закрыт в 10f2cbd (регистрация команд на main), флаг нигде не ставится.",
+    "how": "Удалить enum RemoteCommandDebugLog (NowPlayingService.swift:421-462), appendToDebugLog (414-418) и десять строк Logger/appendToDebugLog в updateRemoteCommandsAvailability (369-374, 381-384). Остаются присваивания isEnabled и комментарий про радио.",
+    "details": [
+      "NowPlayingService.swift:365-385 updateRemoteCommandsAvailability, 414-418 appendToDebugLog, 421-462 RemoteCommandDebugLog",
+      "Добавлено в 177a594 (2026-05-22, debug: file sink for RCC audit), причина исправлена в 10f2cbd (2026-06-22); 2d4565e потом сделал лог безопасным вместо удаления",
+      "grep debug.rccFileLog и cassette_debug.log по репо: только этот файл, ни переключателя в UI, ни тестов",
+      "Пользователь разницы не видит: лог по умолчанию выключен"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/NowPlayingService.swift:369 :414 :428"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 69,
+      "after": 9
+    },
+    "note": "Паттерн: отладочный каркас, оставленный после найденной причины и затем отполированный (не блокирующий, с ротацией) вместо удаления."
+  },
+  {
+    "id": "FAT05-03",
+    "type": "чистка",
+    "title": "Ручные очереди по 3 в download(album:/playlist:) → BulkDownload.run",
+    "area": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+    "pain": "Ограниченная параллельность (3 загрузки) написана руками дважды, в каждой копии тело addTask ещё и продублировано. Та же логика уже есть в BulkDownload.run. Плюс одинаковые блоки скачивания обложки в обоих методах.",
+    "how": "В download(album:) заменить 554-585 на let succeeded = await BulkDownload.run(songs, serverId: serverId, using: self); в download(playlist:) 651-677 на await BulkDownload.run(...) (успехи там и так считаются по downloadedSongIds). Блоки обложки 587-595 и 682-690 свести в private func persistOfflineCover(_ id: String?, owner: String) async -> String?. Файл BulkDownload.swift можно перенести из ViewModels в Services, раз им пользуется сервис.",
+    "details": [
+      "Cassette/Services/Implementations/DownloadService.swift:554-585 (альбом), 651-677 (плейлист): итератор и два одинаковых addTask",
+      "Оригинал: Cassette/ViewModels/BulkDownload.swift:34-57, его комментарий сам ссылается на лимит download(album:)",
+      "DownloadService.swift:587-595 и 682-690: одинаковая best-effort загрузка обложки",
+      "Лог отказа трека станет «Bulk download failed for id» вместо «Failed song in album»; download(song:) уже пишет ту же ошибку на :402",
+      "Тестов на настоящий fan-out нет: AlbumDetailOfflineTests.swift:81 и PlaylistDetailOfflineTests.swift:74 это моки"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/DownloadService.swift:554 :651 :587 :682 Cassette/ViewModels/BulkDownload.swift:34"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 77,
+      "after": 14
+    },
+    "note": "Паттерн: копипаст вместо общего компонента. BulkDownload позже написан копией цикла альбома, а альбом и плейлист на него не переведены. healMissingCovers:203 и LibraryService:199 повторяют тот же цикл для других типов."
+  },
+  {
+    "id": "FAT05-04",
+    "type": "чистка",
+    "title": "Четыре копии «удалить файлы и записи» в AudioStreamCache → purge",
+    "area": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+    "pain": "evictToFitLimit, invalidate, clearAll, clearAllForServer по одной схеме: MainActor.run за путями, removeItem с do/catch, второй MainActor.run с delete и save, в clearAll* то же для CachedLyrics. 138 строк, разница в фильтре и логе.",
+    "how": "Один private func purge(_ op: String, tracks: (CachedTrack) -> Bool, lyrics: ((CachedLyrics) -> Bool)? = nil) async: один MainActor.run собирает filePath, удаляет записи (и лирику), save с логом op; затем цикл removeItem с логом op. invalidate, clearAll, clearAllForServer становятся вызовами в 1-3 строки; evictToFitLimit выбирает id по cachedAt и зовёт purge с ids.contains.",
+    "details": [
+      "Cassette/Services/Implementations/AudioStreamCache.swift:140-176 evictToFitLimit, 179-203 invalidate, 206-240 clearAll, 243-277 clearAllForServer",
+      "Кэш не больше 10 треков (maxMaxTracks), так что fetch всех записей вместо #Predicate по songId ничего не стоит",
+      "Не сломать: файл удаляется и при упавшем save (как сейчас), clearAll чистит CachedLyrics всех серверов, clearAllForServer только своего",
+      "Тестов на настоящий AudioStreamCache нет: CassetteTests/ServerServiceTests.swift:35 MockAudioStreamCache"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/AudioStreamCache.swift:140 :179 :206 :243"
+    },
+    "cost": "M",
+    "lines": {
+      "now": 138,
+      "after": 50
+    },
+    "note": "Паттерн: копипаст метода с правкой фильтра вместо параметра. Сейчас треки и лирика сохраняются двумя save; при одном save сбой откатит оба, для кэша это приемлемо."
+  },
+  {
+    "id": "FAT05-05",
+    "type": "чистка",
+    "title": "Две копии CIAreaAverage и гидрации в DominantColorExtractor",
+    "area": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+    "pain": "packedAverageColor (35 строк) повторяет extract (40 строк) строка в строку, разница в высоте полосы и CIContext. init дважды руками разворачивает словарь UserDefaults, persistColor и removePersistedColor две копии read-modify-write.",
+    "how": "Оставить один nonisolated static func averagePacked(_ image:, bottomStrip: Bool = false, context: CIContext) -> Int?; packedAverageColor зовёт его с локальным контекстом, extract с ciContext и unpack. Гидрацию сделать static func load(_ key:) -> [String: Color] через compactMapValues { ($0 as? Int).map(unpack) }. persist и remove свести в updatePersisted(_ key:, _ packed: Int?).",
+    "details": [
+      "Cassette/Services/Implementations/DominantColorExtractor.swift:148-182 packedAverageColor, 224-263 extract: одинаковые cgImage, CIVector, CIFilter, render",
+      "DominantColorExtractor.swift:48-67 init с двумя циклами, 212-222 persistColor и removePersistedColor",
+      "Не сломать: bottomStrip берёт нижние 20% (у CIImage origin снизу), ключ v3, формат 0xRRGGBB",
+      "Тестов на DominantColorExtractor нет (grep по CassetteTests пуст)"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/DominantColorExtractor.swift:148 :224 :48 :212"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 109,
+      "after": 52
+    },
+    "note": "Паттерн: off-main версия сделана копией существующего метода (в комментарии прямо «Mirrors extract(from:)») вместо выноса общего static."
+  },
+  {
+    "id": "FAT05-06",
+    "type": "чистка",
+    "title": "Мёртвые API после фич: touch, forgetLocalState, updateCoverArtId",
+    "area": "Код целиком",
+    "pain": "Методы без вызовов держат на себе протоколы и моки: AudioStreamCache.touch (no-op, «removed in phase 5»), MoodPlaylistService.forgetLocalState с MoodPreferences.reset, PinService.updateCoverArtId, ArtworkLoader.clearCache.",
+    "how": "Удалить touch (AudioStreamCache.swift:78-80, AudioStreamCacheProtocol.swift:14-15, вызов MediaResolver.swift:40, мок ServerServiceTests.swift:40); forgetLocalState (MoodPlaylistService.swift:260-264) и MoodPreferences.reset (MoodPreferences.swift:144-154); updateCoverArtId (PinService.swift:132-139, PinServiceProtocol.swift:57-58); ArtworkLoader.clearCache (ArtworkLoader.swift:49-51).",
+    "details": [
+      "grep по Cassette, CassetteTests и виджетам: touch(songId зовётся только из MediaResolver:40 и ничего не делает",
+      "forgetLocalState без вызовов с c29294c (rebuild on connect заменил сброс); reset зовёт только он",
+      "updateCoverArtId без вызовов с 063be7d (убран inline edit плейлиста); ArtworkLoader.clearCache не зовётся нигде",
+      "Протоколы и MoodPreferences лежат в срезе FAT07, мок в тестах: правка в трёх местах"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/AudioStreamCache.swift:78 Cassette/Services/Implementations/MoodPlaylistService.swift:262 Cassette/Services/Implementations/PinService.swift:134 Cassette/Services/Implementations/ArtworkLoader.swift:49"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 37,
+      "after": 0
+    },
+    "note": "Паттерн: мёртвый код после фичи. forgetLocalState описан как сброс «при отключении AudioMuse»: если сброс при отключении нужен, это недопроводка, а не чистка; судье решить."
+  },
+  {
+    "id": "FAT05-07",
+    "type": "чистка",
+    "title": "Трассировочные логи и хронометраж в LibraryService → убрать",
+    "area": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+    "pain": "Логи START/→/←, ручные замеры Date() и по две строки лога на одну ошибку из отладочного коммита остались в рабочих методах: artist(id:) 10 строк ради одного вызова, getArtistInfo 19 вместо 6, findArtist 21 вместо 8.",
+    "how": "artist(id:) свести к try await client().getArtist(id:); allAlbums к вызову без do/catch с двумя error-логами; getArtistInfo к проверке кэша, вызову и записи; findArtist без пяти debug-логов; client() без трёх логов [CLIENT]. Предупреждение о сбое getArtistInfo при желании оставить одной строкой.",
+    "details": [
+      "Cassette/Services/Implementations/LibraryService.swift:56-72 client(), 87-96 artist(id:), 143-155 allAlbums, 540-558 getArtistInfo, 564-584 findArtist",
+      "Происхождение: b782ff7 (2026-05-15) debug(recommendations): add tracing logs across similar artists flow",
+      "Возвращаемые значения и ошибки те же, меняется только Console",
+      "Тесты: CassetteTests/LibraryServiceTests.swift проверяет normalizeArtistName и backfill, на логи не опирается"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/LibraryService.swift:61 :88 :144 :541 :565"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 80,
+      "after": 38
+    },
+    "note": "Паттерн: каркас расследования, закоммиченный в основную ветку и не снятый. [MIX-TIMING] в instantMix тоже хронометраж, но на уровне info и, похоже, нужен для сравнения с AudioMuse: не трогал."
+  },
+  {
+    "id": "FAT05-08",
+    "type": "чистка",
+    "title": "Диагностика v9 и комментарии-хроники в AudioFaststartRemuxer",
+    "area": "Cassette/Services/Implementations/ArtworkImageCache.swift…PlaybackSessionService.swift",
+    "pain": "Треть файла комментарии-истории отладки («три раунда диагностики», «два раунда логи не всплывали»), плюс каркас: diagnosticsVersion в каждой строке, measurements, лог расхождения размеров, hex-дамп первых байт. Логика ремукса тонет.",
+    "how": "Убрать diagnosticsVersion (16-19 и интерполяции, включая DownloadService.swift:474), measurements (61-67), лог size disagreement (219-221, оставив total = max двух размеров), hex-дамп (235-237, оставив return nil); комментарии-хроники 69-76, 119-125, 157-164, 213-215, 229-233 сжать до строки «зачем». classify, isUsableFaststartOutput, shouldExportDespiteDetection, fileSize и проверки перед заменой файла не трогать.",
+    "details": [
+      "Cassette/Services/Implementations/AudioFaststartRemuxer.swift:16-19, 59-92, 119-125, 155-168, 209-241",
+      "Отладка шла 2026-07-19 серией b07d7a4..7adceec, последний фикс 6ef9efc (октябрь); с тех пор каркас ничего не ловит",
+      "Не сломать: nil против [] из topLevelBoxTypes (не смог прочитать или не MP4), размер как max(handle, attributes)",
+      "Тесты: CassetteTests/AudioFaststartRemuxerTests.swift (classify, fileSize, topLevelBoxTypes, shouldExport) от логов не зависят"
+    ],
+    "basis": {
+      "type": "код",
+      "ref": "Cassette/Services/Implementations/AudioFaststartRemuxer.swift:16 :61 :213 :229 Cassette/Services/Implementations/DownloadService.swift:474"
+    },
+    "cost": "S",
+    "lines": {
+      "now": 86,
+      "after": 40
+    },
+    "note": "Паттерн: раздутые комментарии-отчёты и логи, оставшиеся после расследования. Риск: если офлайн-m4a снова сломается, часть логов вернут; строки-вердикты REMUX остаются."
+  }
+]
