@@ -29,7 +29,7 @@ struct WaveWiring {
             isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
             pendingCourse: model.pendingCourse?.label, next: model.next,
             prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary,
-            hiddenIds: model.hiddenIds
+            hiddenIds: model.hiddenIds, pendingTune: model.pendingTune
         )
     }
 
@@ -63,6 +63,7 @@ struct WaveWiring {
                 HapticFeedback.light.trigger()
                 Task { await model.reset() }
             },
+            setTune: { tune in Task { await model.setTune(tune) } },
             ask: { text in await model.ask(text) },
             askDraft: Binding(get: { model.askDraft }, set: { model.askDraft = $0 }),
             // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
@@ -273,6 +274,11 @@ private struct WaveWideLayout: View {
             WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
                          enabled: data.canSteer, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, CassetteSpacing.l)
+            if let tune = data.tune {
+                WaveTuneControls(tune: tune, enabled: data.canSteer, accent: accent, horizontal: true,
+                                 onChange: actions.setTune)
+                    .padding(.top, CassetteSpacing.l)
+            }
         }
     }
 

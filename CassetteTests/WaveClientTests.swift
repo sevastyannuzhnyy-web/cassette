@@ -151,13 +151,14 @@ struct WaveClientTests {
         _ = try await client.ask("злое для зала")
         _ = try await client.send(.finished, trackId: "a")
         _ = try await client.reset()
+        _ = try await client.tune(WaveTune(flow: 0.25, novelty: 1))
 
         let requests = transport.requests
         #expect(requests.map { $0.url!.path } == [
             "/nav/wave/api/v1/state", "/nav/wave/api/v1/nudge", "/nav/wave/api/v1/course",
-            "/nav/wave/api/v1/ask", "/nav/wave/api/v1/event", "/nav/wave/api/v1/reset",
+            "/nav/wave/api/v1/ask", "/nav/wave/api/v1/event", "/nav/wave/api/v1/reset", "/nav/wave/api/v1/tune",
         ])
-        #expect(requests.map { $0.httpMethod } == ["GET", "POST", "POST", "POST", "POST", "POST"])
+        #expect(requests.map { $0.httpMethod } == ["GET", "POST", "POST", "POST", "POST", "POST", "POST"])
         for request in requests {
             #expect(WaveAPIFixtures.query(request) == ["u": "seva", "t": "tok", "s": "salt", "v": "1.16.1", "c": "Cassette"])
             #expect(request.value(forHTTPHeaderField: "X-Proxy-Token") == "secret")
@@ -166,6 +167,7 @@ struct WaveClientTests {
         #expect(WaveAPIFixtures.bodyJSON(requests[2]) == ["x": "0.25", "y": "0.75"])
         #expect(WaveAPIFixtures.bodyJSON(requests[3]) == ["text": "злое для зала"])
         #expect(WaveAPIFixtures.bodyJSON(requests[4]) == ["id": "a", "type": "finished"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[6]) == ["flow": "0.25", "novelty": "1"])
         #expect(requests[1].value(forHTTPHeaderField: "Content-Type") == "application/json")
         #expect(requests[3].timeoutInterval == 45)
         #expect(requests[1].timeoutInterval == 30)

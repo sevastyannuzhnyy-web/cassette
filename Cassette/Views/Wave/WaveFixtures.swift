@@ -117,7 +117,8 @@ enum WaveFixtures {
                       history: [WaveStep] = history, answer: String? = nil, answerTrackIds: [String] = []) -> WaveState {
         WaveState(course: course, isDefault: isDefault,
                   queue: queue ?? queueIds[index...].map(track),
-                  history: history, answer: answer, answerTrackIds: answerTrackIds)
+                  history: history, answer: answer, answerTrackIds: answerTrackIds,
+                  tune: WaveTune(flow: 0.3, novelty: 0.2))
     }
 
     // MARK: Состояния экрана

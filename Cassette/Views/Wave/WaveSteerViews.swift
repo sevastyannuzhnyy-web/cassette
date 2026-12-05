@@ -420,3 +420,81 @@ struct WaveCapsuleButtonStyle: ButtonStyle {
             .onHover { hovering = $0 }
     }
 }
+
+/// Ползунки «Как сейчас ↔ Разнообразно» и «Новизна». Пока тянешь, значение своё; на сервер уходит
+/// по отпусканию, а у VoiceOver и клавиш, где тяги нет, по каждому шагу.
+struct WaveTuneControls: View {
+    let tune: WaveTune
+    let enabled: Bool
+    let accent: Color
+    /// Mac: два ползунка в строку.
+    var horizontal = false
+    let onChange: (WaveTune) -> Void
+
+    @State private var draft: WaveTune?
+    @State private var dragging = false
+
+    private var shown: WaveTune { draft ?? tune }
+
+    var body: some View {
+        let layout = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: CassetteSpacing.xl))
+                                : AnyLayout(VStackLayout(spacing: CassetteSpacing.m))
+        layout {
+            row(leading: "Как сейчас", trailing: "Разнообразно", key: \.flow, label: "Ближе к играющему",
+                spoken: Self.flowValue)
+            row(leading: "Новизна", trailing: Self.percent(shown.novelty), key: \.novelty, label: "Новизна",
+                spoken: { "\(Self.percent($0)) нового" })
+        }
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        // Ответ сервера (или откат после ошибки) сменил ручки: ползунок встаёт на них.
+        .onChange(of: tune) { if !dragging { draft = nil } }
+    }
+
+    private func row(leading: String, trailing: String, key: WritableKeyPath<WaveTune, Double>, label: String,
+                     spoken: @escaping (Double) -> String) -> some View {
+        VStack(spacing: 2) {
+            HStack(spacing: CassetteSpacing.s) {
+                Text(verbatim: leading)
+                Spacer(minLength: 0)
+                Text(verbatim: trailing).monospacedDigit()
+            }
+            // В листе iPhone размер постоянный, как у «Дальше»: на крупном шрифте подписи съели бы карту.
+            // Голосом ползунки читаются целиком, подписи для VoiceOver скрыты.
+            .font(horizontal ? .cassetteWaveMeta : .system(size: 13))
+            .foregroundStyle(WaveColors.secondary)
+            .lineLimit(1)
+            .accessibilityHidden(true)
+            Slider(value: binding(key), in: 0...1) {
+                Text(verbatim: label)
+            } onEditingChanged: { editing in
+                dragging = editing
+                if !editing { commit() }
+            }
+            .tint(accent)
+            .accessibilityValue(Text(verbatim: spoken(shown[keyPath: key])))
+        }
+    }
+
+    private func binding(_ key: WritableKeyPath<WaveTune, Double>) -> Binding<Double> {
+        Binding(get: { shown[keyPath: key] }, set: { value in
+            var next = shown
+            next[keyPath: key] = (value * 20).rounded() / 20   // шаг 5%: ровные проценты и меньше лишних запросов
+            draft = next
+            if !dragging { commit() }
+        })
+    }
+
+    private func commit() {
+        guard let draft, draft != tune else { return }
+        onChange(draft)
+    }
+
+    nonisolated static func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
+
+    nonisolated static func flowValue(_ v: Double) -> String {
+        if v <= 0.1 { return "как сейчас" }
+        if v >= 0.9 { return "разнообразно" }
+        return "\(percent(v)) разнообразия"
+    }
+}

@@ -332,6 +332,17 @@ final class WaveModel {
         await steer(pending) { try await $0.reset() }
     }
 
+    /// Ручки, которые ушли на сервер и ждут ответа: ползунки стоят там, куда их поставили, а не прыгают назад.
+    private(set) var pendingTune: WaveTune?
+
+    /// Ползунки «Как сейчас ↔ Разнообразно» и «Новизна»: очередь после играющего собирается заново.
+    func setTune(_ tune: WaveTune) async {
+        guard tune != (pendingTune ?? state?.tune) else { return }
+        pendingTune = tune
+        await perform { try await $0.tune(tune) }
+        if pendingTune == tune { pendingTune = nil }
+    }
+
     /// Поворот курса с подписью сразу: держится до ответа (и до правки хвоста), новый поворот её сменяет.
     private func steer(_ pending: PendingCourse, _ request: (WaveClient) async throws -> WaveState) async {
         pendingCourse = pending
