@@ -5,7 +5,7 @@ import SwiftUI
 // позиции на карте как в прототипе. В релизной сборке их нет.
 
 enum WaveFixtures {
-    static let tracks: [WaveTrack] = [
+    nonisolated static let tracks: [WaveTrack] = [
         row("7bH2HmkyydN7gMLXPEe6qD", "God Gave Me Style", "50 Cent", "The Massacre", "al-7bH2HmkyydN7gMLXPEe6qD", 182, 0.773, 0.595, true, "С The Massacre, второго альбома 50 Cent, 2005. Новое для тебя, сервер скачал во FLAC."),
         row("0NwaqDTb3uqIAqZwD8nHhy", "Float On", "T-Dre, Delux, Cali Life Style", "Mexican Invasion", "al-0NwaqDTb3uqIAqZwD8nHhy", 323, 0.666, 0.29, true, "Новое для тебя: Яндекс подобрал под волну, сервер скачал во FLAC."),
         row("5UrScJXlxjo8WXjMP9UKgS", "Fuck Wit Dre Day (And Everybody's Celebratin')", "Dr. Dre, Snoop Dogg, RBX, Jewell", "The Chronic", "al-5UrScJXlxjo8WXjMP9UKgS", 291, 0.908, 0.572, true, "С The Chronic, 1992: Dr. Dre и Snoop Dogg, классика G-funk. Новое для тебя."),
@@ -71,19 +71,19 @@ enum WaveFixtures {
         row("00xx9EhhoZWLkgXH9BRefI", "Rape Me (2023 Remaster)", "Nirvana", "In Utero (30th Anniversary Super Deluxe)", "al-00xx9EhhoZWLkgXH9BRefI", 170, 0.138, 0.561, false, "Из твоей библиотеки: In Utero, 1993."),
     ]
 
-    static let queueIds: [String] = ["7bH2HmkyydN7gMLXPEe6qD", "0NwaqDTb3uqIAqZwD8nHhy", "5UrScJXlxjo8WXjMP9UKgS", "2WdX3rfA2oUXEKPEPC9MRT", "6R7D6PqA5wLNnWhUHtbZ48", "5ItdhgKqqzG7OTjDSyNnQE", "4z3Cw2Ze7OdScqlk3HnoDA", "6jgxmghFu3CRKkckGFPdic", "33h13Qog3LuuiZloBr3OE3", "440XOeuCpqk0T9JeetsC2O", "6VrlenozSQinAooU8PUnZs", "51CvvUOH3g4GtB78R2xoyn", "2z5swoIxaS9DdiaHyDcACq", "0pEwnlRLgUk0TW17uP54hU", "284jSrqmdj3K1NciCH0XTJ", "6ltXRKR02ASqldPgOmOK2R", "7Bv57mRbt3eevn8Zd5GP4M", "5pKIwBYMcwR9tZQHK4wapR", "6oyYTMeDofeW1GMwO41tyb", "78eNNBYjC4qeNdtyBwpzZs", "3h9MD8fVYJWNfZfT3vhYTO", "28WZ6WRcz7lTsErFToz3IM", "3y92V4gXUiEkni5kOebHxC", "24ZrNN8cRMYvak0xwrur3x", "68PVzLj54KAR7esJ05vyAT", "6uXTuIuVV8axlYWFYFCV4v"]
+    nonisolated static let queueIds: [String] = ["7bH2HmkyydN7gMLXPEe6qD", "0NwaqDTb3uqIAqZwD8nHhy", "5UrScJXlxjo8WXjMP9UKgS", "2WdX3rfA2oUXEKPEPC9MRT", "6R7D6PqA5wLNnWhUHtbZ48", "5ItdhgKqqzG7OTjDSyNnQE", "4z3Cw2Ze7OdScqlk3HnoDA", "6jgxmghFu3CRKkckGFPdic", "33h13Qog3LuuiZloBr3OE3", "440XOeuCpqk0T9JeetsC2O", "6VrlenozSQinAooU8PUnZs", "51CvvUOH3g4GtB78R2xoyn", "2z5swoIxaS9DdiaHyDcACq", "0pEwnlRLgUk0TW17uP54hU", "284jSrqmdj3K1NciCH0XTJ", "6ltXRKR02ASqldPgOmOK2R", "7Bv57mRbt3eevn8Zd5GP4M", "5pKIwBYMcwR9tZQHK4wapR", "6oyYTMeDofeW1GMwO41tyb", "78eNNBYjC4qeNdtyBwpzZs", "3h9MD8fVYJWNfZfT3vhYTO", "28WZ6WRcz7lTsErFToz3IM", "3y92V4gXUiEkni5kOebHxC", "24ZrNN8cRMYvak0xwrur3x", "68PVzLj54KAR7esJ05vyAT", "6uXTuIuVV8axlYWFYFCV4v"]
 
     /// Курс «как обычно».
     static let home = WaveCourse(x: 0.727, y: 0.438, label: "как обычно")
 
-    private static func row(_ id: String, _ title: String, _ artist: String, _ album: String, _ albumId: String,
+    nonisolated private static func row(_ id: String, _ title: String, _ artist: String, _ album: String, _ albumId: String,
                             _ duration: Int, _ x: Double, _ y: Double, _ isNew: Bool, _ why: String) -> WaveTrack {
         WaveTrack(id: id, title: title, artist: artist, album: album, albumId: albumId, coverArt: nil,
                   duration: duration, x: x, y: y, energySource: isNew ? .yandex : .audiomuse, isNew: isNew, why: why)
     }
 
-    static func track(_ id: String) -> WaveTrack { tracks.first { $0.id == id }! }
-    static func queued(_ i: Int) -> WaveTrack { track(queueIds[i]) }
+    nonisolated static func track(_ id: String) -> WaveTrack { tracks.first { $0.id == id }! }
+    nonisolated static func queued(_ i: Int) -> WaveTrack { track(queueIds[i]) }
 
     /// Карта: альбомы с центром по их трекам, границы по облаку.
     static let map: WaveMap = {
