@@ -1,7 +1,7 @@
 #!/bin/bash
 # Сборка для iPhone Севы: проверки → Release-архив → ad-hoc IPA на media (:8444) [→ TestFlight].
 #   scripts/deploy-adhoc.sh [--testflight] [--skip-layout]
-# Номер сборки = минуты с 2026-01-01 UTC. Нужны: чистое дерево, ssh media, ключ ASC для --testflight.
+# Номер сборки = минуты с 2026-01-01 UTC. Нужны: чистое дерево, ssh media, ключ ASC (подпись ad-hoc и --testflight).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -50,8 +50,11 @@ nice xcodebuild -project Cassette.xcodeproj -scheme Cassette -configuration Rele
   || { grep -E "error:" "$W/archive.log" | head; exit 1; }
 
 echo "== ad-hoc"
+# Ключ ASC: без аккаунта в Xcode и сертификата iOS Distribution в связке подписывает облако.
 PATH=$SYS_PATH xcodebuild -exportArchive -archivePath "$W/Cassette.xcarchive" -exportPath "$W/adhoc" \
-  -exportOptionsPlist scripts/export/AdHoc.plist -allowProvisioningUpdates > "$W/export.log" 2>&1 \
+  -exportOptionsPlist scripts/export/AdHoc.plist -allowProvisioningUpdates \
+  -authenticationKeyPath "$ASC_KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER" \
+  > "$W/export.log" 2>&1 \
   || { grep -E "error" "$W/export.log" | head; exit 1; }
 IPA="$W/adhoc/Cassette.ipa"
 X=$(mktemp -d)
