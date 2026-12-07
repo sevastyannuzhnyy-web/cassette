@@ -173,6 +173,41 @@ struct WaveClientTests {
         #expect(requests[1].timeoutInterval == 30)
     }
 
+    @Test("picks sends the hour next to auth and decodes track fields flat with reason and loved")
+    func picksRequest() async throws {
+        let body = Data(#"""
+        {"picks": [{"id": "p1", "title": "T", "artist": "A", "album": "B", "albumId": "al", "coverArt": null,
+          "duration": 180, "x": 0.1, "y": 0.9, "energySource": "audiomuse", "isNew": false, "why": "",
+          "reason": "Любимое", "loved": true}], "energy": 0.5}
+        """#.utf8)
+        let transport = WaveStubTransport { _ in .init(status: 200, body: body) }
+        let picks = try await makeClient(transport).picks(hour: 7)
+
+        let request = try #require(transport.requests.first)
+        #expect(request.url!.path == "/nav/wave/api/v1/picks")
+        #expect(request.httpMethod == "GET")
+        #expect(WaveAPIFixtures.query(request)["hour"] == "7")
+        #expect(WaveAPIFixtures.query(request)["u"] == "seva")
+        #expect(picks.count == 1)
+        #expect(picks[0].id == "p1")
+        #expect(picks[0].track.y == 0.9)
+        #expect(picks[0].reason == "Любимое")
+        #expect(picks[0].loved)
+    }
+
+    @Test("seed posts the track id and returns the new state")
+    func seedRequest() async throws {
+        let reply = WaveAPIFixtures.ok(WaveAPIFixtures.state(["s1", "s2"]))
+        let transport = WaveStubTransport { _ in reply }
+        let state = try await makeClient(transport).seed(trackId: "s1")
+
+        let request = try #require(transport.requests.first)
+        #expect(request.url!.path == "/nav/wave/api/v1/seed")
+        #expect(request.httpMethod == "POST")
+        #expect(WaveAPIFixtures.bodyJSON(request) == ["id": "s1"])
+        #expect(state.queue.map(\.id) == ["s1", "s2"])
+    }
+
     @Test("map is cached by ETag: 304 returns the cached map, and the disk cache survives a new client")
     func mapETag() async throws {
         let cache = WaveAPIFixtures.tempDirectory()

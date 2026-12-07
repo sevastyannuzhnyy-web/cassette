@@ -225,6 +225,14 @@ final class WaveServerStub {
             if let failure { return failure }
             switch path {
             case "map": return WaveAPIFixtures.ok(WaveAPIFixtures.map)
+            case "picks":
+                log.append("picks:\(WaveAPIFixtures.query(request)["hour"] ?? "")")
+                let picks = ["t20", "t25"].map { WavePick(track: WaveAPIFixtures.track($0), reason: "Любимое", loved: true) }
+                return WaveAPIFixtures.ok(WavePicks(picks: picks))
+            case "seed":
+                let id = body["id"] ?? ""
+                log.append("seed:\(id)")
+                if let index = catalog.firstIndex(of: id) { head = index }
             case "nudge": courseY += 0.15
             case "course": courseY = Double(body["y"] ?? "") ?? courseY
             case "reset": courseY = 0.5
@@ -310,6 +318,58 @@ struct WaveModelTests {
         #expect(h.model.map == WaveAPIFixtures.map)
         #expect(h.model.current?.id == "t1")
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("«Что включить?»: подборка под час суток, тап играет трек сразу, волна идёт от него")
+    func playPickFromIdle() async {
+        let h = makeHarness()
+        await h.model.loadPicks()
+        let hour = Calendar.current.component(.hour, from: Date(timeIntervalSince1970: 0))
+        #expect(h.model.picksPhase == .ready)
+        #expect(h.model.picks.map(\.id) == ["t20", "t25"])
+        #expect(h.server.events == ["picks:\(hour)"])
+
+        await h.model.play(pick: h.model.picks[0])
+        await settle(h)
+
+        #expect(h.player.playCalls.first == ["t20"])
+        #expect(h.player.state.currentTrack?.id == "t20")
+        #expect(h.model.isPlayingWave)
+        #expect(h.model.phase == .ready)
+        #expect(h.model.current?.id == "t20")
+        #expect(h.server.events.contains("seed:t20"))
+        #expect(h.server.events.contains("started:t20"))
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("тап по треку подборки посреди волны: волна не выключается, очередь от нового трека")
+    func playPickMidWave() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.loadPicks()
+
+        await h.model.play(pick: h.model.picks[1])
+        await settle(h)
+
+        #expect(h.player.playCalls.count == 2)
+        #expect(h.player.state.currentTrack?.id == "t25")
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("подборка без сервера: ошибка с текстом, повтор приносит список")
+    func picksFailure() async {
+        let h = makeHarness()
+        h.server.setOffline(true)
+        await h.model.loadPicks()
+        #expect(h.model.picksPhase == .failed(WaveModel.unavailableMessage))
+        #expect(h.model.picks.isEmpty)
+
+        h.server.setOffline(false)
+        await h.model.loadPicks()
+        #expect(h.model.picksPhase == .ready)
+        #expect(h.model.picks.count == 2)
     }
 
     @Test("WaveTrack becomes a playable song with cover fallback to the album")
@@ -1265,3 +1325,27 @@ struct WaveModelTests {
         #expect(WaveModel.upNext(queue: [], after: nil).isEmpty)
     }
 }
+
+#if os(iOS)
+@Suite("Wave picks text")
+@MainActor
+struct WavePicksTextTests {
+    @Test("хвосты переизданий срезаются, остальное в названии остаётся")
+    func cleanTitle() {
+        #expect(WavePicksText.clean("The Very Last Day (1997 Remastered Version)") == "The Very Last Day")
+        #expect(WavePicksText.clean("Paint It Black - Remastered 2009") == "Paint It Black")
+        #expect(WavePicksText.clean("Strut (猫 シ Corp. Remix)") == "Strut (猫 シ Corp. Remix)")
+        #expect(WavePicksText.clean("(Remastered)") == "(Remastered)")
+    }
+
+    @Test("подзаголовок: день недели и время суток")
+    func moment() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let monday19 = Date(timeIntervalSince1970: 1_796_670_000)
+        #expect(WavePicksText.moment(monday19, calendar: calendar) == "Понедельник, вечер")
+        #expect(WavePicksText.moment(monday19.addingTimeInterval(-12 * 3600), calendar: calendar) == "Понедельник, утро")
+        #expect(WavePicksText.moment(monday19.addingTimeInterval(5 * 3600), calendar: calendar) == "Вторник, ночь")
+    }
+}
+#endif

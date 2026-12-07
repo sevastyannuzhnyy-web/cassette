@@ -6,12 +6,12 @@
 import SwiftUI
 
 extension CassetteColors {
-    // Light (#9F86FA): WCAG relative luminance ≈ 0.314
-    // Dark  (#4C28D4): WCAG relative luminance ≈ 0.078
-    private static let accentFgLight = Color(hex: "#9F86FA")
-    private static let accentFgDark  = Color(hex: "#4C28D4")
-    private static let luminanceFgLight: Double = 0.314
-    private static let luminanceFgDark:  Double = 0.078
+    // Light (#FF8A78): WCAG relative luminance ≈ 0.408
+    // Dark  (#B92F08): WCAG relative luminance ≈ 0.124
+    private static let accentFgLight = Color(hex: "#FF8A78")
+    private static let accentFgDark  = Color(hex: "#B92F08")
+    private static let luminanceFgLight: Double = 0.408
+    private static let luminanceFgDark:  Double = 0.124
     static var contrastThreshold: Double = 3.0
 
     /// Returns whichever accentForeground variant achieves WCAG 2.1 contrast (≥3.0:1)

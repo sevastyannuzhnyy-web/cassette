@@ -8,6 +8,7 @@ struct WaveCourseSheet: View {
     let data: WaveScreenData
     let actions: WaveActions
     let palette: WaveRoomPalette
+    var focusesAsk = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -61,6 +62,7 @@ struct WaveCourseSheet: View {
         .environment(\.colorScheme, .dark)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .onAppear { if focusesAsk { askFocused = true } }
     }
 
     /// Черновик живёт в модели волны: закрыл лист посреди набора, открыл снова — текст на месте.
@@ -204,17 +206,22 @@ struct WaveCourseAccessoryHost: View {
 
 /// Лист «Курс волны», подключённый к WaveModel. Комната листа из уже извлечённого цвета обложки.
 struct WaveCourseSheetHost: View {
+    /// «Скажи словами» с экрана подборки: лист открывается с клавиатурой в поле.
+    var focusesAsk = false
+    var startsOnSteer = false
+
     @Environment(\.appContainer) private var container
     @Environment(ToastService.self) private var toasts
     @Environment(DominantColorExtractor.self) private var colorExtractor
 
     var body: some View {
         if let container {
-            let wiring = WaveWiring(container: container, model: container.waveModel, toasts: toasts)
+            let wiring = WaveWiring(container: container, model: container.waveModel, toasts: toasts,
+                                    startsOnSteer: startsOnSteer)
             let data = wiring.data
             let palette = data.current.flatMap { colorExtractor.cachedColor(for: $0.coverId) }
                 .map { WaveRoomPalette(color: $0) } ?? .neutral
-            WaveCourseSheet(data: data, actions: wiring.actions, palette: palette)
+            WaveCourseSheet(data: data, actions: wiring.actions, palette: palette, focusesAsk: focusesAsk)
         }
     }
 }

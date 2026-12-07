@@ -14,7 +14,6 @@ struct MainTabView: View {
     @State private var homePath = NavigationPath()
     @State private var selectedTab: AppTab = .wave
     @State private var showingFullPlayer = false
-    @State private var showingCourseSheet = false
     @Namespace private var playerZoom
     private let fullPlayerZoomID = "full-player"
 
@@ -37,32 +36,6 @@ struct MainTabView: View {
     }
 
     #if os(iOS)
-    /// Вкладка «Волна» на iPhone: она сама плеер, мини-плеера над таббаром нет.
-    private var isPhoneWaveTab: Bool {
-        selectedTab == .wave && !Self.usesSidebarLayout
-    }
-
-    /// На вкладке «Волна» у iPhone вместо мини-плеера плашка «Курс» (видна и без трека), если курс живёт в ней.
-    private var showsCoursePlaque: Bool {
-        isPhoneWaveTab && WaveBlockVariant.current == .a
-    }
-
-    private var showsMiniPlayer: Bool {
-        hasTrack && !isPhoneWaveTab
-    }
-
-    /// Волна играет на вкладке «Волна»: под кнопками громкость и ряд инструментов, тост встаёт сверху.
-    private var toastAtTop: Bool {
-        isPhoneWaveTab && container?.waveModel.isPlayingWave == true
-    }
-    #endif
-
-    #if os(iOS)
-    /// Вкладка «Волна» без мини-плеера: строка того, что играет не из волны, открывает плеер сама.
-    private var fullPlayerLink: WaveFullPlayerLink {
-        WaveFullPlayerLink(open: { showingFullPlayer = true }, zoomID: fullPlayerZoomID, zoom: playerZoom)
-    }
-
     /// iPhone: плеер в виде волны для любого источника; радио и iPad — прежний FullPlayerView.
     @ViewBuilder
     private var fullPlayer: some View {
@@ -79,19 +52,10 @@ struct MainTabView: View {
         if #available(iOS 26.0, *) {
             tabs
                 .tabBarMinimizeBehavior(.onScrollDown)
-                .preference(key: ToastAboveCoursePlaqueKey.self, value: showsCoursePlaque)
-                .preference(key: ToastAtTopKey.self, value: toastAtTop)
-                .bottomAccessory(isEnabled: showsCoursePlaque || showsMiniPlayer) {
-                    if showsCoursePlaque {
-                        WaveCourseAccessoryHost { showingCourseSheet = true }
-                    } else if showsMiniPlayer {
-                        MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
-                            .environment(\.colorScheme, colorScheme)
-                            .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
-                    }
-                }
-                .sheet(isPresented: $showingCourseSheet) {
-                    WaveCourseSheetHost()
+                .bottomAccessory(isEnabled: hasTrack) {
+                    MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
+                        .environment(\.colorScheme, colorScheme)
+                        .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
                 }
                 .fullScreenCover(isPresented: $showingFullPlayer) {
                     fullPlayer
@@ -103,17 +67,8 @@ struct MainTabView: View {
             // the accessory container would otherwise provide (glass falls back to
             // .ultraThinMaterial pre-26). The zoom transition stays — it's iOS 18+.
             tabs
-                .preference(key: ToastAboveCoursePlaqueKey.self, value: showsCoursePlaque)
-                .preference(key: ToastAtTopKey.self, value: toastAtTop)
                 .safeAreaInset(edge: .bottom) {
-                    if showsCoursePlaque {
-                        WaveCourseAccessoryHost { showingCourseSheet = true }
-                            .frame(height: 52)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .environment(\.colorScheme, .dark)
-                            .padding(.horizontal, CassetteSpacing.l)
-                            .padding(.bottom, CassetteSpacing.legacyTabBarHeight + CassetteSpacing.xs)
-                    } else if showsMiniPlayer {
+                    if hasTrack {
                         MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
                             .environment(\.colorScheme, colorScheme)
                             .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
@@ -135,9 +90,6 @@ struct MainTabView: View {
                     fullPlayer
                         .cassetteZoomTransition(sourceID: fullPlayerZoomID, in: playerZoom)
                 }
-                .sheet(isPresented: $showingCourseSheet) {
-                    WaveCourseSheetHost()
-                }
         }
         #else
         tabs
@@ -155,17 +107,11 @@ struct MainTabView: View {
         #if os(iOS)
         if Self.usesSidebarLayout {
             WaveScreen()
-        } else if WaveBlockVariant.current == .c {
-            NavigationStack {
-                WaveScreen()
-                    .modifier(WaveCourseToolbar { showingCourseSheet = true })
-            }
-            .environment(\.openWaveCourse, { showingCourseSheet = true })
-            .environment(\.openFullPlayer, fullPlayerLink)
         } else {
-            WaveScreen()
-                .environment(\.openWaveCourse, { showingCourseSheet = true })
-                .environment(\.openFullPlayer, fullPlayerLink)
+            // iPhone: «Что включить?», тап по треку включает волну от него; плеер в мини-плеере.
+            NavigationStack {
+                WavePicksScreen()
+            }
         }
         #else
         WaveScreen()

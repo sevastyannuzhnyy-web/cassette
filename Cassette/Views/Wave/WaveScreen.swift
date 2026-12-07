@@ -21,6 +21,8 @@ struct WaveWiring {
     let container: AppContainer
     let model: WaveModel
     var toasts: ToastService?
+    /// «Что включить?»: курс, ручки и «Скажи словами» включают волну, если она ещё не играла.
+    var startsOnSteer = false
 
     var data: WaveScreenData {
         WaveScreenData(
@@ -35,6 +37,9 @@ struct WaveWiring {
 
     var actions: WaveActions {
         let model = model, player = container.playerService, toasts = toasts
+        let kick: @MainActor @Sendable () async -> Void = startsOnSteer
+            ? { if !model.isPlayingWave { await model.start() } }
+            : {}
         return WaveActions(
             start: { Task { await model.start() } },
             retry: { Task { await model.retry() } },
@@ -48,7 +53,7 @@ struct WaveWiring {
             // Подпись курса меняется в момент нажатия (pendingCourse), хаптика тут же.
             nudge: { dir in
                 HapticFeedback.light.trigger()
-                Task { await model.nudge(dir) }
+                Task { await model.nudge(dir); await kick() }
             },
             setCourse: { p in
                 // Точка остаётся там, куда её поставили, пока сервер не ответит новым курсом.
@@ -56,15 +61,20 @@ struct WaveWiring {
                 Task {
                     await model.setCourse(x: p.x, y: p.y)
                     if let d = model.draftCourse, d.x == p.x, d.y == p.y { model.draftCourse = nil }
+                    await kick()
                 }
             },
             setDraft: { p in model.draftCourse = p.map { ($0.x, $0.y) } },
             reset: {
                 HapticFeedback.light.trigger()
-                Task { await model.reset() }
+                Task { await model.reset(); await kick() }
             },
-            setTune: { tune in Task { await model.setTune(tune) } },
-            ask: { text in await model.ask(text) },
+            setTune: { tune in Task { await model.setTune(tune); await kick() } },
+            ask: { text in
+                guard await model.ask(text) else { return false }
+                await kick()
+                return true
+            },
             askDraft: Binding(get: { model.askDraft }, set: { model.askDraft = $0 }),
             // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
             toggleLike: {

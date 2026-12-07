@@ -100,14 +100,6 @@ struct ToastTopBandKey: PreferenceKey {
     }
 }
 
-/// iPhone: на вкладке «Волна» над таббаром плашка «Курс» (MainTabView): тост встаёт над ней.
-struct ToastAboveCoursePlaqueKey: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
-    }
-}
-
 /// iPhone: внизу экрана сплошь кнопки (плеер волны: громкость и ряд «Текст песни», AirPlay, очередь):
 /// тост встаёт сверху, под строкой состояния, где только обложка.
 struct ToastAtTopKey: PreferenceKey {
@@ -121,7 +113,6 @@ struct ToastOverlay: ViewModifier {
     @Environment(ToastService.self) private var toastService
     @Environment(\.appContainer) private var container
     @State private var topBand: CGFloat?
-    @State private var aboveCoursePlaque = false
     @State private var atTop = false
 
     /// Mirrors MainTabView.hasTrack — true while the mini player bar is on screen.
@@ -137,9 +128,6 @@ struct ToastOverlay: ViewModifier {
     /// while idle would sit under it.
     private var bottomInset: CGFloat {
         #if os(iOS)
-        // Плашка «Курс» на вкладке «Волна» видна и без трека и выше мини-плеера: тост над ней,
-        // иначе он закрывает подпись курса.
-        if aboveCoursePlaque { return CassetteSpacing.miniPlayerBottomMargin + CassetteSpacing.xxxl }
         return miniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin + CassetteSpacing.s : CassetteSpacing.l
         #else
         CassetteMacOSLayout.playerBarReservedHeight + CassetteSpacing.s
@@ -149,7 +137,6 @@ struct ToastOverlay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onPreferenceChange(ToastTopBandKey.self) { topBand = $0 }
-            .onPreferenceChange(ToastAboveCoursePlaqueKey.self) { aboveCoursePlaque = $0 }
             .onPreferenceChange(ToastAtTopKey.self) { atTop = $0 }
             .overlay(alignment: .bottom) {
                 if topBand == nil, !atTop, let toast = toastService.current {

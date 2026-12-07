@@ -20,6 +20,41 @@ struct WaveTrack: Codable, Hashable, Identifiable, Sendable {
     let why: String
 }
 
+/// Трек подборки «Что включить?» (GET /picks): трек волны, короткая причина и любимое ли.
+struct WavePick: Codable, Hashable, Identifiable, Sendable {
+    let track: WaveTrack
+    /// «Любимое», «Из «Replay 2026»», «Давно не играло», «Редко звучит».
+    let reason: String
+    let loved: Bool
+    var id: String { track.id }
+
+    private enum CodingKeys: String, CodingKey { case reason, loved }
+
+    init(track: WaveTrack, reason: String, loved: Bool) {
+        self.track = track
+        self.reason = reason
+        self.loved = loved
+    }
+
+    init(from decoder: any Decoder) throws {
+        track = try WaveTrack(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        reason = try c.decode(String.self, forKey: .reason)
+        loved = try c.decode(Bool.self, forKey: .loved)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        try track.encode(to: encoder)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(reason, forKey: .reason)
+        try c.encode(loved, forKey: .loved)
+    }
+}
+
+struct WavePicks: Codable, Hashable, Sendable {
+    let picks: [WavePick]
+}
+
 struct WaveMapAlbum: Codable, Hashable, Identifiable, Sendable {
     var id: String { albumId }
     let albumId: String

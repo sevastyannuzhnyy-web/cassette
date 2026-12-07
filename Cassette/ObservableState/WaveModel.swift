@@ -34,6 +34,9 @@ final class WaveModel {
     private(set) var prepareFailed = false
     /// Волна в ошибке, а Navidrome отвечает: экран предлагает перемешать медиатеку.
     private(set) var canShuffleLibrary = false
+    /// Подборка «Что включить?» (GET /picks): что показывает список на вкладке «Волна» iPhone.
+    private(set) var picks: [WavePick] = []
+    private(set) var picksPhase: Phase = .idle
 
     /// Трек, на котором стоит плеер, пока волна у него. Меняется, как только плеер сдвинул индекс
     /// (до загрузки звука и до ответа сервера), поэтому экран меняется по нажатию и не откатывается.
@@ -523,6 +526,44 @@ final class WaveModel {
         }
     }
 
+    // MARK: - Picks («Что включить?»)
+
+    /// Подборка под час суток: любимое вперемешку с другим, разных вайбов; каждый вызов новая.
+    func loadPicks() async {
+        guard let client, picksPhase != .loading else { return }
+        picksPhase = .loading
+        let hour = Calendar.current.component(.hour, from: now())
+        do {
+            let fresh = try await client.picks(hour: hour)
+            for pick in fresh { knownTracks[pick.id] = pick.track }
+            picks = fresh
+            picksPhase = .ready
+        } catch is CancellationError {
+            picksPhase = picks.isEmpty ? .idle : .ready
+        } catch {
+            Logger.wave.error("Wave picks failed: \(WaveLog.describe(error), privacy: .public)")
+            picksPhase = .failed(Self.message(for: error))
+        }
+    }
+
+    /// Тап по треку подборки: он играет сразу, волна идёт от него (POST /seed), хвост доезжает следом.
+    func play(pick: WavePick) async {
+        guard client != nil else { return }
+        commitPendingDislike()
+        epoch += 1
+        hiddenIds.remove(pick.id)
+        knownTracks[pick.id] = pick.track
+        do {
+            try await playWave([pick.track])
+        } catch {
+            Logger.wave.error("Wave pick play failed: \(WaveLog.describe(error), privacy: .public)")
+            toast?.showError("Не удалось включить песню")
+            return
+        }
+        phase = .ready
+        await perform { try await $0.seed(trackId: pick.id) }
+    }
+
     // MARK: - Loading
 
     /// `mayStartPlaying` false (автоповтор): волну, которая не играет, не включает, только state и карта.
@@ -550,7 +591,7 @@ final class WaveModel {
                 await syncTail()
                 phase = .ready
             } else if mayStartPlaying {
-                try await playWave(fresh)
+                try await playWave(fresh.queue.filter { !hiddenIds.contains($0.id) })
                 phase = .ready
             } else {
                 // Включалась раньше в этой сессии — «Продолжить волну», иначе «Включить волну».
@@ -576,8 +617,7 @@ final class WaveModel {
     }
 
     /// Ставит очередь волны в плеер и начинает queue[0].
-    private func playWave(_ fresh: WaveState) async throws {
-        let queue = fresh.queue.filter { !hiddenIds.contains($0.id) }
+    private func playWave(_ queue: [WaveTrack]) async throws {
         guard let player, !queue.isEmpty else { throw WaveClientError.invalidResponse }
         let songs = queue.map(\.displayableSong)
         await player.setAutoExtendSuspended(true)
