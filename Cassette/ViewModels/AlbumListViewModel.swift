@@ -22,6 +22,10 @@ final class AlbumListViewModel {
 
     func load() async {
         Logger.boot.notice("🟣 AlbumListViewModel.load() called")
+        // Open on the list Home already fetched; the full list takes the server seconds.
+        if albums.isEmpty, let cached = await libraryService.cachedAllAlbums() {
+            albums = cached
+        }
         isLoading = true
         error = nil
         do {

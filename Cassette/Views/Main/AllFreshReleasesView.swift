@@ -16,9 +16,7 @@ struct AllFreshReleasesView: View {
     @Environment(\.appContainer) private var container
     let vm: AllFreshReleasesViewModel
 
-    #if os(iOS)
-    @Namespace private var releaseZoomNamespace
-    #else
+    #if os(macOS)
     @State private var selectedRelease: AlbumRecommendation?
     #endif
 
@@ -59,10 +57,6 @@ struct AllFreshReleasesView: View {
                 release: release,
                 providers: container?.externalProvidersStore.load() ?? []
             )
-            .cassetteZoomTransition(
-                sourceID: release.id ?? "\(release.artistName)-\(release.title)",
-                in: releaseZoomNamespace
-            )
         }
         #else
         .sheet(isPresented: Binding(
@@ -92,11 +86,7 @@ struct AllFreshReleasesView: View {
                 Section(Self.monthFormatter.string(from: section.month)) {
                     ForEach(Array(section.items.enumerated()), id: \.offset) { _, release in
                         NavigationLink(value: release) {
-                            FreshReleaseRow(
-                                release: release,
-                                zoomSourceId: release.id ?? "\(release.artistName)-\(release.title)",
-                                zoomNamespace: releaseZoomNamespace
-                            )
+                            FreshReleaseRow(release: release)
                         }
                     }
                 }
@@ -150,8 +140,6 @@ struct AllFreshReleasesView: View {
     #if os(iOS)
     private struct FreshReleaseRow: View {
         let release: AlbumRecommendation
-        var zoomSourceId: String? = nil
-        var zoomNamespace: Namespace.ID? = nil
 
         private static let relativeFormatter: RelativeDateTimeFormatter = {
             let f = RelativeDateTimeFormatter()
@@ -170,7 +158,6 @@ struct AllFreshReleasesView: View {
                     }
                     .cassetteCoverStyle()
                     .frame(width: 52, height: 52)
-                    .cassetteMatchedTransitionSource(id: zoomSourceId, in: zoomNamespace)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(release.title)

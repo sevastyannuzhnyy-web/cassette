@@ -17,43 +17,35 @@ struct PlaylistDetailView: View {
     private let coverArtId: String?
     private let initialDominantColor: Color
     private let initialCoverImage: PlatformImage?
-    private let zoomSourceId: String?
-    private let zoomNamespace: Namespace.ID?
 
-    init(playlist: Playlist, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil, zoomSourceId: String? = nil, zoomNamespace: Namespace.ID? = nil) {
+    init(playlist: Playlist, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil) {
         playlistId = playlist.id
         initialName = playlist.name
         self.coverArtId = coverArtId
         self.initialDominantColor = initialDominantColor
         self.initialCoverImage = initialCoverImage
-        self.zoomSourceId = zoomSourceId
-        self.zoomNamespace = zoomNamespace
         let pid = playlist.id
         _downloadedPlaylistMatches = Query(filter: #Predicate<DownloadedPlaylist> { $0.playlistId == pid })
         _dominantColor = State(initialValue: initialDominantColor)
     }
 
-    init(playlist: DownloadedPlaylist, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil, zoomSourceId: String? = nil, zoomNamespace: Namespace.ID? = nil) {
+    init(playlist: DownloadedPlaylist, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil) {
         playlistId = playlist.playlistId
         initialName = playlist.name
         self.coverArtId = coverArtId
         self.initialDominantColor = initialDominantColor
         self.initialCoverImage = initialCoverImage
-        self.zoomSourceId = zoomSourceId
-        self.zoomNamespace = zoomNamespace
         let pid = playlist.playlistId
         _downloadedPlaylistMatches = Query(filter: #Predicate<DownloadedPlaylist> { $0.playlistId == pid })
         _dominantColor = State(initialValue: initialDominantColor)
     }
 
-    init(playlistId: String, name: String, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil, zoomSourceId: String? = nil, zoomNamespace: Namespace.ID? = nil) {
+    init(playlistId: String, name: String, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil) {
         self.playlistId = playlistId
         self.initialName = name
         self.coverArtId = coverArtId
         self.initialDominantColor = initialDominantColor
         self.initialCoverImage = initialCoverImage
-        self.zoomSourceId = zoomSourceId
-        self.zoomNamespace = zoomNamespace
         let pid = playlistId
         _downloadedPlaylistMatches = Query(filter: #Predicate<DownloadedPlaylist> { $0.playlistId == pid })
         _dominantColor = State(initialValue: initialDominantColor)
@@ -90,10 +82,6 @@ struct PlaylistDetailView: View {
     @State private var showDeletePlaylistConfirm = false
     @State private var showRemoveSongsConfirm = false
     @State private var isSaving = false
-    /// Latches on the first back tap. The toolbar button stays hit-testable while the push
-    /// animation is still running, so without this a second tap — or a tap racing the delete
-    /// path below — can ask for a second pop while the first is in flight.
-    @State private var isDismissing = false
     #if os(iOS)
     @State private var pendingImage: UIImage?
     @State private var showImageOptions = false
@@ -312,10 +300,7 @@ struct PlaylistDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .fullScreenCover(isPresented: $showImagePicker) {
-            ImagePickerController(sourceType: .photoLibrary, allowsEditing: false, onPick: { presentCrop($0) }, onCancel: {})
-                .ignoresSafeArea()
-        }
+        .cassettePhotoLibraryPicker(isPresented: $showImagePicker) { presentCrop($0) }
         .fullScreenCover(isPresented: $showCamera) {
             ImagePickerController(sourceType: .camera, allowsEditing: false, onPick: { presentCrop($0) }, onCancel: {})
                 .ignoresSafeArea()
@@ -389,10 +374,6 @@ struct PlaylistDetailView: View {
         .environment(\.cassettePlayingAccent, heroIconColor)
         .navigationTitle("")
         .navigationBarTitleDisplayModeInline()
-        .navigationBarBackButtonHidden(true)
-        #if os(iOS)
-        .enableSwipeBack()
-        #endif
         .toolbar { toolbarContent }
         // Transparent nav bar so the cover floats under it; adapt the status-bar style to the cover
         // lightness (dark text on a light cover, light text on a dark cover).
@@ -441,7 +422,6 @@ struct PlaylistDetailView: View {
                 withAnimation(.easeIn(duration: 0.2)) { dominantColor = spec.baseColor }
             }
         }
-        .cassetteZoomTransition(sourceID: zoomSourceId, in: zoomNamespace)
     }
 
     // MARK: - Toolbar
@@ -483,17 +463,6 @@ struct PlaylistDetailView: View {
                 }
             }
         } else {
-            ToolbarItem(placement: .navigation) {
-                Button {
-                    guard !isDismissing else { return }
-                    isDismissing = true
-                    dismiss()
-                } label: {
-                    navBarIcon("chevron.left")
-                }
-                .buttonStyle(.plain)
-                .disabled(isDismissing)
-            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showAddMusic = true
@@ -832,9 +801,6 @@ struct PlaylistDetailView: View {
         do {
             try await c.playlistService.deletePlaylist(id: playlistId, purgeDownloads: purgeDownloads)
             postPlaylistDeleted()
-            // Same latch as the back button: deleting also pops, and the two must not both fire.
-            guard !isDismissing else { return }
-            isDismissing = true
             dismiss()
         } catch {
             Logger.playlist.error("PlaylistDetailView: in-place delete failed: \(error, privacy: .public)")
@@ -851,7 +817,7 @@ struct PlaylistDetailView: View {
     }
 
     #if os(iOS)
-    /// Defer presenting the crop screen so the picker fully dismisses first (sequential full-screen covers).
+    /// Defer presenting the crop screen so the picker fully dismisses first: one presentation at a time.
     private func presentCrop(_ image: UIImage) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             imageToCrop = CroppableImage(image: image)
