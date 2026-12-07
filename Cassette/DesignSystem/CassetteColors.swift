@@ -6,7 +6,7 @@
 import SwiftUI
 
 // MARK: - Cassette Design Tokens v1.8.1
-// Rebrand: Electric Violet (#6C47F5) — replaces orange (#FF7F3F)
+// Moozig: one vermilion accent on actions only; everything else neutral system grays.
 // All colors are adaptive (light/dark) via Asset Catalog Color Sets.
 // Asset Catalog entries must be created alongside this file (see spec below).
 
@@ -14,50 +14,50 @@ public enum CassetteColors {
     
     // MARK: — Accent
     /// Primary brand color. CTA, active icons, progress bars, play button.
-    /// Light: #6C47F5 — Dark: #8060F7 (slightly lighter for contrast on dark bg)
+    /// Light: #D63A0C — Dark: #FF6B57 (lighter for contrast on dark bg)
     public static let accent = Color("CassetteAccent")
     
     /// Tinted background for badges, pills, active states.
-    /// Light: #EDE9FE — Dark: #221E38
+    /// Light: #FCEBE5 — Dark: #3A1A13
     public static let accentBackground = Color("CassetteAccentBackground")
     
     /// Text/icon color on top of accentBackground.
-    /// Light: #4C28D4 — Dark: #9F86FA
+    /// Light: #B92F08 — Dark: #FF8A78
     public static let accentForeground = Color("CassetteAccentForeground")
     
     // MARK: — Backgrounds
-    /// App-level background. Subtly violet-tinted near-white / deep violet-black.
-    /// Light: #F6F4FF — Dark: #0F0D1A
+    /// App-level background (systemBackground).
+    /// Light: #FFFFFF — Dark: #000000
     public static let backgroundPrimary = Color("CassetteBackgroundPrimary")
     
     /// Cards, list rows, bottom sheets, grouped table backgrounds.
-    /// Light: #EDEAFF — Dark: #1A1728
+    /// Light: #F2F2F7 — Dark: #1C1C1E
     public static let backgroundSecondary = Color("CassetteBackgroundSecondary")
     
     /// Elevated content: modals, popovers, context menus.
-    /// Light: #FFFFFF — Dark: #231F35
+    /// Light: #FFFFFF — Dark: #2C2C2E
     public static let backgroundTertiary = Color("CassetteBackgroundTertiary")
     
     // MARK: — Text
     /// Primary content: titles, song names, main body text.
-    /// Light: #1A1520 — Dark: #F0EEF8
+    /// Light: #000000 — Dark: #FFFFFF
     public static let textPrimary = Color("CassetteTextPrimary")
     
     /// Supporting content: artist names, subtitles, descriptions.
-    /// Light: #6B5F8A — Dark: #8C7DB8
+    /// Light: #6E6E73 — Dark: #98989F
     public static let textSecondary = Color("CassetteTextSecondary")
     
     /// De-emphasized content: durations, placeholders, hints, timestamps.
-    /// Light: #9B8EBF — Dark: #5E5080
+    /// Light: #AEAEB2 — Dark: #636366
     public static let textTertiary = Color("CassetteTextTertiary")
     
     // MARK: — Structure
     /// List separators, dividers.
-    /// Light: violet @ 12% opacity — Dark: violet @ 15% opacity
+    /// Light: #3C3C43 @ 14% — Dark: #545458 @ 45%
     public static let separator = Color("CassetteSeparator")
     
     /// Card borders, input outlines.
-    /// Light: violet @ 18% opacity — Dark: violet @ 22% opacity
+    /// Light: #3C3C43 @ 18% — Dark: #545458 @ 55%
     public static let border = Color("CassetteBorder")
     
     // MARK: — Violet Ramp (raw stops, light-mode only — use for gradients, artwork tints, etc.)
@@ -95,17 +95,17 @@ extension Color {
  ├──────────────────────────────────┬──────────────────┬───────────────────┤
  │  Color Set Name                  │  Light (Any)     │  Dark             │
  ├──────────────────────────────────┼──────────────────┼───────────────────┤
- │  CassetteAccent                  │  #6C47F5         │  #8060F7          │
- │  CassetteAccentBackground        │  #EDE9FE         │  #221E38          │
- │  CassetteAccentForeground        │  #4C28D4         │  #9F86FA          │
- │  CassetteBackgroundPrimary       │  #F6F4FF         │  #0F0D1A          │
- │  CassetteBackgroundSecondary     │  #EDEAFF         │  #1A1728          │
- │  CassetteBackgroundTertiary      │  #FFFFFF         │  #231F35          │
- │  CassetteTextPrimary             │  #1A1520         │  #F0EEF8          │
- │  CassetteTextSecondary           │  #6B5F8A         │  #8C7DB8          │
- │  CassetteTextTertiary            │  #9B8EBF         │  #5E5080          │
- │  CassetteSeparator               │  #6C47F5 @ 12%   │  #8060F7 @ 15%    │
- │  CassetteBorder                  │  #6C47F5 @ 18%   │  #8060F7 @ 22%    │
+ │  CassetteAccent                  │  #D63A0C         │  #FF6B57          │
+ │  CassetteAccentBackground        │  #FCEBE5         │  #3A1A13          │
+ │  CassetteAccentForeground        │  #B92F08         │  #FF8A78          │
+ │  CassetteBackgroundPrimary       │  #FFFFFF         │  #000000          │
+ │  CassetteBackgroundSecondary     │  #F2F2F7         │  #1C1C1E          │
+ │  CassetteBackgroundTertiary      │  #FFFFFF         │  #2C2C2E          │
+ │  CassetteTextPrimary             │  #000000         │  #FFFFFF          │
+ │  CassetteTextSecondary           │  #6E6E73         │  #98989F          │
+ │  CassetteTextTertiary            │  #AEAEB2         │  #636366          │
+ │  CassetteSeparator               │  #3C3C43 @ 14%   │  #545458 @ 45%    │
+ │  CassetteBorder                  │  #3C3C43 @ 18%   │  #545458 @ 55%    │
  └──────────────────────────────────┴──────────────────┴───────────────────┘
  
  NOTE — CassetteAccent (Asset Catalog) must also be set as the app's

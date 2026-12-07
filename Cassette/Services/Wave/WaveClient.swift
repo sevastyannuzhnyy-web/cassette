@@ -160,6 +160,7 @@ final class WaveClient {
     private struct NudgeBody: Encodable { let dir: WaveNudge }
     private struct AskBody: Encodable { let text: String }
     private struct EventBody: Encodable { let id: String; let type: WaveEvent }
+    private struct SeedBody: Encodable { let id: String }
     private struct ErrorBody: Decodable { let error: String }
 
     private let transport: any WaveTransport
@@ -231,6 +232,23 @@ final class WaveClient {
 
     func send(_ event: WaveEvent, trackId: String) async throws -> WaveState {
         try await call("event", body: EventBody(id: trackId, type: event))
+    }
+
+    /// GET /picks: подборка «Что включить?» под час суток человека; каждый вызов новая.
+    func picks(hour: Int) async throws -> [WavePick] {
+        let endpoint = try await resolveEndpoint()
+        var request = try makeRequest(endpoint, "picks", method: "GET")
+        if let url = request.url, var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            comps.queryItems = (comps.queryItems ?? []) + [URLQueryItem(name: "hour", value: String(hour))]
+            request.url = comps.url
+        }
+        let (data, _) = try await perform(request)
+        return try decode(WavePicks.self, from: data).picks
+    }
+
+    /// POST /seed: волна от выбранного трека, он первый в очереди.
+    func seed(trackId: String) async throws -> WaveState {
+        try await call("seed", body: SeedBody(id: trackId))
     }
 
     // MARK: - Plumbing

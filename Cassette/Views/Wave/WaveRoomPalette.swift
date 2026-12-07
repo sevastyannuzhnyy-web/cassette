@@ -40,12 +40,9 @@ nonisolated struct WaveRoomPalette: Hashable, Sendable {
     var top: Color { Color(hue: hue, saturation: roomSaturation, brightness: isNeutral ? 0.11 : 0.15) }
     /// Низ комнаты (#140201).
     var bottom: Color { Color(hue: hue, saturation: roomSaturation, brightness: isNeutral ? 0.05 : 0.075) }
-    /// Акцент: светлый тон обложки (#FD9788), у серых обложек почти белый.
-    var accent: Color {
-        isNeutral
-            ? Color(white: 0.96)
-            : Color(hue: hue, saturation: min(0.5, max(0.06, saturation * 0.55)), brightness: 0.96)
-    }
+    /// Акцент один на всё приложение (CassetteAccent тёмной темы, комната всегда тёмная): обложка красит
+    /// только комнату, действия одного цвета.
+    var accent: Color { Color(red: 1, green: 107 / 255, blue: 87 / 255) }
     /// Поверхность листа и плашек поверх комнаты.
     var surface: Color { Color(hue: hue, saturation: roomSaturation * 0.6, brightness: isNeutral ? 0.17 : 0.2) }
 }
