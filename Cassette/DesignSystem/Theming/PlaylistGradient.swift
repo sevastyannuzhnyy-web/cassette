@@ -58,7 +58,7 @@ struct PlaylistGradientSpec: Codable, Equatable, Sendable {
     }
 
     /// Default/example base for a playlist with no derived color yet (empty playlist) AND the picker's example
-    /// swatches — the Cassette brand accent (Electric Violet), so the default reads vibrant + on-brand. Marked
+    /// swatches — the brand accent, so the default reads vibrant + on-brand. Marked
     /// elsewhere as a *system* default (not a user pick), so a real choice never gets overwritten; the
     /// derived-from-track path is separate and unaffected.
     static func neutral(shape: PlaylistGradientShape = .verticalFade) -> PlaylistGradientSpec {
