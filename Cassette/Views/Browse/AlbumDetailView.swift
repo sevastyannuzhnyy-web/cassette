@@ -21,11 +21,9 @@ struct AlbumDetailView: View {
     private let coverArtId: String?
     private let initialDominantColor: Color
     private let initialCoverImage: PlatformImage?
-    private let zoomSourceId: String?
-    private let zoomNamespace: Namespace.ID?
     private let mode: AlbumDetailMode
 
-    init(album: AlbumID3, zoomSourceId: String? = nil, zoomNamespace: Namespace.ID? = nil, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil, mode: AlbumDetailMode = .full) {
+    init(album: AlbumID3, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil, mode: AlbumDetailMode = .full) {
         albumId = album.id
         initialName = album.name
         self.coverArtId = coverArtId
@@ -35,13 +33,11 @@ struct AlbumDetailView: View {
         let aid = album.id
         _albumFavoriteMatches = Query(filter: #Predicate<FavoriteRecord> { $0.id == cid })
         _downloadedAlbumTracks = Query(filter: #Predicate<DownloadedTrack> { $0.albumId == aid })
-        self.zoomSourceId = zoomSourceId
-        self.zoomNamespace = zoomNamespace
         self.mode = mode
         _dominantColor = State(initialValue: initialDominantColor)
     }
 
-    init(albumId: String, albumName: String, zoomSourceId: String? = nil, zoomNamespace: Namespace.ID? = nil, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil, mode: AlbumDetailMode = .full) {
+    init(albumId: String, albumName: String, coverArtId: String? = nil, initialDominantColor: Color = .clear, initialCoverImage: PlatformImage? = nil, mode: AlbumDetailMode = .full) {
         self.albumId = albumId
         self.initialName = albumName
         self.coverArtId = coverArtId
@@ -51,14 +47,11 @@ struct AlbumDetailView: View {
         let aid = albumId
         _albumFavoriteMatches = Query(filter: #Predicate<FavoriteRecord> { $0.id == cid })
         _downloadedAlbumTracks = Query(filter: #Predicate<DownloadedTrack> { $0.albumId == aid })
-        self.zoomSourceId = zoomSourceId
-        self.zoomNamespace = zoomNamespace
         self.mode = mode
         _dominantColor = State(initialValue: initialDominantColor)
     }
 
     @Environment(\.appContainer) private var container
-    @Environment(\.dismiss) private var dismiss
     @Environment(DominantColorExtractor.self) private var colorExtractor
     @Environment(ArtworkImageCache.self) private var artworkImageCache
     @Environment(\.colorScheme) private var colorScheme
@@ -76,10 +69,6 @@ struct AlbumDetailView: View {
     /// hero rather than fading in over it.
     @State private var isCoverExpanded = false
     @Namespace private var coverZoom
-    /// Latches on the first back tap. The toolbar button stays hit-testable while the push
-    /// animation is still running, so without this a second tap can ask for a second pop
-    /// while the first is in flight.
-    @State private var isDismissing = false
     @Query private var albumFavoriteMatches: [FavoriteRecord]
     @Query private var downloadedAlbumTracks: [DownloadedTrack]
 
@@ -265,24 +254,7 @@ struct AlbumDetailView: View {
         .environment(\.cassettePlayingAccent, heroIconColor)
         .navigationTitle("")
         .navigationBarTitleDisplayModeInline()
-        .navigationBarBackButtonHidden(true)
-        #if os(iOS)
-        .enableSwipeBack()
-        #endif
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button {
-                    guard !isDismissing else { return }
-                    isDismissing = true
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(headerTextColor)
-                        .cassetteHeroButton(size: 34)
-                }
-                .buttonStyle(.plain)
-            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     HapticFeedback.light.trigger()
@@ -385,7 +357,6 @@ struct AlbumDetailView: View {
 
             await loadDominantColor(coverArtId: artId)
         }
-        .cassetteZoomTransition(sourceID: zoomSourceId, in: zoomNamespace)
     }
 
     // MARK: - Skeleton rows

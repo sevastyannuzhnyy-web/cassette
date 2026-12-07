@@ -10,13 +10,9 @@ struct DiscoverView: View {
     @Environment(\.appContainer) private var container
     @Environment(ArtworkImageCache.self) private var artworkImageCache
     @State private var vm: DiscoverViewModel?
-    @Namespace private var recentlyPlayedNS
-    @Namespace private var mostPlayedNS
     @State private var yearlyPlaylists: [WrappedYearlyPlaylist] = []
     @State private var radioStations: [InternetRadioStation] = []
-    #if os(iOS)
-    @Namespace private var freshReleaseZoomNamespace
-    #else
+    #if os(macOS)
     @State private var selectedRelease: AlbumRecommendation?
     #endif
     @State private var showAllFreshReleases = false
@@ -78,10 +74,6 @@ struct DiscoverView: View {
             FreshReleaseDetailView(
                 release: release,
                 providers: container?.externalProvidersStore.load() ?? []
-            )
-            .cassetteZoomTransition(
-                sourceID: release.id ?? "\(release.artistName)-\(release.title)",
-                in: freshReleaseZoomNamespace
             )
         }
         #else
@@ -153,8 +145,7 @@ struct DiscoverView: View {
             releases: vm.freshReleases,
             isLoading: vm.isLoadingFreshReleases,
             isListenBrainzConnected: isListenBrainzConnected,
-            onSeeAll: { showAllFreshReleases = true },
-            zoomNamespace: freshReleaseZoomNamespace
+            onSeeAll: { showAllFreshReleases = true }
         )
         #else
         FreshReleasesCard(
@@ -191,7 +182,7 @@ struct DiscoverView: View {
             } else if vm.recentlyPlayed.isEmpty {
                 emptyStateMessage("No history yet — start playing some tracks.")
             } else {
-                horizontalAlbumScroll(albums: vm.recentlyPlayed, namespace: recentlyPlayedNS)
+                horizontalAlbumScroll(albums: vm.recentlyPlayed)
             }
         }
         #endif
@@ -221,7 +212,7 @@ struct DiscoverView: View {
             } else if vm.mostPlayed.isEmpty {
                 emptyStateMessage("No frequent plays yet — your top tracks will appear here.")
             } else {
-                horizontalAlbumScroll(albums: vm.mostPlayed, namespace: mostPlayedNS)
+                horizontalAlbumScroll(albums: vm.mostPlayed)
             }
         }
         #endif
@@ -372,7 +363,7 @@ struct DiscoverView: View {
         }
     }
 
-    private func horizontalAlbumScroll(albums: [AlbumID3], namespace: Namespace.ID) -> some View {
+    private func horizontalAlbumScroll(albums: [AlbumID3]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: CassetteSpacing.s) {
                 ForEach(albums, id: \.id) { album in
@@ -382,14 +373,11 @@ struct DiscoverView: View {
                         #else
                         AlbumDetailView(
                             album: album,
-                            zoomSourceId: album.id,
-                            zoomNamespace: namespace,
                             initialCoverImage: artworkImageCache.cachedImage(for: album.coverArt ?? album.id)
                         )
                         #endif
                     } label: {
                         AlbumCard(album: album)
-                            .cassetteMatchedTransitionSource(id: album.id, in: namespace)
                             .task(id: album.id) {
                                 await artworkImageCache.load(coverArtId: album.coverArt ?? album.id)
                             }

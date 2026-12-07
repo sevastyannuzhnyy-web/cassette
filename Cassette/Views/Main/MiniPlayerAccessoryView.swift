@@ -48,13 +48,10 @@ struct MiniPlayerAccessoryView: View {
         Group {
             if isInline {
                 inlineBar(coverArtId: coverArtId, title: title, artist: artist, audioFormat: audioFormat, isPlaying: isPlaying, isAvailable: isAvailable, isLiveStream: isLiveStream)
-                    .transition(.opacity)
             } else {
                 expandedBar(playerState: playerState, coverArtId: coverArtId, title: title, artist: artist, audioFormat: audioFormat, isPlaying: isPlaying, isAvailable: isAvailable, isLiveStream: isLiveStream)
-                    .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: isInline)
         .offset(x: dragOffset)
         .opacity(1.0 - min(Double(abs(dragOffset)) / 200.0, 0.4))
         .contentShape(Rectangle())

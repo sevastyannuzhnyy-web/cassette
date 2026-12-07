@@ -52,7 +52,10 @@ protocol LibraryServiceProtocol: AnyObject, Sendable {
     func unstar(songIds: [String], albumIds: [String], artistIds: [String]) async throws
     func getStarred2() async throws -> Starred2
     func recentlyAddedAlbums(size: Int) async throws -> [AlbumID3]
+    /// Every album, fresh from the server. A call made while one is already in flight joins it.
     func allAlbums() async throws -> [AlbumID3]
+    /// The last `allAlbums()` result, so the album list can open on it while a fresh one loads.
+    func cachedAllAlbums() async -> [AlbumID3]?
 
     /// One page of the library's songs via search3's empty-query wildcard — Navidrome's only whole-library
     /// song enumeration (there is no dedicated endpoint). Returned in server order; callers page with
@@ -153,6 +156,9 @@ extension LibraryServiceProtocol {
 
     /// Default no-op: a conformer with no scope to cache has nothing to drop.
     func reloadMusicFolderScope() async {}
+
+    /// Default: nothing cached, so the album list waits for `allAlbums()`.
+    func cachedAllAlbums() async -> [AlbumID3]? { nil }
 
     /// Default no-op keeps lightweight offline/test conformers source-compatible.
     func reportPlayback(songId: String, positionMs: Int, state: PlaybackReportState) async {}

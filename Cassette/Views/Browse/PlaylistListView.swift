@@ -9,7 +9,6 @@ import SwiftSonic
 import OSLog
 
 struct PlaylistListView: View {
-    var zoomNamespace: Namespace.ID? = nil
     @Environment(\.appContainer) private var container
     @State private var viewModel: PlaylistListViewModel?
     @State private var showCreateSheet = false
@@ -164,7 +163,6 @@ struct PlaylistListView: View {
             NavigationLink(value: HomeDestination.playlist(playlist)) {
                 OnlinePlaylistRow(
                     playlist: playlist,
-                    namespace: zoomNamespace,
                     onActionCompleted: { Task { await vm.load() } }
                 )
             }
@@ -198,7 +196,6 @@ struct PlaylistListView: View {
                         NavigationLink(value: HomeDestination.playlist(playlist)) {
                             PlaylistGridCell(
                                 playlist: playlist,
-                                zoomNamespace: zoomNamespace,
                                 onActionCompleted: { Task { await vm.load() } }
                             )
                         }
@@ -270,7 +267,6 @@ struct PlaylistListView: View {
 
 private struct OnlinePlaylistRow: View {
     let playlist: Playlist
-    var namespace: Namespace.ID? = nil
     var onActionCompleted: (() -> Void)? = nil
 
     @Environment(\.appContainer) private var container
@@ -281,9 +277,8 @@ private struct OnlinePlaylistRow: View {
     /// downloaded copy on this device.
     @Query private var downloadedMatches: [DownloadedPlaylist]
 
-    init(playlist: Playlist, namespace: Namespace.ID? = nil, onActionCompleted: (() -> Void)? = nil) {
+    init(playlist: Playlist, onActionCompleted: (() -> Void)? = nil) {
         self.playlist = playlist
-        self.namespace = namespace
         self.onActionCompleted = onActionCompleted
         let pid = playlist.id
         _downloadedMatches = Query(filter: #Predicate<DownloadedPlaylist> { $0.playlistId == pid })
@@ -292,7 +287,6 @@ private struct OnlinePlaylistRow: View {
     var body: some View {
         HStack(spacing: CassetteSpacing.m) {
             PlaylistCoverThumbnail(playlistId: playlist.id, serverId: nil, coverArtId: playlist.coverArt ?? playlist.id, title: playlist.name, size: 56)
-                .cassetteMatchedTransitionSource(id: playlist.id, in: namespace)
             VStack(alignment: .leading, spacing: 2) {
                 Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)

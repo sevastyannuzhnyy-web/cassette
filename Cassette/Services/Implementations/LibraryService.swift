@@ -23,6 +23,10 @@ actor LibraryService: LibraryServiceProtocol {
     /// then refreshed only when the user picks a different library.
     private var cachedMusicFolderId: String?
     private var hasResolvedMusicFolderId = false
+    /// The whole album list takes the server seconds to build (hundreds of albums), so it is
+    /// fetched once ahead of time from Home and kept: the album list opens on it, then refreshes.
+    private var allAlbumsCache: [AlbumID3]?
+    private var allAlbumsTask: Task<[AlbumID3], any Error>?
 
     init(
         serverService: any ServerServiceProtocol,
@@ -50,6 +54,8 @@ actor LibraryService: LibraryServiceProtocol {
     /// selection; the client cache is deliberately left alone, since the server has not changed.
     func reloadMusicFolderScope() {
         hasResolvedMusicFolderId = false
+        allAlbumsCache = nil
+        allAlbumsTask = nil
         Logger.library.info("Music folder scope invalidated — will re-read on next request")
     }
 
@@ -141,18 +147,27 @@ actor LibraryService: LibraryServiceProtocol {
     }
 
     func allAlbums() async throws -> [AlbumID3] {
+        if let allAlbumsTask { return try await allAlbumsTask.value }
         Logger.library.info("allAlbums() called")
-        do {
+        let task = Task { () async throws -> [AlbumID3] in
             let scope = await musicFolderScope()
-            let result = try await client().getAlbumList2(type: .alphabeticalByName, size: 500, musicFolderId: scope)
+            return try await client().getAlbumList2(type: .alphabeticalByName, size: 500, musicFolderId: scope)
+        }
+        allAlbumsTask = task
+        do {
+            let result = try await task.value
             Logger.library.info("allAlbums() done — \(result.count, privacy: .public) items")
+            // A library-scope change while this was in flight dropped the task; its result is stale.
+            if allAlbumsTask == task { allAlbumsCache = result; allAlbumsTask = nil }
             return result
         } catch {
+            if allAlbumsTask == task { allAlbumsTask = nil }
             Logger.library.error("allAlbums() getAlbumList2 error: \(String(describing: error), privacy: .public)")
-            Logger.library.error("allAlbums() error type: \(type(of: error), privacy: .public)")
             throw error
         }
     }
+
+    func cachedAllAlbums() -> [AlbumID3]? { allAlbumsCache }
 
     func allSongs(offset: Int, count: Int) async throws -> [Song] {
         // The scope filters server-side; offset/count paging is unchanged by it.
