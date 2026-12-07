@@ -28,7 +28,7 @@ extension View {
             Button("Continue") { onConfirm() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This downloads \(trackCount) tracks to this device. Keep Cassette open until it finishes.")
+            Text("This downloads \(trackCount) tracks to this device. Keep Moozig open until it finishes.")
         }
     }
 }

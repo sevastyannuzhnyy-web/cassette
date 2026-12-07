@@ -102,7 +102,7 @@ struct ReplayGainSettingsSection: View {
         } header: {
             Text("Playback")
         } footer: {
-            Text("When Cassette opens or becomes active while paused, load the queue, song, and position from the same server account. Playback remains paused until you press Play. This setting applies only to this device.")
+            Text("When Moozig opens or becomes active while paused, load the queue, song, and position from the same server account. Playback remains paused until you press Play. This setting applies only to this device.")
         }
     }
 

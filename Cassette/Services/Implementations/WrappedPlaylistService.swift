@@ -9,14 +9,19 @@ import OSLog
 
 // MARK: - PlaylistSyncClient
 
-/// Minimal protocol over the two SwiftSonic calls used by WrappedPlaylistService.
-/// SwiftSonicClient satisfies every requirement via its existing methods (empty conformance below).
+/// Minimal protocol over the SwiftSonic playlist calls used by WrappedPlaylistService and
+/// MoodPlaylistService.
 nonisolated protocol PlaylistSyncClient: Sendable {
     func getPlaylists(username: String?) async throws -> [Playlist]
     func createPlaylist(name: String?, playlistId: String?, songIds: [String]) async throws -> PlaylistWithSongs
+    func renamePlaylist(id: String, to name: String) async throws
 }
 
-extension SwiftSonicClient: PlaylistSyncClient {}
+extension SwiftSonicClient: PlaylistSyncClient {
+    func renamePlaylist(id: String, to name: String) async throws {
+        try await updatePlaylist(id: id, name: name)
+    }
+}
 
 // MARK: - WrappedYearlyPlaylist
 
@@ -38,14 +43,26 @@ nonisolated enum SyncResult: Sendable, Equatable {
 
 // MARK: - WrappedPlaylistService
 
-/// Maintains the annual "Cassette Wrapped <year>" server playlist.
+/// Maintains the annual "Moozig Wrapped <year>" server playlist.
 ///
 /// Runs monthly: computes top 100 tracks for the current year via StatsService,
 /// then replaces the playlist contents atomically via SwiftSonic createPlaylist
 /// replace mode. All persistence is either in UserDefaults (WrappedPreferences)
 /// or on the server — no SwiftData access.
 actor WrappedPlaylistService {
-    nonisolated static let wrappedPlaylistNamePrefix = "Cassette Wrapped "
+    nonisolated static let wrappedPlaylistNamePrefix = "Moozig Wrapped "
+    /// The prefix before the app became Moozig. Playlists under it are still found and renamed in place.
+    nonisolated static let legacyWrappedPlaylistNamePrefix = "Cassette Wrapped "
+
+    nonisolated static func playlistName(year: Int) -> String { wrappedPlaylistNamePrefix + String(year) }
+
+    /// Year of a Wrapped playlist under either name, nil for anything else ("… Wrapped Favourites").
+    nonisolated static func wrappedYear(of name: String) -> Int? {
+        for prefix in [wrappedPlaylistNamePrefix, legacyWrappedPlaylistNamePrefix] where name.hasPrefix(prefix) {
+            return Int(name.dropFirst(prefix.count))
+        }
+        return nil
+    }
 
     private let statsService: StatsService
     private let preferences: WrappedPreferences
@@ -78,7 +95,7 @@ actor WrappedPlaylistService {
 
     // MARK: - Public API
 
-    /// Replaces the annual "Cassette Wrapped <year>" playlist with the top 100
+    /// Replaces the annual "Moozig Wrapped <year>" playlist with the top 100
     /// tracks listened to so far this year. Idempotent within a calendar month:
     /// a second call in the same month returns `.upToDate` without a server round-trip.
     func runYearlyPlaylistSyncIfNeeded(
@@ -159,6 +176,7 @@ actor WrappedPlaylistService {
     }
 
     /// Returns all server playlists whose names match the wrapped prefix, sorted by year descending.
+    /// Ones still under the pre-Moozig name are renamed on the way.
     func fetchYearlyPlaylists(
         serverId: String,
         calendar: Calendar = .current,
@@ -179,13 +197,13 @@ actor WrappedPlaylistService {
             // month marker lets the next cold-start sync recreate it — otherwise the marker keeps
             // the sync from ever running and the playlist stays gone for good.
             reconcileCurrentYearPlaylist(serverId: serverId, livePlaylists: all, calendar: calendar, currentDate: currentDate)
-            return all.compactMap { playlist -> WrappedYearlyPlaylist? in
-                guard playlist.name.hasPrefix(WrappedPlaylistService.wrappedPlaylistNamePrefix),
-                      let year = Int(playlist.name.dropFirst(WrappedPlaylistService.wrappedPlaylistNamePrefix.count))
-                else { return nil }
-                return WrappedYearlyPlaylist(id: playlist.id, year: year, name: playlist.name, coverArtId: playlist.coverArt)
+            var yearly: [WrappedYearlyPlaylist] = []
+            for playlist in all {
+                guard let year = Self.wrappedYear(of: playlist.name) else { continue }
+                let name = await renameIfLegacy(playlist, year: year, client: client)
+                yearly.append(WrappedYearlyPlaylist(id: playlist.id, year: year, name: name, coverArtId: playlist.coverArt))
             }
-            .sorted { $0.year > $1.year }
+            return yearly.sorted { $0.year > $1.year }
         } catch {
             Logger.wrapped.error("[WRAPPED] fetchYearlyPlaylists failed: \(error, privacy: .public)")
             return []
@@ -259,10 +277,29 @@ actor WrappedPlaylistService {
         Logger.wrapped.info("[WRAPPED] \(year, privacy: .public) playlist \(cached, privacy: .public) gone from server — cleared markers so it rebuilds next launch")
     }
 
+    // MARK: - Rename from the pre-Moozig name
+
+    /// Renames a "Cassette Wrapped <year>" playlist to the current name in place — same id, same
+    /// tracks — and returns the name it now has. If the server refuses, the old name stays and the
+    /// rename is retried on the next pass.
+    private func renameIfLegacy(_ playlist: Playlist, year: Int, client: any PlaylistSyncClient) async -> String {
+        guard playlist.name == Self.legacyWrappedPlaylistNamePrefix + String(year) else { return playlist.name }
+        let name = Self.playlistName(year: year)
+        do {
+            try await client.renamePlaylist(id: playlist.id, to: name)
+            Logger.wrapped.info("Renamed '\(playlist.name, privacy: .public)' → '\(name, privacy: .public)' id=\(playlist.id, privacy: .public)")
+            return name
+        } catch {
+            Logger.wrapped.warning("[WRAPPED] rename of \(playlist.id, privacy: .public) failed: \(error, privacy: .public)")
+            return playlist.name
+        }
+    }
+
     // MARK: - Get-or-create annual playlist
 
     private func getOrCreatePlaylist(for year: Int, serverId: String, client: any PlaylistSyncClient) async throws -> String {
-        let name = "Cassette Wrapped \(year)"
+        let name = Self.playlistName(year: year)
+        let legacyName = Self.legacyWrappedPlaylistNamePrefix + String(year)
         // Fetch the live list first and trust the cached id ONLY if it is still on the server.
         // A cached id that points to a deleted playlist (server rebuilt, or the user removed it)
         // would otherwise be handed straight to the replace, which writes into nothing. This is the
@@ -270,11 +307,13 @@ actor WrappedPlaylistService {
         let playlists = try await client.getPlaylists(username: nil)
 
         if let cached = preferences.playlistId(year: year, serverId: serverId),
-           playlists.contains(where: { $0.id == cached }) {
+           let live = playlists.first(where: { $0.id == cached }) {
+            _ = await renameIfLegacy(live, year: year, client: client)
             return cached
         }
 
-        if let existing = playlists.first(where: { $0.name == name }) {
+        if let existing = playlists.first(where: { $0.name == name }) ?? playlists.first(where: { $0.name == legacyName }) {
+            _ = await renameIfLegacy(existing, year: year, client: client)
             preferences.setPlaylistId(existing.id, year: year, serverId: serverId)
             Logger.wrapped.info("Found '\(name, privacy: .public)' id=\(existing.id, privacy: .public)")
             return existing.id
