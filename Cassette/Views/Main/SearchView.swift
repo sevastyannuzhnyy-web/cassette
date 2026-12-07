@@ -86,7 +86,6 @@ struct SearchView: View {
     @Binding var path: NavigationPath
     @Environment(\.appContainer) private var container
     @State private var viewModel: SearchViewModel?
-    @Namespace private var albumZoomNamespace
     @State private var songToAddToPlaylist: DisplayableSong?
 
     init(searchQuery: Binding<String>, path: Binding<NavigationPath>) {
@@ -162,24 +161,13 @@ struct SearchView: View {
                 #if os(macOS)
                 AlbumDetailMacOS(albumId: album.id, albumName: album.name, coverArtId: album.coverArt)
                 #else
-                AlbumDetailView(
-                    album: album,
-                    zoomSourceId: album.id,
-                    zoomNamespace: albumZoomNamespace,
-                    coverArtId: album.coverArt
-                )
+                AlbumDetailView(album: album, coverArtId: album.coverArt)
                 #endif
-            case .albumById(let id, let name, _, let coverArtId, let hasZoomSource):
+            case .albumById(let id, let name, _, let coverArtId, _):
                 #if os(macOS)
                 AlbumDetailMacOS(albumId: id, albumName: name, coverArtId: coverArtId)
                 #else
-                AlbumDetailView(
-                    albumId: id,
-                    albumName: name,
-                    zoomSourceId: hasZoomSource ? id : nil,
-                    zoomNamespace: hasZoomSource ? albumZoomNamespace : nil,
-                    coverArtId: coverArtId
-                )
+                AlbumDetailView(albumId: id, albumName: name, coverArtId: coverArtId)
                 #endif
             case .artist(let artist):
                 #if os(macOS)

@@ -28,9 +28,6 @@ struct HomeView: View {
         _recentDownloadedPlaylists = Query(playlistDescriptor)
     }
 
-    @Namespace private var pinnedZoomNamespace
-    @Namespace private var recentlyAddedZoomNamespace
-    @Namespace private var playlistZoomNamespace
     @State private var viewModel: HomeViewModel?
     @State private var showCreatePlaylist = false
     @State private var navigateToSettings = false
@@ -39,7 +36,8 @@ struct HomeView: View {
     @State private var localPinnedItems: [PinnedItem] = []
     @State private var dropTargetId: String?
     private let recentColumns = [
-        GridItem(.adaptive(minimum: 140, maximum: 180), spacing: CassetteSpacing.m)
+        // Top-aligned: a two-line title must not push its neighbour's cover down off the row line.
+        GridItem(.adaptive(minimum: 140, maximum: 180), spacing: CassetteSpacing.m, alignment: .top)
     ]
     private var pinnedColumns: [GridItem] {
         horizontalSizeClass == .regular
@@ -142,12 +140,8 @@ struct HomeView: View {
                         Label { Text(verbatim: "Настройки") } icon: { Image(systemName: "gear") }
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.title3)
-                        .frame(width: 36, height: 36)
+                    Label("More", systemImage: "ellipsis")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("More")
             }
             #endif
         }
@@ -158,12 +152,7 @@ struct HomeView: View {
         #endif
         #if os(iOS)
         .navigationDestination(for: HomeDestination.self) { destination in
-            HomeDestinationView(
-                destination: destination,
-                pinnedZoomNamespace: pinnedZoomNamespace,
-                recentlyAddedZoomNamespace: recentlyAddedZoomNamespace,
-                playlistZoomNamespace: playlistZoomNamespace
-            )
+            HomeDestinationView(destination: destination)
         }
         #endif
         .onAppear { localPinnedItems = allPinnedItems }
@@ -177,6 +166,14 @@ struct HomeView: View {
             if horizontalSizeClass != .regular { await viewModel?.loadLibraryArtwork() }
             #endif
         }
+        #if os(iOS)
+        // Warms the album list behind the «Альбомы» tile: the server takes seconds to build it,
+        // and the list then opens on it instead of a spinner.
+        .task(id: container?.serverState.libraryLoadKey) {
+            guard horizontalSizeClass != .regular, container?.serverState.isOnline == true else { return }
+            _ = try? await container?.libraryService.allAlbums()
+        }
+        #endif
     }
 
     // MARK: - macOS carousels
@@ -282,7 +279,7 @@ struct HomeView: View {
                 .font(.cassetteHomeSectionTitle)
             LazyVGrid(columns: pinnedColumns, spacing: CassetteSpacing.m) {
                 ForEach(visiblePinnedItems) { item in
-                    HomePinnedCard(item: item, namespace: pinnedZoomNamespace)
+                    HomePinnedCard(item: item)
                         .scaleEffect(dropTargetId == item.id ? 1.05 : 1.0)
                         .animation(.snappy(duration: 0.2), value: dropTargetId)
                         .draggable(item.id)
@@ -380,7 +377,7 @@ struct HomeView: View {
                         LazyVGrid(columns: recentColumns, spacing: CassetteSpacing.m) {
                             ForEach(vm.recentAlbums) { album in
                                 NavigationLink(value: HomeDestination.album(album)) {
-                                    HomeAlbumCell(album: album, namespace: recentlyAddedZoomNamespace)
+                                    HomeAlbumCell(album: album)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -417,7 +414,6 @@ struct HomeView: View {
 
 private struct HomePinnedCard: View {
     let item: PinnedItem
-    let namespace: Namespace.ID
     @Environment(\.appContainer) private var container
     @Environment(\.modelContext) private var modelContext
     @Environment(ArtworkImageCache.self) private var artworkImageCache
@@ -427,11 +423,11 @@ private struct HomePinnedCard: View {
     private var homeNavDestination: HomeDestination {
         switch PinnedItemType(rawValue: item.itemType) {
         case .album:
-            .albumById(id: item.itemId, name: item.displayName, subtitle: item.displaySubtitle, coverArtId: item.coverArtId, hasZoomSource: true)
+            .albumById(id: item.itemId, name: item.displayName, subtitle: item.displaySubtitle, coverArtId: item.coverArtId, hasZoomSource: false)
         case .playlist:
-            .playlistById(id: item.itemId, name: item.displayName, coverArtId: item.coverArtId, hasZoomSource: true)
+            .playlistById(id: item.itemId, name: item.displayName, coverArtId: item.coverArtId, hasZoomSource: false)
         case .none:
-            .albumById(id: item.itemId, name: item.displayName, subtitle: item.displaySubtitle, coverArtId: item.coverArtId, hasZoomSource: true)
+            .albumById(id: item.itemId, name: item.displayName, subtitle: item.displaySubtitle, coverArtId: item.coverArtId, hasZoomSource: false)
         }
     }
 
@@ -448,7 +444,6 @@ private struct HomePinnedCard: View {
                     }
                 }
                 .aspectRatio(1, contentMode: .fit)
-                .cassetteMatchedTransitionSource(id: item.itemId, in: namespace)
                 Text(item.displayName)
                     .font(.cassetteCaption)
                     .fontWeight(.semibold)
@@ -647,7 +642,7 @@ private struct EqualWidthRow: Layout {
 
 private extension Font {
     /// Заголовки музыки на Главной крупнее подписей разделов: экран про обложки, не про навигацию.
-    static let cassetteHomeSectionTitle = Font.system(.title3, design: .rounded, weight: .bold)
+    static let cassetteHomeSectionTitle = Font.system(.title3, weight: .bold)
 }
 
 // MARK: - HomeDownloadedItemCard
@@ -675,7 +670,7 @@ private struct HomeDownloadedItemCard: View {
                 Text(item.name)
                     .font(.cassetteCaption)
                     .fontWeight(.semibold)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !item.subtitle.isEmpty {
@@ -749,7 +744,6 @@ private nonisolated struct DownloadedItem: Identifiable, Sendable {
 
 private struct HomeAlbumCell: View {
     let album: AlbumID3
-    let namespace: Namespace.ID
 
     @Environment(\.appContainer) private var container
     @Environment(ArtworkImageCache.self) private var artworkImageCache
@@ -763,11 +757,10 @@ private struct HomeAlbumCell: View {
                     .cassetteCoverStyle(cornerRadius: CassetteCornerRadius.standard)
             }
             .aspectRatio(1, contentMode: .fit)
-            .cassetteMatchedTransitionSource(id: album.id, in: namespace)
             Text(album.name)
                 .font(.cassetteCaption)
                 .fontWeight(.semibold)
-                .lineLimit(1)
+                .lineLimit(2)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let artist = album.artist {

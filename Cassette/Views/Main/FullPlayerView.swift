@@ -237,7 +237,7 @@ struct FullPlayerView: View {
     /// duplicated). On the player surface the queue collapses to zero height, so the surfaces `ZStack`
     /// shrinks to the cover+title cluster and the controls rise to sit right under the title, with the slack
     /// collecting in a trailing Spacer at the bottom. On the queue surface the queue fills, dropping the same
-    /// controls to the bottom. The whole layout (cover fly + crossfade + the controls gliding to their new
+    /// controls to the bottom. The whole layout (cover fly + content swap + the controls gliding to their new
     /// spot) animates on one spring keyed to `surface`.
     ///
     /// macOS: unchanged — only the two surfaces live here; the controls stay in the bottom safe-area inset
@@ -264,8 +264,9 @@ struct FullPlayerView: View {
 
                 // The slot: the cover by default; lyrics or the queue fill it and push the controls down.
                 ZStack {
-                    // Content branches crossfade (lyrics / queue body). The cover is NOT in this if/else — it
-                    // is hoisted below so it never follows a branch's removal (which sent it off-screen).
+                    // Content branches swap in place (lyrics / queue body), no crossfade: two surfaces never show
+                    // through each other. The cover is NOT in this if/else — it is hoisted below so it never
+                    // follows a branch's removal (which sent it off-screen).
                     if showLyrics, let lyricsVM = lyricsViewModel {
                         LyricsView(viewModel: lyricsVM)
                             .frame(maxWidth: .infinity)
@@ -282,16 +283,16 @@ struct FullPlayerView: View {
                                     endPoint: .bottom
                                 )
                             )
-                            .transition(.opacity)
+                            .transition(.identity)
                     } else if showingQueue {
                         flowingQueueContent(playerState)
-                            .transition(.opacity)
+                            .transition(.identity)
                     }
 
                     // HOISTED cover: present in BOTH player and queue (removed only for lyrics), so toggling the
                     // queue never removes it — it FLIES via matchedGeometry between the big player square
                     // (source when !queue) and the queue header's collapsed cover anchor (source when queue),
-                    // with no off-screen detour or pop. `.transition(.opacity)` is ONLY for the lyrics show/hide.
+                    // with no off-screen detour or pop. Its insertion/removal is only for the lyrics show/hide.
                     // Hit testing (cover swipe-to-skip) is off while the queue is up, so the flown cover does
                     // not intercept the list's scroll/reorder gestures.
                     if !showLyrics {
@@ -302,7 +303,7 @@ struct FullPlayerView: View {
                             // the earlier overflow was the greedy frame's unbounded ideal width — proven by
                             // df4b251, where negative padding alone still overflowed — not ignoresSafeArea.
                             .ignoresSafeArea(.container, edges: .top)
-                            .transition(.opacity)
+                            .transition(.identity)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -577,7 +578,7 @@ struct FullPlayerView: View {
                                 endPoint: .bottom
                             )
                         )
-                        .transition(.opacity)
+                        .transition(.identity)
                 } else {
                     Color.clear
                         .aspectRatio(1, contentMode: .fit)
@@ -597,7 +598,7 @@ struct FullPlayerView: View {
                         .morphCover(!reduceMotion, in: morphNS, isSource: !isQueueVisible(playerState))
                         .scaleEffect(isPlaying ? 1.0 : 0.92)
                         .animation(.smooth(duration: 0.45), value: isPlaying)
-                        .transition(.opacity)
+                        .transition(.identity)
                         .trackSkipSwipe(playerState: playerState)
                         .padding(.horizontal, coverHPadding)
                 }
