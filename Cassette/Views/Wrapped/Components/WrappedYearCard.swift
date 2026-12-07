@@ -23,12 +23,12 @@ struct WrappedYearCard: View {
                     #if os(macOS)
                     PlaylistDetailMacOS(
                         playlistId: pid,
-                        name: "Cassette Wrapped \(yearString)"
+                        name: "Moozig Wrapped \(yearString)"
                     )
                     #else
                     PlaylistDetailView(
                         playlistId: pid,
-                        name: "Cassette Wrapped \(yearString)"
+                        name: "Moozig Wrapped \(yearString)"
                     )
                     #endif
                 } label: {
@@ -60,7 +60,7 @@ struct WrappedYearCard: View {
     private var overlayContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Cassette Wrapped")
+                Text("Moozig Wrapped")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
@@ -102,12 +102,12 @@ struct WrappedYearCard: View {
         } else if let first = firstTrack {
             Text("Your year started with \(first.title)")
         } else {
-            Text("Cassette Wrapped \(yearString)")
+            Text("Moozig Wrapped \(yearString)")
         }
     }
 
     private var accessibilityLabel: String {
-        var label = String(localized: "Cassette Wrapped \(yearString)")
+        var label = String(localized: "Moozig Wrapped \(yearString)")
         if let first = firstTrack, let last = lastTrack, first.trackId != last.trackId {
             label += ". " + String(localized: "Started with \(first.title) · Ended with \(last.title)")
         } else if let first = firstTrack {

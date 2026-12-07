@@ -31,22 +31,22 @@
         }
       }
     },
-    "Open Cassette" : {
+    "Open Moozig" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открой Cassette"
+            "value" : "Открой Moozig"
           }
         }
       }
     },
-    "Open Cassette to get started" : {
+    "Open Moozig to get started" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открой Cassette и включи музыку"
+            "value" : "Открой Moozig и включи музыку"
           }
         }
       }
@@ -61,12 +61,12 @@
         }
       }
     },
-    "Pin albums or playlists in Cassette" : {
+    "Pin albums or playlists in Moozig" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Закрепи альбомы или плейлисты в Cassette"
+            "value" : "Закрепи альбомы или плейлисты в Moozig"
           }
         }
       }

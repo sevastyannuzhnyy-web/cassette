@@ -96,7 +96,7 @@ private struct GeneralSettingsTab: View {
             } header: {
                 Text("Appearance")
             } footer: {
-                Text("Cassette uses your system appearance setting. Per-app theme override is planned for a future release.")
+                Text("Moozig uses your system appearance setting. Per-app theme override is planned for a future release.")
             }
         }
         .formStyle(.grouped)
@@ -237,7 +237,7 @@ private struct AboutSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("Cassette") {
+            Section("Moozig") {
                 LabeledContent("Version") {
                     Text("\(appVersion) (\(buildNumber))")
                         .foregroundStyle(.secondary)

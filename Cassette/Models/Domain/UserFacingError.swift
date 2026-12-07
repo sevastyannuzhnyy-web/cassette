@@ -61,8 +61,8 @@ nonisolated enum UserFacingError: LocalizedError, Identifiable, Sendable {
         case .notFound: String(localized: "This isn't on your server anymore.")
         case .notAuthorized: String(localized: "Your account isn't allowed to do this.")
         case .trialExpired: String(localized: "Your server's trial period has ended.")
-        case .incompatibleServer: String(localized: "Your server replied with something Cassette couldn't read.")
-        case .rateLimited: String(localized: "Your server is asking Cassette to slow down.")
+        case .incompatibleServer: String(localized: "Your server replied with something Moozig couldn't read.")
+        case .rateLimited: String(localized: "Your server is asking Moozig to slow down.")
         case .serverError: String(localized: "Your server ran into an error.")
         case .insecureRedirect: String(localized: "Your server redirected to another address.")
         case .unexpected: String(localized: "Something went wrong.")
@@ -85,7 +85,7 @@ nonisolated enum UserFacingError: LocalizedError, Identifiable, Sendable {
         case .incompatibleServer: String(localized: "It may not be a Subsonic server, or it may implement only part of the API.")
         case .rateLimited: String(localized: "Wait a moment and try again.")
         case .serverError: String(localized: "Check your server's logs, then try again.")
-        case .insecureRedirect: String(localized: "Cassette blocked it. Check your reverse proxy configuration.")
+        case .insecureRedirect: String(localized: "Moozig blocked it. Check your reverse proxy configuration.")
         case .unexpected: nil
         }
     }

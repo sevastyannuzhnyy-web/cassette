@@ -69,7 +69,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Закреп Cassette</string>
+			<string>Закреп Moozig</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.seva.cassette.pin-ref</string>
 		</dict>
@@ -79,7 +79,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Закреп рейки Cassette</string>
+			<string>Закреп рейки Moozig</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.seva.cassette.rail-pin</string>
 		</dict>

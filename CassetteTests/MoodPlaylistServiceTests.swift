@@ -41,6 +41,7 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
     private let lock = NSLock()
     private var _replacements: [(playlistId: String, songIds: [String])] = []
     private var _created: [String] = []
+    private var _renames: [(id: String, name: String)] = []
     var existing: [Playlist] = []
     var failWrites = false
     /// Emulates a server that accepts the call but stores none of the ids — the failure mode a
@@ -49,6 +50,7 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
 
     var replacements: [(playlistId: String, songIds: [String])] { lock.withLock { _replacements } }
     var created: [String] { lock.withLock { _created } }
+    var renames: [(id: String, name: String)] { lock.withLock { _renames } }
 
     func getPlaylists(username: String?) async throws -> [Playlist] { existing }
 
@@ -59,10 +61,17 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
             if playlistId == nil { _created.append(name ?? "?") } else { _replacements.append((id, songIds)) }
         }
         let stored = storesNothing ? 0 : songIds.count
+        // Replace mode answers with the playlist's current name, as a server does.
+        let storedName = name ?? existing.first(where: { $0.id == id })?.name ?? ""
         return try JSONDecoder().decode(
             PlaylistWithSongs.self,
-            from: Data(#"{"id":"\#(id)","name":"\#(name ?? "")","songCount":\#(stored),"duration":0}"#.utf8)
+            from: Data(#"{"id":"\#(id)","name":"\#(storedName)","songCount":\#(stored),"duration":0}"#.utf8)
         )
+    }
+
+    func renamePlaylist(id: String, to name: String) async throws {
+        if failWrites { throw URLError(.badServerResponse) }
+        lock.withLock { _renames.append((id, name)) }
     }
 }
 
@@ -284,6 +293,41 @@ struct MoodPlaylistServiceTests {
 
         #expect(h.playlists.created.isEmpty, "reinstalling must not leave a second copy of each playlist")
         #expect(h.playlists.replacements.allSatisfy { $0.playlistId.hasPrefix("existing-") })
+    }
+
+    @Test("a pre-Moozig playlist is found by its old name and renamed in place, not duplicated")
+    func legacyPlaylistIsRenamedInPlace() async throws {
+        let h = try Harness()
+        h.playlists.existing = try Mood.allCases.map { mood in
+            try JSONDecoder().decode(
+                Playlist.self,
+                from: Data(#"{"id":"old-\#(mood.rawValue)","name":"\#(mood.legacyPlaylistName)","songCount":0,"duration":0}"#.utf8)
+            )
+        }
+
+        _ = await h.service.runWeeklySyncIfNeeded(serverId: h.serverId, calendar: utc, currentDate: wednesday)
+
+        #expect(h.playlists.created.isEmpty)
+        #expect(Set(h.playlists.replacements.map(\.playlistId)) == Set(Mood.allCases.map { "old-\($0.rawValue)" }))
+        #expect(Set(h.playlists.renames.map(\.id)) == Set(Mood.allCases.map { "old-\($0.rawValue)" }))
+        #expect(Set(h.playlists.renames.map(\.name)) == Set(Mood.allCases.map(\.playlistName)))
+    }
+
+    @Test("a cached playlist still under the pre-Moozig name is renamed on its next refresh")
+    func cachedLegacyPlaylistIsRenamed() async throws {
+        let h = try Harness()
+        h.playlists.existing = [try JSONDecoder().decode(
+            Playlist.self,
+            from: Data(#"{"id":"old-night","name":"\#(Mood.night.legacyPlaylistName)","songCount":0,"duration":0}"#.utf8)
+        )]
+        h.preferences.setPlaylistId("old-night", mood: .night, serverId: h.serverId)
+
+        _ = await h.service.runWeeklySyncIfNeeded(serverId: h.serverId, calendar: utc, currentDate: wednesday)
+
+        // Only the legacy one is renamed; the four created fresh already carry the new name.
+        #expect(h.playlists.renames.map(\.id) == ["old-night"])
+        #expect(h.playlists.renames.map(\.name) == [Mood.night.playlistName])
+        #expect(!h.playlists.created.contains(Mood.night.playlistName))
     }
 
     @Test("no AudioMuse configured means the feature is simply absent")

@@ -109,7 +109,7 @@ struct SettingsView: View {
     private func aboutSection() -> some View {
         Section("About") {
             LabeledContent {
-                Text("Cassette")
+                Text("Moozig")
             } label: {
                 Label {
                     Text("App")

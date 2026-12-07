@@ -21,7 +21,7 @@ struct SupportersSection: View {
                 Text("Supporters")
                     .accessibilityAddTraits(.isHeader)
             } footer: {
-                Text("Thank you to everyone who supports Cassette on Ko-fi. Only public supporters are listed.")
+                Text("Thank you to everyone who supports Moozig on Ko-fi. Only public supporters are listed.")
             }
         }
     }
