@@ -14,7 +14,7 @@ import SwiftSonic
 nonisolated enum PlaylistKind: String, CaseIterable, Sendable, Identifiable, Codable {
     /// The five weekly mood playlists maintained by ``MoodPlaylistService``.
     case moods
-    /// The annual "Cassette Wrapped <year>" playlist.
+    /// The annual "Moozig Wrapped <year>" playlist.
     case wrapped
     /// The virtual per-artist best-of derived from the user's stars. See ``ArtistBestOf``.
     case artistBestOf
@@ -30,7 +30,7 @@ nonisolated enum PlaylistKind: String, CaseIterable, Sendable, Identifiable, Cod
     var title: String.LocalizationValue {
         switch self {
         case .moods:        return "Mood Playlists"
-        case .wrapped:      return "Cassette Wrapped"
+        case .wrapped:      return "Moozig Wrapped"
         case .artistBestOf: return "Best Of Artists"
         case .userCreated:  return "My Playlists"
         }
@@ -99,36 +99,30 @@ nonisolated struct PlaylistClassifier: Sendable {
     /// playlists are not, and without it every generated playlist would read as the user's own
     /// until the next weekly sync. It is the same signal the two generators already use to find
     /// their own playlists again — a non-localised, brand-namespaced prefix the app writes itself —
-    /// so the only false positive is a playlist the user named "Cassette · …" by hand.
+    /// so the only false positive is a playlist the user named "Moozig · …" by hand. The pre-Moozig
+    /// "Cassette …" names count too, until the sync renames them.
     func kind(of playlist: Playlist) -> PlaylistKind {
         if moodPlaylistIds.contains(playlist.id) { return .moods }
-        if playlist.name.hasPrefix(Mood.playlistPrefix) { return .moods }
-        if isWrapped(playlist.name) { return .wrapped }
+        if playlist.name.hasPrefix(Mood.playlistPrefix) || playlist.name.hasPrefix(Mood.legacyPlaylistPrefix) { return .moods }
+        // A parseable year after the prefix, matching `fetchYearlyPlaylists`, so a playlist called
+        // "Moozig Wrapped Favourites" stays the user's.
+        if WrappedPlaylistService.wrappedYear(of: playlist.name) != nil { return .wrapped }
         return .userCreated
-    }
-
-    /// Requires a parseable year after the prefix, matching `fetchYearlyPlaylists` — so a playlist
-    /// called "Cassette Wrapped Favourites" stays the user's.
-    private func isWrapped(_ name: String) -> Bool {
-        let prefix = WrappedPlaylistService.wrappedPlaylistNamePrefix
-        guard name.hasPrefix(prefix) else { return false }
-        return Int(name.dropFirst(prefix.count)) != nil
     }
 }
 
 // MARK: - Display name
 
-/// Имя плейлиста для показа. Плейлисты, которые Cassette сама ведёт на сервере, называются
-/// по-английски: по этому имени их находят синхронизация и ``PlaylistClassifier``, поэтому
-/// на сервере оно не меняется, а переводится только при показе.
+/// Имя плейлиста для показа. Плейлисты, которые Moozig сам ведёт на сервере, называются
+/// по-английски (по имени их находят синхронизация и ``PlaylistClassifier``) и переводятся
+/// только при показе. Старое «Cassette …» до переименования на сервере показывается новым.
 nonisolated enum PlaylistDisplayName {
     static func of(_ name: String) -> String {
-        if let mood = Mood.allCases.first(where: { $0.playlistName == name }) {
+        if let mood = Mood.allCases.first(where: { $0.playlistName == name || $0.legacyPlaylistName == name }) {
             return Mood.playlistPrefix + String(localized: mood.title)
         }
-        let prefix = WrappedPlaylistService.wrappedPlaylistNamePrefix
-        if name.hasPrefix(prefix), let year = Int(name.dropFirst(prefix.count)) {
-            return String(localized: "Cassette Wrapped \(String(year))")
+        if let year = WrappedPlaylistService.wrappedYear(of: name) {
+            return String(localized: "Moozig Wrapped \(String(year))")
         }
         return name
     }

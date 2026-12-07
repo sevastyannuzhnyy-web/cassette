@@ -958,12 +958,12 @@
         }
       }
     },
-    "AudioMuse-AI analyses how your music actually sounds, which lets Cassette build a playlist for a mood rather than for a tag." : {
+    "AudioMuse-AI analyses how your music actually sounds, which lets Moozig build a playlist for a mood rather than for a tag." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AudioMuse-AI слушает, как звучит музыка, и Cassette собирает плейлист под настроение, а не по тегам."
+            "value" : "AudioMuse-AI слушает, как звучит музыка, и Moozig собирает плейлист под настроение, а не по тегам."
           }
         }
       }
@@ -1138,62 +1138,62 @@
         }
       }
     },
-    "Cassette" : {
+    "Moozig" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cassette"
+            "value" : "Moozig"
           }
         }
       }
     },
-    "Cassette Wrapped" : {
+    "Moozig Wrapped" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Итоги Cassette"
+            "value" : "Итоги Moozig"
           }
         }
       }
     },
-    "Cassette Wrapped %@" : {
+    "Moozig Wrapped %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Итоги Cassette %@"
+            "value" : "Итоги Moozig %@"
           }
         }
       }
     },
-    "Cassette blocked it. Check your reverse proxy configuration." : {
+    "Moozig blocked it. Check your reverse proxy configuration." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cassette это заблокировал. Проверь настройки обратного прокси."
+            "value" : "Moozig это заблокировал. Проверь настройки обратного прокси."
           }
         }
       }
     },
-    "Cassette is free, forever." : {
+    "Moozig is free, forever." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cassette бесплатен навсегда."
+            "value" : "Moozig бесплатен навсегда."
           }
         }
       }
     },
-    "Cassette uses your system appearance setting. Per-app theme override is planned for a future release." : {
+    "Moozig uses your system appearance setting. Per-app theme override is planned for a future release." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cassette следует оформлению системы. Своя тема для приложения появится позже."
+            "value" : "Moozig следует оформлению системы. Своя тема для приложения появится позже."
           }
         }
       }
@@ -3082,12 +3082,12 @@
         }
       }
     },
-    "ListenBrainz is an open-source music scrobbling and recommendation service by the MetaBrainz Foundation. Cassette can submit your listening history and surface personalized fresh releases and similar artists." : {
+    "ListenBrainz is an open-source music scrobbling and recommendation service by the MetaBrainz Foundation. Moozig can submit your listening history and surface personalized fresh releases and similar artists." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ListenBrainz: открытый сервис скробблинга и рекомендаций от MetaBrainz Foundation. Cassette может отправлять туда историю прослушиваний и показывать новинки и похожих исполнителей под тебя."
+            "value" : "ListenBrainz: открытый сервис скробблинга и рекомендаций от MetaBrainz Foundation. Moozig может отправлять туда историю прослушиваний и показывать новинки и похожих исполнителей под тебя."
           }
         }
       }
@@ -3293,12 +3293,12 @@
         }
       }
     },
-    "Mood playlists refresh once a week, from Wednesday onwards, the next time you open Cassette." : {
+    "Mood playlists refresh once a week, from Wednesday onwards, the next time you open Moozig." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Плейлисты настроений обновляются раз в неделю: начиная со среды, при следующем запуске Cassette."
+            "value" : "Плейлисты настроений обновляются раз в неделю: начиная со среды, при следующем запуске Moozig."
           }
         }
       }
@@ -5370,12 +5370,12 @@
         }
       }
     },
-    "Thank you to everyone who supports Cassette on Ko-fi. Only public supporters are listed." : {
+    "Thank you to everyone who supports Moozig on Ko-fi. Only public supporters are listed." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Спасибо всем, кто поддерживает Cassette на Ko-fi. Здесь только те, кто открыл своё имя."
+            "value" : "Спасибо всем, кто поддерживает Moozig на Ko-fi. Здесь только те, кто открыл своё имя."
           }
         }
       }
@@ -5694,7 +5694,7 @@
         }
       }
     },
-    "This downloads %lld tracks to this device. Keep Cassette open until it finishes." : {
+    "This downloads %lld tracks to this device. Keep Moozig open until it finishes." : {
       "localizations" : {
         "ru" : {
           "variations" : {
@@ -5702,25 +5702,25 @@
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "На устройство скачаются %lld песни. Не закрывай Cassette до конца."
+                  "value" : "На устройство скачаются %lld песни. Не закрывай Moozig до конца."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "На устройство скачается %lld песен. Не закрывай Cassette до конца."
+                  "value" : "На устройство скачается %lld песен. Не закрывай Moozig до конца."
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "На устройство скачается %lld песня. Не закрывай Cassette до конца."
+                  "value" : "На устройство скачается %lld песня. Не закрывай Moozig до конца."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "На устройство скачается %lld песни. Не закрывай Cassette до конца."
+                  "value" : "На устройство скачается %lld песни. Не закрывай Moozig до конца."
                 }
               }
             }
@@ -5768,13 +5768,13 @@
         }
       }
     },
-    "This radio uses an unsupported audio format. Cassette can play MP3 and AAC live streams currently." : {
+    "This radio uses an unsupported audio format. Moozig can play MP3 and AAC live streams currently." : {
       "extractionState" : "manual",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Это радио вещает в неподдерживаемом формате. Cassette играет потоки MP3 и AAC."
+            "value" : "Это радио вещает в неподдерживаемом формате. Moozig играет потоки MP3 и AAC."
           }
         }
       }
@@ -6498,12 +6498,12 @@
         }
       }
     },
-    "When Cassette opens or becomes active while paused, load the queue, song, and position from the same server account. Playback remains paused until you press Play. This setting applies only to this device." : {
+    "When Moozig opens or becomes active while paused, load the queue, song, and position from the same server account. Playback remains paused until you press Play. This setting applies only to this device." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Когда Cassette открывается на паузе, он берёт очередь, песню и позицию из того же аккаунта на сервере. Музыка не заиграет, пока не нажмёшь «Слушать». Настройка только для этого устройства."
+            "value" : "Когда Moozig открывается на паузе, он берёт очередь, песню и позицию из того же аккаунта на сервере. Музыка не заиграет, пока не нажмёшь «Слушать». Настройка только для этого устройства."
           }
         }
       }
@@ -6738,12 +6738,12 @@
         }
       }
     },
-    "Your server is asking Cassette to slow down." : {
+    "Your server is asking Moozig to slow down." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер просит Cassette не спешить."
+            "value" : "Сервер просит Moozig не спешить."
           }
         }
       }
@@ -6768,12 +6768,12 @@
         }
       }
     },
-    "Your server replied with something Cassette couldn't read." : {
+    "Your server replied with something Moozig couldn't read." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер прислал ответ, который Cassette не понял."
+            "value" : "Сервер прислал ответ, который Moozig не понял."
           }
         }
       }

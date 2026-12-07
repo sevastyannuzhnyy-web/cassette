@@ -59,7 +59,7 @@ struct AudioMuseSettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            Text("AudioMuse-AI analyses how your music actually sounds, which lets Cassette build a playlist for a mood rather than for a tag.")
+            Text("AudioMuse-AI analyses how your music actually sounds, which lets Moozig build a playlist for a mood rather than for a tag.")
                 .font(.cassetteCaption)
                 .foregroundStyle(.secondary)
             // Said up front, because the moods appear whether or not the user connects anything, and
@@ -152,7 +152,7 @@ struct AudioMuseSettingsView: View {
         } footer: {
             // Not "every Wednesday": iOS decides when background work runs, so the honest promise is
             // the weekday it targets plus the fact that opening the app catches up.
-            Text("Mood playlists refresh once a week, from Wednesday onwards, the next time you open Cassette.")
+            Text("Mood playlists refresh once a week, from Wednesday onwards, the next time you open Moozig.")
         }
         .alert("Disconnect AudioMuse?", isPresented: $showDisconnectAlert) {
             Button("Disconnect", role: .destructive) { Task { await disconnect() } }

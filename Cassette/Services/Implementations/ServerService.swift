@@ -261,6 +261,7 @@ actor ServerService: ServerServiceProtocol {
                 // Fixed on purpose. `c=` goes out on every request and Navidrome keys a player
                 // entry on (user, client): a per-install name would create one permanent entry
                 // per device and per reinstall, with orphaned transcoding profiles each time.
+                // Stays "Cassette" after the Moozig rename for the same reason: the existing entry keeps its profile.
                 clientName: "Cassette"
             ),
             transport: transport,

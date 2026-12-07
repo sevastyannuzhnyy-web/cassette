@@ -605,7 +605,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Cassette/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Cassette;
+				INFOPLIST_KEY_CFBundleDisplayName = Moozig;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы снять обложку для плейлиста.";
@@ -674,7 +674,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Cassette/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Cassette;
+				INFOPLIST_KEY_CFBundleDisplayName = Moozig;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы снять обложку для плейлиста.";

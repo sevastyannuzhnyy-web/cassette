@@ -26,8 +26,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         Task { @MainActor in
             guard let container = await AppContainer.launched() else {
                 Logger.carPlay.error("Shared container unavailable — CarPlay stops here")
-                let item = CPListItem(text: "Cassette недоступен", detailText: "Открой приложение на iPhone")
-                let template = CPListTemplate(title: "Cassette", sections: [CPListSection(items: [item])])
+                let item = CPListItem(text: "Moozig недоступен", detailText: "Открой приложение на iPhone")
+                let template = CPListTemplate(title: "Moozig", sections: [CPListSection(items: [item])])
                 interfaceController.setRootTemplate(template, animated: false, completion: nil)
                 return
             }

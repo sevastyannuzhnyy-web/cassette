@@ -24,7 +24,7 @@ struct PinnedMediumView: View {
 
             if entry.items.isEmpty {
                 Spacer(minLength: 0)
-                Text("Pin albums or playlists in Cassette")
+                Text("Pin albums or playlists in Moozig")
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(.white.opacity(0.8))
                     .multilineTextAlignment(.leading)

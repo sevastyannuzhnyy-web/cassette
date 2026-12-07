@@ -27,7 +27,7 @@ struct KofiSupportSection: View {
 
     private var content: some View {
         VStack(spacing: 2) {
-            Text("Cassette is free, forever.")
+            Text("Moozig is free, forever.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -33,10 +33,13 @@ struct PlaylistClassifierTests {
         }
     }
 
-    @Test("Cassette Wrapped is its own kind when a year follows the prefix")
+    @Test("Moozig Wrapped is its own kind when a year follows the prefix")
     func wrappedNeedsAYear() {
         let classifier = PlaylistClassifier(moodPlaylistIds: [])
+        #expect(classifier.kind(of: playlist(id: "w0", name: "Moozig Wrapped 2026")) == .wrapped)
+        // The pre-Moozig name still counts until the sync renames it.
         #expect(classifier.kind(of: playlist(id: "w1", name: "Cassette Wrapped 2025")) == .wrapped)
+        #expect(classifier.kind(of: playlist(id: "m1", name: Mood.night.legacyPlaylistName)) == .moods)
         // No parseable year: this is something the user made, not a generated playlist.
         #expect(classifier.kind(of: playlist(id: "w2", name: "Cassette Wrapped Favourites")) == .userCreated)
     }
