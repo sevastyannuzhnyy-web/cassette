@@ -1007,7 +1007,7 @@ final class WaveModel {
 
 extension WaveTrack {
     /// Песня плеера как трек волны, когда её нет среди пришедших с сервера: без координат и «почему».
-    init(song: DisplayableSong) {
+    nonisolated init(song: DisplayableSong) {
         self.init(id: song.id, title: song.title, artist: song.artist ?? "", album: song.albumName ?? "",
                   albumId: song.albumId ?? "", coverArt: song.coverArtId ?? song.albumId ?? song.id, duration: Int(song.duration),
                   x: 0, y: 0, energySource: .audiomuse, isNew: false, why: "")
