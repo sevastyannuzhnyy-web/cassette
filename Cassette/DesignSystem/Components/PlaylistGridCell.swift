@@ -14,7 +14,6 @@ import OSLog
 /// change how the screen looks, not what you can do on it.
 struct PlaylistGridCell: View {
     let playlist: Playlist
-    var zoomNamespace: Namespace.ID? = nil
     var onActionCompleted: (() -> Void)? = nil
 
     @Environment(\.appContainer) private var container
@@ -24,9 +23,8 @@ struct PlaylistGridCell: View {
     /// Drives the delete dialog's "playlist only / + downloads" choice.
     @Query private var downloadedMatches: [DownloadedPlaylist]
 
-    init(playlist: Playlist, zoomNamespace: Namespace.ID? = nil, onActionCompleted: (() -> Void)? = nil) {
+    init(playlist: Playlist, onActionCompleted: (() -> Void)? = nil) {
         self.playlist = playlist
-        self.zoomNamespace = zoomNamespace
         self.onActionCompleted = onActionCompleted
         let pid = playlist.id
         _downloadedMatches = Query(filter: #Predicate<DownloadedPlaylist> { $0.playlistId == pid })
@@ -44,7 +42,6 @@ struct PlaylistGridCell: View {
                 )
             }
             .aspectRatio(1, contentMode: .fit)
-            .cassetteMatchedTransitionSource(id: playlist.id, in: zoomNamespace)
 
             Text(PlaylistDisplayName.of(playlist.name))
                 .font(.cassetteCellTitle)

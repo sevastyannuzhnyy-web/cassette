@@ -20,15 +20,17 @@ struct SettingsView: View {
         }
         .cassetteContentWidth()
         .navigationTitle("Settings")
+        // Built in onAppear, not the task: the form is then there from the first frame of the push
+        // instead of a spinner the content later replaces.
+        .onAppear {
+            guard downloadsVM == nil, let container else { return }
+            downloadsVM = DownloadsViewModel(
+                modelContainer: container.modelContainer,
+                downloadService: container.downloadService,
+                serverState: container.serverState
+            )
+        }
         .task {
-            guard let container else { return }
-            if downloadsVM == nil {
-                downloadsVM = DownloadsViewModel(
-                    modelContainer: container.modelContainer,
-                    downloadService: container.downloadService,
-                    serverState: container.serverState
-                )
-            }
             await downloadsVM?.loadData()
         }
     }
@@ -159,6 +161,35 @@ struct SettingsIcon: View {
     }
 }
 
+/// Spinner in a `SettingsIcon`'s slot, so a row's title does not move while its action runs.
+struct SettingsProgressIcon: View {
+    var body: some View {
+        ProgressView()
+            .controlSize(.small)
+            .frame(width: 28, height: 28)
+    }
+}
+
+/// Label of a destructive action row: red icon, a spinner in its place while the action runs, so the
+/// title does not move.
+struct SettingsActionLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let isWorking: Bool
+
+    var body: some View {
+        Label {
+            Text(isWorking ? "Clearing…" : title)
+        } icon: {
+            if isWorking {
+                SettingsProgressIcon()
+            } else {
+                SettingsIcon(systemImage: systemImage, color: .red)
+            }
+        }
+    }
+}
+
 // MARK: - Cache section
 
 struct CacheSectionView: View {
@@ -245,24 +276,14 @@ struct CacheSectionView: View {
             Button(role: .destructive) {
                 Task { await clearCache() }
             } label: {
-                if isClearing {
-                    // Same Label layout as the idle row, so the title does not jump left while clearing.
-                    Label { Text("Clearing…") } icon: { ProgressView().controlSize(.small) }
-                } else {
-                    Label("Clear cache", systemImage: "trash.fill")
-                }
+                SettingsActionLabel(title: "Clear cache", systemImage: "trash.fill", isWorking: isClearing)
             }
             .disabled(isClearing || (usedBytes == 0 && trackCount == 0))
 
             Button(role: .destructive) {
                 Task { await clearArtworkCache() }
             } label: {
-                if isClearingArtwork {
-                    // Same Label layout as the idle row, so the title does not jump left while clearing.
-                    Label { Text("Clearing…") } icon: { ProgressView().controlSize(.small) }
-                } else {
-                    Label("Clear artwork cache", systemImage: "photo.badge.arrow.down")
-                }
+                SettingsActionLabel(title: "Clear artwork cache", systemImage: "photo.badge.arrow.down", isWorking: isClearingArtwork)
             }
             .disabled(isClearingArtwork)
 
@@ -434,12 +455,7 @@ struct DownloadsSectionView: View {
             Button(role: .destructive) {
                 Task { await vm.clearAll() }
             } label: {
-                if vm.isClearingAll {
-                    // Same Label layout as the idle row, so the title does not jump left while clearing.
-                    Label { Text("Clearing…") } icon: { ProgressView().controlSize(.small) }
-                } else {
-                    Label("Clear all downloads", systemImage: "trash.fill")
-                }
+                SettingsActionLabel(title: "Clear all downloads", systemImage: "trash.fill", isWorking: vm.isClearingAll)
             }
             .disabled(vm.isClearingAll || (vm.displayAlbums.isEmpty && vm.downloadedPlaylists.isEmpty))
 

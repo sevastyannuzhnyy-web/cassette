@@ -27,7 +27,6 @@ struct OnboardingExternalProvidersStepView: View {
                         Group {
                             if let vm {
                                 providersContent(vm: vm)
-                                    .transition(.opacity.animation(.easeInOut(duration: 0.25)))
                             } else {
                                 ProgressView()
                                     .padding(.top, CassetteSpacing.xxxxl)

@@ -14,8 +14,6 @@ struct FreshReleasesCard: View {
     let onSeeAll: () -> Void
     /// macOS only — tapped release to present in a sheet.
     var onTap: ((AlbumRecommendation) -> Void)? = nil
-    /// iOS only — namespace for zoom matched-transition source on each cell.
-    var zoomNamespace: Namespace.ID? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
@@ -41,11 +39,7 @@ struct FreshReleasesCard: View {
                     LazyHStack(spacing: CassetteSpacing.s) {
                         ForEach(Array(releases.enumerated()), id: \.offset) { _, release in
                             #if os(iOS)
-                            FreshReleaseAlbumCell(
-                                release: release,
-                                zoomSourceId: release.id ?? "\(release.artistName)-\(release.title)",
-                                zoomNamespace: zoomNamespace
-                            )
+                            FreshReleaseAlbumCell(release: release)
                             .frame(width: 140)
                             #else
                             FreshReleaseAlbumCell(release: release, onTap: { onTap?(release) })
@@ -138,10 +132,6 @@ struct FreshReleaseAlbumCell: View {
     let release: AlbumRecommendation
     /// macOS only — called when the cell is tapped.
     var onTap: (() -> Void)? = nil
-    /// iOS only — zoom matched-transition source ID.
-    var zoomSourceId: String? = nil
-    /// iOS only — zoom matched-transition namespace.
-    var zoomNamespace: Namespace.ID? = nil
 
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
@@ -155,7 +145,6 @@ struct FreshReleaseAlbumCell: View {
             cellContent
         }
         .buttonStyle(.plain)
-        .cassetteMatchedTransitionSource(id: zoomSourceId, in: zoomNamespace)
         #else
         Button(action: { onTap?() }) {
             cellContent

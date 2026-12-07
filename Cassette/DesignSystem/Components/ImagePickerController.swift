@@ -7,8 +7,8 @@
 import SwiftUI
 import UIKit
 
-// TODO(v2): migrate to PHPickerViewController + custom crop when a replacement for
-// UIImagePickerController's built-in square crop UI is available.
+// Used for the camera. The photo library goes through the system photos picker
+// (`cassettePhotoLibraryPicker`), which is a sheet rather than a full-screen cover.
 struct ImagePickerController: UIViewControllerRepresentable {
     let sourceType: UIImagePickerController.SourceType
     /// UIImagePickerController's built-in square crop is clunky — callers that crop themselves pass `false`.

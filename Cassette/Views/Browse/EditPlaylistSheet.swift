@@ -133,10 +133,7 @@ struct EditPlaylistSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .fullScreenCover(isPresented: $showImagePicker) {
-                ImagePickerController(sourceType: .photoLibrary, allowsEditing: false, onPick: { presentCrop($0) }, onCancel: {})
-                    .ignoresSafeArea()
-            }
+            .cassettePhotoLibraryPicker(isPresented: $showImagePicker) { presentCrop($0) }
             .fullScreenCover(isPresented: $showCamera) {
                 ImagePickerController(sourceType: .camera, allowsEditing: false, onPick: { presentCrop($0) }, onCancel: {})
                     .ignoresSafeArea()
@@ -286,7 +283,7 @@ struct EditPlaylistSheet: View {
     }
 
     #if os(iOS)
-    /// Defer presenting the crop screen so the picker fully dismisses first (sequential full-screen covers).
+    /// Defer presenting the crop screen so the picker fully dismisses first: one presentation at a time.
     private func presentCrop(_ image: UIImage) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             imageToCrop = CroppableImage(image: image)

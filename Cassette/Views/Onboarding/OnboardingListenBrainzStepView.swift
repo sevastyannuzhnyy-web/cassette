@@ -26,11 +26,9 @@ struct OnboardingListenBrainzStepView: View {
                         Group {
                             if let vm {
                                 connectionContent(vm: vm)
-                                    .transition(.opacity.animation(.easeInOut(duration: 0.25)))
                             } else {
                                 ProgressView()
                                     .padding(.top, CassetteSpacing.xxxxl)
-                                    .transition(.opacity.animation(.easeInOut(duration: 0.25)))
                             }
                         }
                         .padding(.horizontal, CassetteSpacing.l)
@@ -50,12 +48,15 @@ struct OnboardingListenBrainzStepView: View {
         } message: {
             Text("Your username will be removed. You can reconnect anytime.")
         }
-        .onAppear { appeared = true }
-        .task {
-            guard let container else { return }
-            if vm == nil {
+        // The view model is built before the first frame, so the step opens on its form rather
+        // than on a spinner the form then replaces.
+        .onAppear {
+            if vm == nil, let container {
                 vm = ListenBrainzSettingsViewModel(service: container.listenBrainzService)
             }
+            appeared = true
+        }
+        .task {
             await vm?.refreshSnapshot()
             // Pre-fill the field with the stored username if not actively connected
             if let username = vm?.snapshot.username, vm?.snapshot.isEnabled == false {

@@ -6,7 +6,9 @@
 import SwiftUI
 
 extension View {
-    /// Applies a zoom navigation transition (iOS 18+). No-op on macOS where the API is unavailable.
+    /// Applies a zoom transition (iOS 18+) to a full-screen cover: the player, an expanded artwork.
+    /// Not for pushes — a zoomed push shrinks into a translucent card over the list on swipe back.
+    /// No-op on macOS where the API is unavailable.
     @ViewBuilder
     func cassetteZoomTransition(sourceID: String?, in namespace: Namespace.ID?) -> some View {
         #if os(iOS)
