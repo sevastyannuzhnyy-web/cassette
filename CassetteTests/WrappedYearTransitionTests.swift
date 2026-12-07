@@ -161,8 +161,8 @@ struct WrappedYearTransitionTests {
         #expect(creates.count == 4)
         let createCalls = creates.filter { $0.playlistId == nil }
         #expect(createCalls.count == 2)
-        #expect(createCalls[0].name == "Cassette Wrapped 2025")
-        #expect(createCalls[1].name == "Cassette Wrapped 2026")
+        #expect(createCalls[0].name == "Moozig Wrapped 2025")
+        #expect(createCalls[1].name == "Moozig Wrapped 2026")
 
         // Replace calls carry the correct single track each
         let replaceCalls = creates.filter { $0.playlistId != nil }

@@ -37,7 +37,7 @@ struct NowPlayingMediumView: View {
                         .truncationMode(.tail)
                         .padding(.top, 2)
                 } else {
-                    Text("Open Cassette to get started")
+                    Text("Open Moozig to get started")
                         .font(.system(.subheadline, design: .rounded))
                         .foregroundStyle(.white.opacity(0.8))
                         .lineLimit(1)

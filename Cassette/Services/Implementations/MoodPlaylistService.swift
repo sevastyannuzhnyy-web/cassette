@@ -198,6 +198,9 @@ actor MoodPlaylistService {
             let result = try await playlists.createPlaylist(name: nil, playlistId: playlistId, songIds: trackIds)
             written = result.songCount
             preferences.setPlaylistId(playlistId, mood: mood, serverId: serverId)
+            if result.name == mood.legacyPlaylistName {
+                await renameToCurrent(mood, playlistId: playlistId, client: playlists)
+            }
         } catch {
             throw MoodSkipReason.playlistWriteFailed(String(describing: error))
         }
@@ -231,13 +234,27 @@ actor MoodPlaylistService {
     /// Cached id, else an existing playlist of the same name, else a newly created one.
     ///
     /// The name lookup matters after a reinstall: UserDefaults is gone but the server playlists are
-    /// not, and without it every reinstall would leave a second "Cassette · Night" behind.
+    /// not, and without it every reinstall would leave a second "Moozig · Night" behind. The
+    /// pre-Moozig "Cassette · Night" counts as the same playlist; `refresh` renames it.
     private func resolvePlaylistId(for mood: Mood, serverId: String, client: any PlaylistSyncClient) async throws -> String {
         if let cached = preferences.playlistId(mood: mood, serverId: serverId) { return cached }
-        if let existing = try await client.getPlaylists(username: nil).first(where: { $0.name == mood.playlistName }) {
+        let all = try await client.getPlaylists(username: nil)
+        if let existing = all.first(where: { $0.name == mood.playlistName })
+            ?? all.first(where: { $0.name == mood.legacyPlaylistName }) {
             return existing.id
         }
         return try await client.createPlaylist(name: mood.playlistName, playlistId: nil, songIds: []).id
+    }
+
+    /// The tracks are already written, so a refused rename is only logged: the playlist keeps its
+    /// old name and the next weekly refresh tries again.
+    private func renameToCurrent(_ mood: Mood, playlistId: String, client: any PlaylistSyncClient) async {
+        do {
+            try await client.renamePlaylist(id: playlistId, to: mood.playlistName)
+            Logger.moodPlaylists.info("[MOOD-SYNC] \(mood.rawValue, privacy: .public) renamed to '\(mood.playlistName, privacy: .public)'")
+        } catch {
+            Logger.moodPlaylists.warning("[MOOD-SYNC] \(mood.rawValue, privacy: .public) rename failed: \(error, privacy: .public)")
+        }
     }
 
     // MARK: - Read

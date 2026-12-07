@@ -273,8 +273,8 @@ struct QueueFlushTests {
         let body = try JSONSerialization.jsonObject(with: reqs.last?.httpBody ?? Data()) as? [String: Any]
         let meta = (body?["payload"] as? [[String: Any]])?.first?["track_metadata"] as? [String: Any]
         let info = meta?["additional_info"] as? [String: Any]
-        #expect(info?["submission_client"] as? String == "Cassette")
-        #expect(info?["media_player"] as? String == "Cassette")
+        #expect(info?["submission_client"] as? String == "Moozig")
+        #expect(info?["media_player"] as? String == "Moozig")
         #expect(info?["duration_ms"] as? Int == 154_000)
     }
 
