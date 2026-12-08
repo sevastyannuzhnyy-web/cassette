@@ -111,7 +111,7 @@ private struct WavePicksWired: View {
     private var pillShape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
     private var subtitle: String {
-        if model.isPlayingWave, let label = model.state?.course.label, !label.isEmpty {
+        if model.isPlayingWave, let label = model.pendingCourse?.label ?? model.state?.course.label, !label.isEmpty {
             return label.hasPrefix("от ") ? "Волна идёт \(label)" : "Волна · \(label)"
         }
         return "\(WavePicksText.moment(Date())) · волна пойдёт от трека"

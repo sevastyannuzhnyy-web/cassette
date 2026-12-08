@@ -342,6 +342,22 @@ struct WaveModelTests {
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
     }
 
+    @Test("тап по треку подборки: подпись «от «…»» сразу, до ответа /seed")
+    func playPickLabelBeforeSeedReply() async {
+        let h = makeHarness()
+        await h.model.loadPicks()
+        let pick = h.model.picks[0]
+        let gate = h.server.gate("seed")
+
+        let play = Task { await h.model.play(pick: pick) }
+        await gate.arrived()
+        #expect(h.model.pendingCourse?.label == "от «\(pick.track.title)»")
+
+        gate.open()
+        await play.value
+        #expect(h.model.pendingCourse == nil)
+    }
+
     @Test("тап по треку подборки посреди волны: волна не выключается, очередь от нового трека")
     func playPickMidWave() async {
         let h = makeHarness()
