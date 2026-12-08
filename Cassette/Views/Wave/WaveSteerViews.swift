@@ -117,10 +117,13 @@ struct WaveSayView: View {
     var onSuggestion: (String) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Шаг строки растёт с крупным шрифтом вместе с cassetteWaveBody, иначе строки наезжают друг на друга.
+    @ScaledMetric(relativeTo: .subheadline) private var lineScale: CGFloat = 1
+    private var scaledLineHeight: CGFloat { lineHeight * lineScale }
 
     private var words: some View {
         ZStack(alignment: .topLeading) {
-            WaveRichText(words: say.words, font: .cassetteWaveBody, lineHeight: lineHeight,
+            WaveRichText(words: say.words, font: .cassetteWaveBody, lineHeight: scaledLineHeight,
                          animateWords: say.animateWords, onHoverRef: onHoverRef)
                 .id(say.key)
                 .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)))
@@ -218,7 +221,7 @@ struct WaveSayView: View {
                                 .scrollBounceBehavior(.basedOnSize)
                                 .scrollIndicatorsFlash(trigger: say.key)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: lineHeight * CGFloat(maxLines), alignment: .topLeading)
+                        .frame(maxWidth: .infinity, maxHeight: scaledLineHeight * CGFloat(maxLines), alignment: .topLeading)
                     } else {
                         words
                     }

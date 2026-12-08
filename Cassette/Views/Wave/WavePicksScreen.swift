@@ -33,12 +33,12 @@ private struct WavePicksWired: View {
 
     var body: some View {
         List {
+            subtitleRow
             steerRow
             content
         }
         .listStyle(.plain)
         .navigationTitle(Text(verbatim: "Что включить?"))
-        .modifier(PicksSubtitle(text: subtitle))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await reload() } } label: {
@@ -65,6 +65,16 @@ private struct WavePicksWired: View {
 
     // MARK: - Шапка
 
+    /// Строкой списка, а не navigationSubtitle: на крупном шрифте переносится, а не режется, и есть на iOS 18.
+    private var subtitleRow: some View {
+        Text(verbatim: subtitle)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+    }
+
     /// «Скажи словами» во всю ширину и «Точнее»: оба открывают лист курса.
     private var steerRow: some View {
         HStack(spacing: CassetteSpacing.s) {
@@ -73,9 +83,10 @@ private struct WavePicksWired: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
+                    .padding(.vertical, 4)
                     .frame(minHeight: 44)
-                    .background(CassetteColors.backgroundSecondary, in: Capsule())
-                    .contentShape(Capsule())
+                    .background(CassetteColors.backgroundSecondary, in: pillShape)
+                    .contentShape(pillShape)
             }
             .accessibilityHint(Text(verbatim: "Описать, что хочется послушать"))
             Button { sheet = .course } label: {
@@ -86,8 +97,8 @@ private struct WavePicksWired: View {
                     .fixedSize()
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
-                    .background(CassetteColors.backgroundSecondary, in: Capsule())
-                    .contentShape(Capsule())
+                    .background(CassetteColors.backgroundSecondary, in: pillShape)
+                    .contentShape(pillShape)
             }
             .accessibilityHint(Text(verbatim: "Курс волны на карте и ручки"))
         }
@@ -95,6 +106,9 @@ private struct WavePicksWired: View {
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: CassetteSpacing.xs, leading: 16, bottom: CassetteSpacing.s, trailing: 16))
     }
+
+    /// В одну строку капсула, на крупном шрифте в две — скруглённый прямоугольник с тем же радиусом.
+    private var pillShape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
     private var subtitle: String {
         if model.isPlayingWave, let label = model.state?.course.label, !label.isEmpty {
@@ -246,19 +260,6 @@ enum WavePicksText {
             .replacingOccurrences(of: #"\s+-\s+[^-]*remaster.*$"#, with: "",
                                   options: [.regularExpression, .caseInsensitive])
         return cleaned.isEmpty ? title : cleaned
-    }
-}
-
-/// Подзаголовок под большим заголовком есть с iOS 26; раньше обходимся без него.
-private struct PicksSubtitle: ViewModifier {
-    let text: String
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.navigationSubtitle(Text(verbatim: text))
-        } else {
-            content
-        }
     }
 }
 #endif

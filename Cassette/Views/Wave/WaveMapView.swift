@@ -456,6 +456,8 @@ struct WaveMapView: View {
                 if trailingIcon { Image(systemName: symbol) }
             }
             .font(.cassetteWaveChip)
+            // Тяги стоят по краям карты фиксированной ширины: крупнее «large» три в ряд не влезают.
+            .dynamicTypeSize(...DynamicTypeSize.large)
             .foregroundStyle(WaveColors.label)
             .lineLimit(1)
             .fixedSize()
