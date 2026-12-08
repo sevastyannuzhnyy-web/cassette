@@ -157,7 +157,7 @@ struct WaveSwipeCover: View {
     @State private var haptic = 0
     @GestureState private var touching = false
 
-    private struct Item: Equatable {
+    fileprivate struct Item: Equatable {
         let key: String
         let trackId: String
         let coverId: String
@@ -190,7 +190,7 @@ struct WaveSwipeCover: View {
         .animation(.easeInOut(duration: 0.4), value: dim)
         .animation(reduceMotion ? WaveMotion.reduced : WaveMotion.enter, value: strip.items[safe: center]?.key)
         .contentShape(Rectangle())
-        .gesture(gesture(strip: strip, center: center))
+        .modifier(CoverPan(cover: self, strip: strip, center: center))
         .onChange(of: touching) { _, isTouching in
             // Жест сорвался без onEnded (лист поверх, звонок): обложка возвращается.
             guard !isTouching else { return }
@@ -274,28 +274,39 @@ struct WaveSwipeCover: View {
 
     // MARK: Жест
 
-    private func gesture(strip: (items: [Item], current: Int), center: Int) -> some Gesture {
+    #if os(macOS)
+    fileprivate func gesture(strip: (items: [Item], current: Int), center: Int) -> some Gesture {
         DragGesture(minimumDistance: 10)
             .updating($touching) { _, state, _ in state = true }
-            .onChanged { value in
-                if horizontal == nil {
-                    horizontal = WaveSwipe.isHorizontal(value.translation)
-                    back = WaveSwipe.back(isActive: isActive, hasPreviousTrack: center > 0,
-                                          position: player?.position ?? 0)
-                }
-                guard horizontal == true, !reduceMotion else { return }
-                drag = WaveSwipe.offset(translation: value.translation.width, hasNext: center + 1 < strip.items.count,
-                                        hasPrevious: back == .track && center > 0, width: size)
-            }
-            .onEnded { value in
-                defer { horizontal = nil }
-                guard horizontal == true else { return }
-                // Позиция сейчас, а не в начале жеста: за время жеста трек мог перевалить за три секунды.
-                back = WaveSwipe.back(isActive: isActive, hasPreviousTrack: center > 0, position: player?.position ?? 0)
-                let outcome = WaveSwipe.outcome(translation: value.translation.width, velocity: value.velocity.width,
-                                                width: size, canNext: canNext, canPrevious: back != .none)
-                commit(outcome)
-            }
+            .onChanged { value in dragChanged(value.translation, strip: strip, center: center) }
+            .onEnded { value in dragEnded(value.translation, velocity: value.velocity, center: center) }
+    }
+    #endif
+
+    fileprivate func dragChanged(_ translation: CGSize, strip: (items: [Item], current: Int), center: Int) {
+        if horizontal == nil {
+            horizontal = WaveSwipe.isHorizontal(translation)
+            back = WaveSwipe.back(isActive: isActive, hasPreviousTrack: center > 0, position: player?.position ?? 0)
+        }
+        guard horizontal == true, !reduceMotion else { return }
+        drag = WaveSwipe.offset(translation: translation.width, hasNext: center + 1 < strip.items.count,
+                                hasPrevious: back == .track && center > 0, width: size)
+    }
+
+    fileprivate func dragEnded(_ translation: CGSize, velocity: CGSize, center: Int) {
+        defer { horizontal = nil }
+        guard horizontal == true else { return }
+        // Позиция сейчас, а не в начале жеста: за время жеста трек мог перевалить за три секунды.
+        back = WaveSwipe.back(isActive: isActive, hasPreviousTrack: center > 0, position: player?.position ?? 0)
+        let outcome = WaveSwipe.outcome(translation: translation.width, velocity: velocity.width,
+                                        width: size, canNext: canNext, canPrevious: back != .none)
+        commit(outcome)
+    }
+
+    fileprivate func dragCancelled() {
+        guard horizontal != nil else { return }
+        horizontal = nil
+        withAnimation(reduceMotion ? WaveMotion.reduced : WaveMotion.enter) { drag = 0 }
     }
 
     private func commit(_ outcome: WaveSwipe.Outcome) {
@@ -321,6 +332,25 @@ struct WaveSwipeCover: View {
             }
             actions.previous()
         }
+    }
+}
+
+/// Жест обложки. На iPhone только горизонтальный UIKit-пан: вертикальный свайп остаётся закрытию плеера.
+private struct CoverPan: ViewModifier {
+    let cover: WaveSwipeCover
+    let strip: (items: [WaveSwipeCover.Item], current: Int)
+    let center: Int
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.gesture(HorizontalPan(
+            onChanged: { t, _ in cover.dragChanged(t, strip: strip, center: center) },
+            onEnded: { t, v in cover.dragEnded(t, velocity: v, center: center) },
+            onCancelled: { cover.dragCancelled() }
+        ))
+        #else
+        content.gesture(cover.gesture(strip: strip, center: center))
+        #endif
     }
 }
 
