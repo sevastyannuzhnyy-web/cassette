@@ -63,7 +63,6 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CassetteColors.backgroundPrimary.ignoresSafeArea())
         #endif
-        .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.3), value: step)
         .task {
             // Existing users upgrading: server already set, skip all onboarding steps.
