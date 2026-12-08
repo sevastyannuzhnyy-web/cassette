@@ -1221,28 +1221,14 @@ struct ProgressSlider: View {
             .animation(.snappy(duration: 0.25), value: isDragging)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { gesture in
-                        // Track not laid out yet (zero width) -> dividing by it yields NaN that would flow into
-                        // seek (and trap in the engine). Skip the drag until the track has a real width.
-                        guard trackW > 0 else { return }
-                        if !isDragging {
-                            isDragging = true
-                            onEditingChanged(true)
-                            HapticFeedback.light.trigger()
-                        }
-                        let ratio = gesture.location.x / trackW
-                        let clampedRatio = max(0, min(1, ratio))
-                        dragValue = total * clampedRatio
-                        value = dragValue ?? value
-                    }
-                    .onEnded { _ in
-                        isDragging = false
-                        dragValue = nil
-                        onEditingChanged(false)
-                    }
-            )
+            .modifier(SliderGesture(
+                changed: { x in scrub(to: x, width: trackW) },
+                ended: endScrub,
+                tapped: { x in
+                    scrub(to: x, width: trackW)
+                    endScrub()
+                }
+            ))
         }
         .frame(height: height)
         .accessibilityLabel("Playback position")
@@ -1261,10 +1247,54 @@ struct ProgressSlider: View {
         }
     }
 
+    private func scrub(to x: CGFloat, width trackW: CGFloat) {
+        // Track not laid out yet (zero width) -> dividing by it yields NaN that would flow into
+        // seek (and trap in the engine). Skip the drag until the track has a real width.
+        guard trackW > 0 else { return }
+        if !isDragging {
+            isDragging = true
+            onEditingChanged(true)
+            HapticFeedback.light.trigger()
+        }
+        dragValue = total * max(0, min(1, x / trackW))
+        value = dragValue ?? value
+    }
+
+    private func endScrub() {
+        guard isDragging else { return }
+        isDragging = false
+        dragValue = nil
+        onEditingChanged(false)
+    }
+
     private func progressWidth(in totalWidth: CGFloat) -> CGFloat {
         guard total > 0 else { return 0 }
         let displayedValue = dragValue ?? value
         return min(totalWidth, max(0, (CGFloat(displayedValue) / CGFloat(total)) * totalWidth))
+    }
+}
+
+/// Ползунок на iPhone берёт только горизонтальный жест и тап: вертикальный свайп с него закрывает
+/// полный плеер. На маке прежний DragGesture с нуля.
+private struct SliderGesture: ViewModifier {
+    let changed: (CGFloat) -> Void
+    let ended: () -> Void
+    let tapped: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .gesture(HorizontalPan(onChanged: { _, location in changed(location.x) },
+                                   onEnded: { _, _ in ended() },
+                                   onCancelled: ended))
+            .simultaneousGesture(SpatialTapGesture().onEnded { tapped($0.location.x) })
+        #else
+        content.gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { changed($0.location.x) }
+                .onEnded { _ in ended() }
+        )
+        #endif
     }
 }
 
