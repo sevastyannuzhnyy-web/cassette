@@ -5,15 +5,15 @@
 
 import SwiftUI
 
-/// Ожидание на запуске. На iOS продолжает экран запуска тем же тёмным фоном: прозрачный
-/// спиннер при светлой теме давал белый кадр между экраном запуска и Волной.
+/// Ожидание на запуске. На iOS повторяет экран запуска (UILaunchScreen в Info.plist): тот же фон
+/// и тот же знак по центру безопасной области, поэтому между ними нет скачка.
 struct LaunchLoadingView: View {
     var body: some View {
         #if os(iOS)
-        ProgressView()
+        Image("LaunchScreen")
+            .accessibilityHidden(true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color("LaunchBackground").ignoresSafeArea())
-            .environment(\.colorScheme, .dark)
         #else
         ProgressView()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
