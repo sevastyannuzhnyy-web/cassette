@@ -114,7 +114,7 @@ private struct WavePicksWired: View {
         if model.isPlayingWave, let label = model.pendingCourse?.label ?? model.state?.course.label, !label.isEmpty {
             return label.hasPrefix("от ") ? "Волна идёт \(label)" : "Волна · \(label)"
         }
-        return "\(WavePicksText.moment(Date())) · волна пойдёт от трека"
+        return "\(WavePicksText.moment(Date())) · волна пойдёт от трека"  // check-ru: ok (имена в подстановке)
     }
 
     // MARK: - Список и состояния

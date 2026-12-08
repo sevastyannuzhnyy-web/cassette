@@ -14,7 +14,7 @@ catalogs = [root / "Cassette/Localizable.xcstrings",
 
 # Собственные имена и технические слова, которые не переводятся.
 WHITELIST = r"""
-Cassette Navidrome Subsonic OpenSubsonic AirPlay Last\.fm ListenBrainz MusicBrainz MetaBrainz
+Cassette Moozig Navidrome Subsonic OpenSubsonic AirPlay Last\.fm ListenBrainz MusicBrainz MetaBrainz
 AudioMuse(?:-AI)? Discogs GitHub Ko-fi Cloudflare Access CarPlay iCloud Apple Music Spotify Wi[‑-]?Fi
 ReplayGain FLAC MP3 Opus AAC ALAC OGG Vorbis BPM HTTPS? URL API DNS TLS SSL ATS RFC CR LF NUL
 kbps kHz Hz dB LUFS iOS macOS iPhone iPad Mac SwiftSonic AudioStreaming SwiftMuse MIT MPL
