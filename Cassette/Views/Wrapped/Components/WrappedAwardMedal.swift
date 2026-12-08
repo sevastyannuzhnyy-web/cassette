@@ -7,7 +7,6 @@ import SwiftUI
 
 enum AwardIcon {
     case sf(String)
-    case cassette
 }
 
 struct WrappedAwardMedal: View {
@@ -134,11 +133,6 @@ struct WrappedAwardMedal: View {
     @ViewBuilder
     private var iconView: some View {
         switch icon {
-        case .cassette:
-            CassetteTapeIcon()
-                .fill(.white, style: FillStyle(eoFill: true))
-                .frame(width: 38, height: 25)
-                .shadow(color: .white.opacity(0.3), radius: 4)
         case .sf(let name):
             Image(systemName: name)
                 .font(.system(size: 32, weight: .semibold))
@@ -160,7 +154,7 @@ private var previewBackground: Color {
     let palette = WrappedYearPalette.colors(for: 2026)
     ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: CassetteSpacing.l) {
-            WrappedAwardMedal(icon: .cassette,            value: "45",  palette: palette, isFocused: true)
+            WrappedAwardMedal(icon: .sf("clock.fill"),    value: "45",  palette: palette, isFocused: true)
             WrappedAwardMedal(icon: .sf("flame.fill"),    value: "7",   palette: palette, isFocused: false)
             WrappedAwardMedal(icon: .sf("music.note"),    value: "127", palette: palette, isFocused: false)
             WrappedAwardMedal(icon: .sf("person.2.fill"), value: "42",  palette: palette, isFocused: false)

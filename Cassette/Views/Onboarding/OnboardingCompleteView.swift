@@ -64,8 +64,8 @@ struct OnboardingCompleteView: View {
                 .onboardingEntrance(appeared, delay: 0.5, offset: 30)
             }
 
-            // Fade-to-black overlay — fully opaque before handoff to main app
-            Color.black
+            // Fade to the app background, fully opaque before handoff to the main app
+            CassetteColors.backgroundPrimary
                 .ignoresSafeArea()
                 .opacity(transitioning ? 1 : 0)
                 .animation(.easeInOut(duration: 0.4), value: transitioning)

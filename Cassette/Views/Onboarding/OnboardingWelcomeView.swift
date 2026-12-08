@@ -15,42 +15,45 @@ struct OnboardingWelcomeView: View {
     @State private var viewModel: OnboardingViewModel?
     @State private var showingServerForm = false
     @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             CassetteColors.backgroundPrimary.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                Spacer()
+            // The launch-screen mark starts exactly where the launch screen left it, at the centre
+            // of the safe area, then rises to sit above the text.
+            ZStack(alignment: Alignment(horizontal: .center, vertical: heroSettled ? .center : .launchMark)) {
+                Color.clear
+                VStack(spacing: CassetteSpacing.xxxxl) {
+                    Image("LaunchScreen")
+                        .accessibilityHidden(true)
+                        .alignmentGuide(.launchMark) { $0[VerticalAlignment.center] }
 
-                AnimatedCassetteHero()
-                    .onboardingEntrance(appeared, scale: 0.7)
+                    VStack(spacing: CassetteSpacing.m) {
+                        Text("Your music.\nYour rules.")
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .foregroundStyle(CassetteColors.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(4)
+                            .onboardingEntrance(appeared, delay: 0.25, offset: 24)
 
-                Spacer().frame(height: CassetteSpacing.xxxxl)
-
-                VStack(spacing: CassetteSpacing.m) {
-                    Text("Your music.\nYour rules.")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .foregroundStyle(CassetteColors.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
-                        .onboardingEntrance(appeared, delay: 0.05, offset: 24)
-
-                    Text("Stream your library from your own server.\nNo subscriptions. No big tech.")
-                        .font(.system(.body, design: .rounded))
-                        .foregroundStyle(CassetteColors.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(3)
-                        .onboardingEntrance(appeared, delay: 0.1, offset: 24)
+                        Text("Stream your library from your own server.\nNo subscriptions. No big tech.")
+                            .font(.system(.body, design: .rounded))
+                            .foregroundStyle(CassetteColors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(3)
+                            .onboardingEntrance(appeared, delay: 0.3, offset: 24)
+                    }
+                    .padding(.horizontal, CassetteSpacing.xxxl)
                 }
-                .padding(.horizontal, CassetteSpacing.xxxl)
-
-                Spacer()
-
+            }
+            .animation(.smooth(duration: 0.6).delay(0.1), value: heroSettled)
+            .overlay(alignment: .bottom) {
                 getStartedButton
                     .padding(.horizontal, CassetteSpacing.xxxl)
                     .padding(.bottom, CassetteSpacing.xxxl)
-                    .onboardingEntrance(appeared, delay: 0.2, offset: 30)
+                    .onboardingEntrance(appeared, delay: 0.4, offset: 30)
             }
         }
         .onAppear {
@@ -74,6 +77,8 @@ struct OnboardingWelcomeView: View {
         }
     }
 
+    private var heroSettled: Bool { appeared || reduceMotion }
+
     private var getStartedButton: some View {
         Button {
             triggerHaptic()
@@ -96,75 +101,10 @@ struct OnboardingWelcomeView: View {
     }
 }
 
-// MARK: - Animated Cassette Hero
-
-private struct AnimatedCassetteHero: View {
-    @State private var reelAngle: Double = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let w: CGFloat = 200
-    private let h: CGFloat = 130
-    private var reelR: CGFloat { w * 0.16 }
-
-    // Reel centers relative to frame center (100, 65)
-    private var leftOffset: CGSize {
-        CGSize(width: w * 0.285 - w / 2, height: h * 0.40 + reelR / 2 - h / 2)
+private extension VerticalAlignment {
+    /// The mark's centre: aligns it to the middle of the screen while the welcome text is still hidden.
+    enum LaunchMark: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
     }
-    private var rightOffset: CGSize {
-        CGSize(width: w * 0.715 - w / 2, height: h * 0.40 + reelR / 2 - h / 2)
-    }
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(CassetteColors.accent.opacity(0.08))
-                .frame(width: 290, height: 290)
-                .blur(radius: 60)
-
-            ZStack {
-                reel
-                    .rotationEffect(.degrees(reelAngle))
-                    .offset(leftOffset)
-                reel
-                    .rotationEffect(.degrees(reelAngle))
-                    .offset(rightOffset)
-            }
-            .frame(width: w, height: h)
-
-            CassetteTapeIcon()
-                .fill(CassetteColors.backgroundTertiary, style: FillStyle(eoFill: true))
-                .frame(width: w, height: h)
-
-            CassetteTapeIcon()
-                .stroke(CassetteColors.accent.opacity(0.65), lineWidth: 1.5)
-                .frame(width: w, height: h)
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 3.5).repeatForever(autoreverses: false)) {
-                reelAngle = 360
-            }
-        }
-    }
-
-    private var reel: some View {
-        ZStack {
-            Circle()
-                .fill(CassetteColors.backgroundPrimary)
-                .frame(width: reelR * 2, height: reelR * 2)
-            Circle()
-                .stroke(CassetteColors.accent.opacity(0.4), lineWidth: 1)
-                .frame(width: reelR * 2, height: reelR * 2)
-            Circle()
-                .fill(CassetteColors.accentBackground)
-                .frame(width: reelR * 0.45, height: reelR * 0.45)
-            ForEach(0..<3, id: \.self) { i in
-                Capsule()
-                    .fill(CassetteColors.accent.opacity(0.5))
-                    .frame(width: 2, height: reelR * 0.62)
-                    .offset(y: -(reelR * 0.14))
-                    .rotationEffect(.degrees(Double(i) * 120))
-            }
-        }
-    }
+    static let launchMark = VerticalAlignment(LaunchMark.self)
 }
