@@ -561,7 +561,8 @@ final class WaveModel {
             return
         }
         phase = .ready
-        await perform { try await $0.seed(trackId: pick.id) }
+        // Подпись «от «…»» сразу, как у сервера: до ответа /seed висела бы подпись прошлого курса.
+        await steer(PendingCourse(label: "от «\(pick.track.title)»", nudge: nil)) { try await $0.seed(trackId: pick.id) }
     }
 
     // MARK: - Loading
