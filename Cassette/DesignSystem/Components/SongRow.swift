@@ -4,7 +4,6 @@
 // See LICENSE file in the project root for full license information.
 
 import SwiftUI
-import OSLog
 
 /// Standard track cell for album and playlist detail screens.
 ///
@@ -49,7 +48,6 @@ struct SongRow: View {
         self.onAddToPlaylist = onAddToPlaylist
     }
 
-    private var isOnline: Bool { container?.serverState.isOnline == true }
     private var isCurrentTrack: Bool { container?.playerState.currentTrack?.id == song.id }
     private var isPlaying: Bool { container?.playerState.playbackState == .playing }
 
@@ -164,90 +162,26 @@ struct SongRow: View {
             coverImage = await artworkImageCache.load(coverArtId: song.coverArtId ?? song.id)
         }
         .contextMenu {
-            Button {
-                Task {
-                    do {
-                        try await container?.playerService.play(tracks: [song], startIndex: 0)
-                    } catch {
-                        Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
+            SongMenuItems(song: song, isFavorite: isFavorite, onAddToPlaylist: onAddToPlaylist) {
+                if let action = onRemoveFromPlaylist {
+                    Divider()
+                    Button(role: .destructive, action: action) {
+                        Label("Remove from Playlist", systemImage: "minus.circle")
                     }
                 }
-            } label: {
-                Label("Play", systemImage: "play.fill")
-            }
 
-            Button {
-                Task { await container?.playerService.playNext(song) }
-            } label: {
-                Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
-            }
-
-            Button {
-                Task { await container?.playerService.addToQueue(song) }
-            } label: {
-                Label("Add to Queue", systemImage: "text.append")
-            }
-
-            Button {
-                startInstantMix(from: .song(id: song.id), using: container, startingWith: song)
-            } label: {
-                Label("Instant Mix", systemImage: instantMixSymbol)
-            }
-
-            Divider()
-
-            SongShareButton(song: song)
-
-            Divider()
-
-            Button {
-                onAddToPlaylist?(song)
-            } label: {
-                Label("Add to Playlist...", systemImage: "music.note.list")
-            }
-            .disabled(!isOnline)
-
-            if let action = onRemoveFromPlaylist {
-                Divider()
-                Button(role: .destructive, action: action) {
-                    Label("Remove from Playlist", systemImage: "minus.circle")
-                }
-            }
-
-            if !song.isDownloaded && !isDownloading, let action = onDownload {
-                Button(action: action) {
-                    Label("Download", systemImage: "arrow.down.circle")
-                }
-            }
-
-            if song.isDownloaded, let action = onRemoveDownload {
-                Button(role: .destructive, action: action) {
-                    Label("Remove Download", systemImage: "trash")
-                }
-            }
-
-            Divider()
-
-            Button {
-                let fav = isFavorite
-                Task {
-                    if fav {
-                        try? await container?.favoritesService.unstar(itemType: .song, itemId: song.id)
-                    } else {
-                        try? await container?.favoritesService.star(itemType: .song, itemId: song.id)
+                if !song.isDownloaded && !isDownloading, let action = onDownload {
+                    Button(action: action) {
+                        Label("Download", systemImage: "arrow.down.circle")
                     }
                 }
-            } label: {
-                Label(
-                    isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                    systemImage: isFavorite ? "star.slash" : "star"
-                )
-            }
-            .disabled(!isOnline)
 
-            // TODO(v1.5.x): Add "Show in Album" and "Show in Artist". Requires:
-            // (1) albumId + artistId fields on DisplayableSong, (2) NavigationPath
-            // lifted into RootViewMacOS and threaded through all section views.
+                if song.isDownloaded, let action = onRemoveDownload {
+                    Button(role: .destructive, action: action) {
+                        Label("Remove Download", systemImage: "trash")
+                    }
+                }
+            }
         } preview: {
             SongContextPreview(coverImage: coverImage, song: song)
         }

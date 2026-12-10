@@ -23,6 +23,8 @@ private struct WavePicksWired: View {
     /// На крупном шрифте обложка растёт не дальше 72: иначе съедает треть строки и название режется до пары слов.
     private var coverSize: CGFloat { min(scaledCover, 72) }
     @State private var sheet: Sheet?
+    @State private var songToAddToPlaylist: DisplayableSong?
+    @Environment(ArtworkImageCache.self) private var artworkImageCache
     @State private var loadedAt: Date?
 
     private enum Sheet: Identifiable {
@@ -62,6 +64,10 @@ private struct WavePicksWired: View {
         }
         .sheet(item: $sheet) { sheet in
             WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
+        }
+        .sheet(item: $songToAddToPlaylist) { song in
+            AddToPlaylistSheet(song: song)
+                .environment(artworkImageCache)
         }
     }
 
@@ -166,12 +172,13 @@ private struct WavePicksWired: View {
     private func row(_ pick: WavePick) -> some View {
         let isCurrent = model.isPlayingWave && model.current?.id == pick.id
         let isPlaying = isCurrent && container.playerState.playbackState == .playing
-        return Button {
+        // Текущий на паузе: тап снимает с паузы, волна не перезапускается.
+        let start = {
             guard !isPlaying else { return }
             HapticFeedback.light.trigger()
-            // Текущий на паузе: тап снимает с паузы, волна не перезапускается.
             Task { if isCurrent { await container.playerService.resume() } else { await model.play(pick: pick) } }
-        } label: {
+        }
+        return Button(action: start) {
             HStack(spacing: 12) {
                 WaveCover(id: pick.track.coverId, size: coverSize, cornerRadius: 8)
                     .overlay {
@@ -206,6 +213,12 @@ private struct WavePicksWired: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Долгое нажатие: пункты трека, как в остальных списках; «Слушать» включает волну от него, как тап.
+        .contextMenu {
+            SongMenuItems(song: pick.track.displayableSong,
+                          isFavorite: container.favoritesService.isFavorite(itemType: .song, itemId: pick.id),
+                          onPlay: start, onAddToPlaylist: { songToAddToPlaylist = $0 })
+        }
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(pick.track.title), \(pick.track.artist), \(pick.reason)"))

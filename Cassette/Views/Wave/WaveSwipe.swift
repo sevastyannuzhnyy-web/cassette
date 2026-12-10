@@ -7,12 +7,6 @@ import SwiftUI
 enum WaveSwipe {
     enum Outcome: Equatable { case next, previous, cancel }
 
-    /// Что сделает «Назад» (PlayerService.skipToPrevious): после трёх секунд трек начинается заново,
-    /// раньше уходит на предыдущий трек очереди, на первом треке нечего делать.
-    enum Back: Equatable { case none, restart, track }
-
-    /// Порог «Назад» в PlayerService.skipToPrevious.
-    static let restartAfter: TimeInterval = 3
     /// Доля ширины обложки, после которой отпущенная обложка уезжает.
     static let distanceShare: CGFloat = 0.3
     /// Скорость броска, pt/s: быстрый короткий жест тоже листает.
@@ -22,10 +16,10 @@ enum WaveSwipe {
     /// Жест горизонтальный, если отклонение от горизонтали меньше ~40°.
     static let horizontalSlope: CGFloat = 0.84
 
-    static func back(isActive: Bool, hasPreviousTrack: Bool, position: TimeInterval) -> Back {
-        guard isActive else { return .none }
-        if position >= restartAfter { return .restart }
-        return hasPreviousTrack ? .track : .none
+    /// Свайп назад всегда уводит на прошлый трек (PlayerService.skipToPreviousTrack), сколько бы
+    /// ни играл текущий; «сначала после трёх секунд» остаётся только кнопке. На первом треке некуда.
+    static func canSwipeBack(isActive: Bool, hasPreviousTrack: Bool) -> Bool {
+        isActive && hasPreviousTrack
     }
 
     /// Первое смещение пальца решает, чей жест: горизонтальный наш, вертикальный не трогаем.
@@ -156,8 +150,8 @@ struct WaveSwipeCover: View {
     @State private var drag: CGFloat = 0
     /// Жест признан горизонтальным (nil — ещё не решено, false — вертикальный, не наш).
     @State private var horizontal: Bool?
-    /// Что сделает «Назад», замерено в начале жеста (позицию трека в body не читаем: перерисовка раз в 0,5 с).
-    @State private var back: WaveSwipe.Back = .none
+    /// Есть ли прошлый трек, замерено в начале жеста.
+    @State private var canBack = false
     /// Трек, на который уже перелистнули, пока волна не прислала его как текущий.
     @State private var pinned: String?
     /// Обложка, которую только что перелистнули влево: видна, пока не уехала за край, даже если плеер уже догнал.
@@ -275,9 +269,9 @@ struct WaveSwipeCover: View {
         pinned.flatMap { id in strip.items.firstIndex { $0.trackId == id } } ?? strip.current
     }
 
-    /// Сосед виден только пока его тянут или он доезжает; предыдущий — только если «Назад» уведёт на него.
+    /// Сосед виден только пока его тянут или он доезжает; предыдущий — только если он есть.
     private func showsNeighbor(_ slot: Int, item: Item) -> Bool {
-        slot > 0 || back == .track || pinned != nil || item.trackId == leaving
+        slot > 0 || canBack || pinned != nil || item.trackId == leaving
     }
 
     // MARK: Жест
@@ -294,20 +288,18 @@ struct WaveSwipeCover: View {
     fileprivate func dragChanged(_ translation: CGSize, strip: (items: [Item], current: Int), center: Int) {
         if horizontal == nil {
             horizontal = WaveSwipe.direction(translation)
-            back = WaveSwipe.back(isActive: isActive, hasPreviousTrack: center > 0, position: player?.position ?? 0)
+            canBack = WaveSwipe.canSwipeBack(isActive: isActive, hasPreviousTrack: center > 0)
         }
         guard horizontal == true, !reduceMotion else { return }
         drag = WaveSwipe.offset(translation: translation.width, hasNext: center + 1 < strip.items.count,
-                                hasPrevious: back == .track && center > 0, width: size)
+                                hasPrevious: canBack, width: size)
     }
 
     fileprivate func dragEnded(_ translation: CGSize, velocity: CGSize, center: Int) {
         defer { horizontal = nil }
         guard horizontal == true else { return }
-        // Позиция сейчас, а не в начале жеста: за время жеста трек мог перевалить за три секунды.
-        back = WaveSwipe.back(isActive: isActive, hasPreviousTrack: center > 0, position: player?.position ?? 0)
         let outcome = WaveSwipe.outcome(translation: translation.width, velocity: velocity.width,
-                                        width: size, canNext: canNext, canPrevious: back != .none)
+                                        width: size, canNext: canNext, canPrevious: canBack)
         commit(outcome)
     }
 
@@ -331,15 +323,10 @@ struct WaveSwipeCover: View {
             withAnimation(animation) { pinned = next.trackId; drag = 0 } completion: { leaving = nil }
             actions.skip()
         case .previous:
-            guard isActive else { return withAnimation(animation) { drag = 0 } }
-            // Как кнопка «Назад»: после трёх секунд тот же трек сначала, обложка остаётся.
-            let target = WaveSwipe.back(isActive: true, hasPreviousTrack: center > 0, position: player?.position ?? 0)
+            guard isActive, let previous = strip.items[safe: center - 1] else { return withAnimation(animation) { drag = 0 } }
             haptic += 1
-            withAnimation(animation) {
-                if target == .track, let previous = strip.items[safe: center - 1] { pinned = previous.trackId }
-                drag = 0
-            }
-            actions.previous()
+            withAnimation(animation) { pinned = previous.trackId; drag = 0 }
+            actions.previousTrack()
         }
     }
 }

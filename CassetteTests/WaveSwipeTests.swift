@@ -53,13 +53,11 @@ struct WaveSwipeTests {
         #expect(!WaveSwipe.isHorizontal(CGSize(width: 0, height: -12)))
     }
 
-    @Test("«Назад» как у кнопки: до трёх секунд предыдущий трек, после — сначала, на первом треке нечего")
-    func backTarget() {
-        #expect(WaveSwipe.back(isActive: true, hasPreviousTrack: true, position: 1) == .track)
-        #expect(WaveSwipe.back(isActive: true, hasPreviousTrack: true, position: 3) == .restart)
-        #expect(WaveSwipe.back(isActive: true, hasPreviousTrack: false, position: 10) == .restart)
-        #expect(WaveSwipe.back(isActive: true, hasPreviousTrack: false, position: 1) == .none)
-        #expect(WaveSwipe.back(isActive: false, hasPreviousTrack: true, position: 1) == .none)
+    @Test("свайп назад есть, только когда есть прошлый трек")
+    func swipeBack() {
+        #expect(WaveSwipe.canSwipeBack(isActive: true, hasPreviousTrack: true))
+        #expect(!WaveSwipe.canSwipeBack(isActive: true, hasPreviousTrack: false))
+        #expect(!WaveSwipe.canSwipeBack(isActive: false, hasPreviousTrack: true))
     }
 
     @Test("сосед в покое за краем экрана и на широкой, и на узкой обложке")
