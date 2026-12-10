@@ -151,16 +151,16 @@ final class TrackSwipeInteraction {
                 try? await Task.sleep(for: .milliseconds(150))
             }
             do {
-                // The same entry points as the transport buttons, so skip semantics have a single
-                // source of truth: end-of-queue handling, the "restart the current track after 3s"
-                // rule on previous, and the [TRANSITION] logs all come for free.
+                // The service's skip entry points, so end-of-queue handling and the [TRANSITION] logs
+                // come for free. A swipe back always lands on the previous song: the cover it shows.
+                // Only the back button restarts the current track after 3 s.
                 switch direction {
                 case .next:     try await playerService.skipToNext()
-                case .previous: try await playerService.skipToPrevious()
+                case .previous: try await playerService.skipToPreviousTrack()
                 }
                 keepsPauseIcon = false
-                // `skipToPrevious()` restarts the current track rather than moving when the user is
-                // more than three seconds in. Nothing moved, so the page should not stay shifted.
+                // On track 0 `skipToPreviousTrack()` restarts the song instead of moving. Nothing
+                // moved, so the page should not stay shifted.
                 if playerState.currentIndex == indexBefore {
                     committing = false
                     bounceBack(reduceMotion: reduceMotion)

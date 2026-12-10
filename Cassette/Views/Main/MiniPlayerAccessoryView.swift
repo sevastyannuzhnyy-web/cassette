@@ -274,7 +274,8 @@ struct MiniPlayerAccessoryView: View {
     private func skip(next: Bool) async {
         guard let player = container?.playerService else { return }
         do {
-            if next { try await player.skipToNext() } else { try await player.skipToPrevious() }
+            // Swiping back always lands on the previous song; only the back button restarts after 3 s.
+            if next { try await player.skipToNext() } else { try await player.skipToPreviousTrack() }
         } catch {
             toasts?.showError("Не удалось переключить песню")
         }

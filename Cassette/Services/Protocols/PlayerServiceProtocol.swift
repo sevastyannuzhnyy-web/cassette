@@ -22,6 +22,8 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
     func stop() async
     func skipToNext() async throws
     func skipToPrevious() async throws
+    /// The previous track even past 3 s (a swipe shows the previous cover); track 0 restarts.
+    func skipToPreviousTrack() async throws
     func seek(to position: TimeInterval) async
     func setRepeatMode(_ mode: RepeatMode) async
     func toggleShuffle() async

@@ -55,7 +55,7 @@ private struct TrackSkipSwipeModifier: ViewModifier {
             if goNext {
                 try? await container?.playerService.skipToNext()
             } else {
-                try? await container?.playerService.skipToPrevious()
+                try? await container?.playerService.skipToPreviousTrack()
             }
             await MainActor.run {
                 dragOffset = goNext ? 300 : -300

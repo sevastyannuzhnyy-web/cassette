@@ -999,7 +999,7 @@ private struct TrackInfoSection: View {
 }
 
 @MainActor
-private func goToPlayingArtist(playerState: PlayerState, container: AppContainer?) {
+func goToPlayingArtist(playerState: PlayerState, container: AppContainer?) {
     guard let track = playerState.currentTrack else { return }
     if track.artistId != nil {
         postNavigateToArtist(track: track)
@@ -1022,6 +1022,8 @@ struct PlayerTrackMenu<MenuLabel: View>: View {
     let playerState: PlayerState
     let container: AppContainer?
     var whyThisTrack: (() -> Void)? = nil
+    /// Off in the wave: it plays its own course, a shuffle mode there makes no sense.
+    var showsSmartShuffle = true
     @ViewBuilder let label: () -> MenuLabel
 
     @Environment(ArtworkImageCache.self) private var artworkImageCache
@@ -1067,13 +1069,15 @@ struct PlayerTrackMenu<MenuLabel: View>: View {
                 .disabled(!isOnline || playerState.currentTrack == nil)
                 Divider()
             }
-            Button {
-                Task { await SmartShuffleControl.toggle(container) }
-            } label: {
-                // The exit the mode never had: reachable from the player itself rather
-                // than only by starting something else from the library.
-                Label(playerState.isSmartShuffleActive ? "Exit Smart Shuffle" : "Smart Shuffle",
-                      systemImage: playerState.isSmartShuffleActive ? "sparkles" : "shuffle.circle")
+            if showsSmartShuffle {
+                Button {
+                    Task { await SmartShuffleControl.toggle(container) }
+                } label: {
+                    // The exit the mode never had: reachable from the player itself rather
+                    // than only by starting something else from the library.
+                    Label(playerState.isSmartShuffleActive ? "Exit Smart Shuffle" : "Smart Shuffle",
+                          systemImage: playerState.isSmartShuffleActive ? "sparkles" : "shuffle.circle")
+                }
             }
         } label: {
             label()

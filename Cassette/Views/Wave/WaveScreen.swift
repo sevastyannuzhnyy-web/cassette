@@ -95,6 +95,11 @@ struct WaveWiring {
                     do { try await player.skipToPrevious() } catch { toasts?.showError("Не удалось переключить песню") }
                 }
             },
+            previousTrack: {
+                Task {
+                    do { try await player.skipToPreviousTrack() } catch { toasts?.showError("Не удалось переключить песню") }
+                }
+            },
             togglePlay: { Task { await player.togglePlayPause() } },
             seek: { t in Task { await player.seek(to: t) } }
         )
@@ -313,6 +318,7 @@ struct WaveNowColumn: View {
     let coverSize: CGFloat
     /// Ширина текста: на Mac равна обложке, на iPhone во всю колонку.
     let textWidth: CGFloat
+    @Environment(\.appContainer) private var container
     let compact: Bool
     /// iPhone: ошибка под шапкой или подгрузка на месте прогресса (WaveSay.phoneStatus).
     let why: WaveSay?
@@ -398,8 +404,31 @@ struct WaveNowColumn: View {
         }
     }
 
+    /// Исполнитель и альбом играющего трека ведут на свои страницы, плеер сворачивается (как в Apple Music).
+    /// Нет у строк, пока шапка не про играющий трек («Начнёт с …») и без сети, как в меню «…».
+    private func links(for head: WaveHeadline) -> (artist: (() -> Void)?, album: (() -> Void)?) {
+        guard let player, let track = player.currentTrack, track.id == head.titleId,
+              container?.serverState.isOnline == true else { return (nil, nil) }
+        let container = container
+        return (track.artist == nil ? nil : { goToPlayingArtist(playerState: player, container: container) },
+                track.albumId == nil ? nil : { postNavigateToAlbum(track: track) })
+    }
+
+    @ViewBuilder
+    private func link<Label: View>(_ hint: String, id: String, action: (() -> Void)?, @ViewBuilder label: () -> Label) -> some View {
+        if let action {
+            Button(action: action, label: label)
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(verbatim: hint))
+                .accessibilityIdentifier(id)
+        } else {
+            label()
+        }
+    }
+
     private func info(_ head: WaveHeadline) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let links = links(for: head)
+        return VStack(alignment: .leading, spacing: 0) {
             WaveTitleBlock(title: head.title, key: head.titleId, width: textWidth,
                            sizes: compact ? WaveMetrics.phoneTitleSizes : WaveMetrics.macTitleSizes,
                            maxHeight: compact ? WaveMetrics.phoneTitleMaxHeight : WaveMetrics.macTitleMaxHeight,
@@ -407,18 +436,22 @@ struct WaveNowColumn: View {
             // Исполнитель и альбом сменяются тем же наплывом, что и название, а не раньше него.
             VStack(alignment: .leading, spacing: 0) {
                 // Длинное «Начнёт с …» уходит во вторую строку, а не в многоточие.
-                Text(verbatim: head.artist)
-                    .font(.cassetteWaveArtist)
-                    .foregroundStyle(WaveColors.label)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
+                link("Открыть исполнителя", id: "player-artist", action: links.artist) {
+                    Text(verbatim: head.artist)
+                        .font(.cassetteWaveArtist)
+                        .foregroundStyle(WaveColors.label)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
                 if !head.meta.isEmpty || head.isNew {
-                    Text(verbatim: ([head.meta] + (head.isNew ? ["новое, скачано для волны"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.cassetteWaveMeta)
-                        .foregroundStyle(WaveColors.secondary)
-                        .lineLimit(1)
-                        .padding(.top, compact ? 1 : CassetteSpacing.xs)
+                    link("Открыть альбом", id: "player-album", action: links.album) {
+                        Text(verbatim: ([head.meta] + (head.isNew ? ["новое, скачано для волны"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.cassetteWaveMeta)
+                            .foregroundStyle(WaveColors.secondary)
+                            .lineLimit(1)
+                    }
+                    .padding(.top, compact ? 1 : CassetteSpacing.xs)
                 }
             }
             .id(head.titleId)

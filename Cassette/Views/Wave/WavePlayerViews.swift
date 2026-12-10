@@ -106,6 +106,11 @@ struct PhonePlayerView: View {
                     do { try await service.skipToPrevious() } catch { toasts.showError("Не удалось переключить песню") }
                 }
             },
+            previousTrack: {
+                Task {
+                    do { try await service.skipToPreviousTrack() } catch { toasts.showError("Не удалось переключить песню") }
+                }
+            },
             togglePlay: { Task { await service.togglePlayPause() } },
             seek: { t in Task { await service.seek(to: t) } }
         )
@@ -151,7 +156,7 @@ struct WavePlayerTools: View {
                 tool("list.bullet", label: "Очередь") { sheet = .queue }
                 Spacer()
                 PlayerTrackMenu(playerState: player, container: container,
-                                whyThisTrack: data.isWave ? openCourse : nil) {
+                                whyThisTrack: data.isWave ? openCourse : nil, showsSmartShuffle: !data.isWave) {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 20, weight: .medium))
                         .foregroundStyle(WaveColors.label)

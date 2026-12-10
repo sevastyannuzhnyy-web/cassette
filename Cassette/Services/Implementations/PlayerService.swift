@@ -1317,8 +1317,9 @@ actor PlayerService: PlayerServiceProtocol {
     }
 
     /// < 3 s into the track: go back; at track 0 or after 3 s: restart current.
-    nonisolated static func previousStep(index: Int, position: TimeInterval) -> SkipStep {
-        position >= 3 || index == 0 ? .restart : .play(index - 1)
+    /// `alwaysTrack` (a swipe) goes back whatever the position; only track 0 restarts.
+    nonisolated static func previousStep(index: Int, position: TimeInterval, alwaysTrack: Bool = false) -> SkipStep {
+        (position >= 3 && !alwaysTrack) || index == 0 ? .restart : .play(index - 1)
     }
 
     func skipToNext() async throws {
@@ -1354,13 +1355,17 @@ actor PlayerService: PlayerServiceProtocol {
         }
     }
 
-    func skipToPrevious() async throws {
+    func skipToPrevious() async throws { try await skipBack(alwaysTrack: false) }
+
+    func skipToPreviousTrack() async throws { try await skipBack(alwaysTrack: true) }
+
+    private func skipBack(alwaysTrack: Bool) async throws {
         // Claimed like skipToNext; the position resets with the index so a quick second tap goes back
         // one more track instead of reading the old track's position and restarting.
         let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep, from: Int, was: PlaybackState)? in
             guard !state.isLiveStream else { return nil }
             let from = state.currentIndex, was = state.playbackState
-            let step = Self.previousStep(index: state.currentIndex, position: state.position)
+            let step = Self.previousStep(index: state.currentIndex, position: state.position, alwaysTrack: alwaysTrack)
             if case .play(let index) = step {
                 state.currentIndex = index
                 state.position = 0

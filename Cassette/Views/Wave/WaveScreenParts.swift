@@ -114,6 +114,8 @@ struct WaveActions {
     var dislike: () -> Void = {}
     var skip: () -> Void = {}
     var previous: () -> Void = {}
+    /// Свайп назад: всегда прошлый трек, без «после трёх секунд сначала» кнопки.
+    var previousTrack: () -> Void = {}
     var togglePlay: () -> Void = {}
     var seek: (TimeInterval) -> Void = { _ in }
 }

@@ -15,6 +15,7 @@ func postNavigateToAlbum(track: DisplayableSong) {
         userInfo: [
             "albumId":   albumId,
             "albumName": track.albumName ?? "",
+            "artist":    track.artist ?? "",
             "coverArtId": track.coverArtId as Any
         ]
     )

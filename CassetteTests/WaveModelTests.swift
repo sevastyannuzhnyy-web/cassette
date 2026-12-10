@@ -85,6 +85,13 @@ final class WaveFakePlayer: PlayerServiceProtocol {
             state.position = 0
         }
     }
+    func skipToPreviousTrack() async throws {
+        if case .play(let index) = PlayerService.previousStep(index: state.currentIndex, position: state.position, alwaysTrack: true) {
+            move(to: index)
+        } else {
+            state.position = 0
+        }
+    }
     func seek(to position: TimeInterval) async { state.position = position }
     func setRepeatMode(_ mode: RepeatMode) async {}
     func toggleShuffle() async {}
@@ -1327,6 +1334,13 @@ struct WaveModelTests {
         #expect(PlayerService.previousStep(index: 2, position: 2.9) == .play(1))
         #expect(PlayerService.previousStep(index: 2, position: 3) == .restart)
         #expect(PlayerService.previousStep(index: 0, position: 0) == .restart)
+    }
+
+    @Test("свайп назад: прошлый трек и после трёх секунд, на первом треке сначала")
+    func swipeBackStep() {
+        #expect(PlayerService.previousStep(index: 2, position: 40, alwaysTrack: true) == .play(1))
+        #expect(PlayerService.previousStep(index: 2, position: 1, alwaysTrack: true) == .play(1))
+        #expect(PlayerService.previousStep(index: 0, position: 40, alwaysTrack: true) == .restart)
     }
 
     @Test("текущий и следующие: играющий из очереди, а если его там нет — вся очередь следом")
