@@ -1092,14 +1092,15 @@ actor PlayerService: PlayerServiceProtocol {
         cancelFadeTasks()
         finalizePlaySegment()
         audioPlayer.pause()
+        // A pause while waiting for sound is a pause: the spinner gives way to play.
+        _ = await endAwaitingSound()
+        // The button flips before the session work: setActive(false) blocks while the output winds down.
+        await MainActor.run { state.playbackState = .paused }
         #if os(iOS)
         sessionActivationRetryTask?.cancel()
         sessionActivationRetryTask = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
-        // A pause while waiting for sound is a pause: the spinner gives way to play.
-        _ = await endAwaitingSound()
-        await MainActor.run { state.playbackState = .paused }
         await pushPositionSnapshot(rate: 0.0)
         stopProgressTimer()
         stopPositionSaveTimer()
@@ -1124,6 +1125,19 @@ actor PlayerService: PlayerServiceProtocol {
             isMutedForRestore = false
         }
         isRestoringSession = false
+        // After a stream error the engine has stopped and its resume() does nothing: start the song again.
+        let broken = await MainActor.run { () -> (queue: [DisplayableSong], index: Int)? in
+            guard case .error = state.playbackState, !state.isLiveStream,
+                  state.queue.indices.contains(state.currentIndex) else { return nil }
+            return (state.queue, state.currentIndex)
+        }
+        if let broken {
+            AudioSessionLog.log("[CMD] resume path=after-error → play(tracks:) origin=\(PlaybackCommandOrigin.current.rawValue)")
+            try? await play(tracks: broken.queue, startIndex: broken.index)
+            return
+        }
+        // The button flips before setActive(true), which blocks; the end-of-queue path below sets loading itself.
+        if !stoppedAtEndOfQueue { await MainActor.run { state.playbackState = .playing } }
         #if os(iOS)
         configureAudioSessionIfNeeded()
         #endif
@@ -1310,15 +1324,16 @@ actor PlayerService: PlayerServiceProtocol {
     func skipToNext() async throws {
         // Read and claim the target index in one MainActor hop: a second tap arriving while this one
         // is still resolving then steps on from the claimed index instead of replaying the same one.
-        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep)? in
+        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep, from: Int, was: PlaybackState)? in
             guard !state.isLiveStream else { return nil }
+            let from = state.currentIndex, was = state.playbackState
             let step = Self.nextStep(index: state.currentIndex, count: state.queue.count,
                                      repeatAll: state.repeatMode == .all)
             if case .play(let index) = step {
                 state.currentIndex = index
                 state.position = 0
             }
-            return (state.queue, step)
+            return (state.queue, step, from, was)
         }
         guard let claim else {
             Logger.player.debug("skipToNext ignored — live stream mode")
@@ -1328,7 +1343,12 @@ actor PlayerService: PlayerServiceProtocol {
         case .play(let index):
             let next = claim.queue[index]
             Logger.player.info("[TRANSITION] skipToNext → index=\(index) id=\(next.id, privacy: .public) title=\(next.title, privacy: .public)")
-            try await play(tracks: claim.queue, startIndex: index)
+            do {
+                try await play(tracks: claim.queue, startIndex: index)
+            } catch {
+                await rollBackSkip(to: claim.from, state: claim.was, claimed: index)
+                throw error
+            }
         case .restart, .endOfQueue:
             await pauseAtEndOfQueue()
         }
@@ -1337,23 +1357,39 @@ actor PlayerService: PlayerServiceProtocol {
     func skipToPrevious() async throws {
         // Claimed like skipToNext; the position resets with the index so a quick second tap goes back
         // one more track instead of reading the old track's position and restarting.
-        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep)? in
+        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep, from: Int, was: PlaybackState)? in
             guard !state.isLiveStream else { return nil }
+            let from = state.currentIndex, was = state.playbackState
             let step = Self.previousStep(index: state.currentIndex, position: state.position)
             if case .play(let index) = step {
                 state.currentIndex = index
                 state.position = 0
             }
-            return (state.queue, step)
+            return (state.queue, step, from, was)
         }
         guard let claim else {
             Logger.player.debug("skipToPrevious ignored — live stream mode")
             return
         }
         if case .play(let index) = claim.step {
-            try await play(tracks: claim.queue, startIndex: index)
+            do {
+                try await play(tracks: claim.queue, startIndex: index)
+            } catch {
+                await rollBackSkip(to: claim.from, state: claim.was, claimed: index)
+                throw error
+            }
         } else {
             await seek(to: 0)
+        }
+    }
+
+    /// A skip that could not start (offline, server gone) leaves the song that still plays on screen,
+    /// unless a newer tap has already moved on from the claimed index.
+    private func rollBackSkip(to index: Int, state previous: PlaybackState, claimed: Int) async {
+        await MainActor.run {
+            guard state.currentIndex == claimed else { return }
+            state.currentIndex = index
+            state.playbackState = previous
         }
     }
 
@@ -2407,6 +2443,7 @@ actor PlayerService: PlayerServiceProtocol {
                 await handleLiveStreamFailure(stationName: name, error: nil)
             } else {
                 await MainActor.run { state.playbackState = .error(.timeout) }
+                await pushPositionSnapshot(rate: 0.0)
             }
         default:
             break
@@ -2423,6 +2460,7 @@ actor PlayerService: PlayerServiceProtocol {
             await handleLiveStreamFailure(stationName: name, error: nil)
         } else {
             await MainActor.run { state.playbackState = .error(.timeout) }
+            await pushPositionSnapshot(rate: 0.0)
         }
     }
 

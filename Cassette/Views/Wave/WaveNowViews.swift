@@ -237,7 +237,6 @@ struct WaveTransportControls: View {
                         .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(WaveColors.onLabel)
                         .offset(x: isPlaying ? 0 : 1.5)
-                        .contentTransition(.symbolEffect(.replace))
                 }
             }
             .frame(width: WaveMetrics.playSize, height: WaveMetrics.playSize)
@@ -327,7 +326,7 @@ struct WaveRoundButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
-                Circle().fill(Color.white.opacity(configuration.isPressed ? 0.04 : hovering ? 0.09 : 0))
+                Circle().fill(Color.white.opacity(configuration.isPressed ? 0.14 : hovering ? 0.09 : 0))
             )
             .opacity(configuration.isPressed ? 0.8 : 1)
             .onHover { hovering = $0 }

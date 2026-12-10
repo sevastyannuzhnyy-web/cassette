@@ -22,6 +22,13 @@ struct WaveSwipeTests {
         #expect(WaveSwipe.outcome(translation: -8, velocity: -900, width: width, canNext: true, canPrevious: true) == .cancel)
     }
 
+    @Test("нулевое первое смещение UIKit-пана не решает направление, следующее решает")
+    func zeroFirstTranslation() {
+        #expect(WaveSwipe.direction(.zero) == nil)
+        #expect(WaveSwipe.direction(CGSize(width: -20, height: 0)) == true)
+        #expect(WaveSwipe.direction(CGSize(width: 2, height: 20)) == false)
+    }
+
     @Test("листать некуда: обложка возвращается")
     func noNeighbor() {
         #expect(WaveSwipe.outcome(translation: -200, velocity: -900, width: width, canNext: false, canPrevious: true) == .cancel)

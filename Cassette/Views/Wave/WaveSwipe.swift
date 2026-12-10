@@ -33,6 +33,12 @@ enum WaveSwipe {
         abs(t.width) > 0 && abs(t.height) <= abs(t.width) * horizontalSlope
     }
 
+    /// Чей жест, по смещению пальца; nil — пока не решено. UIKit-пан (HorizontalPan) присылает первое
+    /// событие с нулевым смещением: по нему направление не решается, иначе весь свайп считался вертикальным.
+    static func direction(_ t: CGSize) -> Bool? {
+        t == .zero ? nil : isHorizontal(t)
+    }
+
     /// Сопротивление, когда листать некуда: чем дальше тянешь, тем меньше двигается, не больше `limit`.
     static func rubber(_ x: CGFloat, limit: CGFloat) -> CGFloat {
         guard limit > 0 else { return 0 }
@@ -154,6 +160,8 @@ struct WaveSwipeCover: View {
     @State private var back: WaveSwipe.Back = .none
     /// Трек, на который уже перелистнули, пока волна не прислала его как текущий.
     @State private var pinned: String?
+    /// Обложка, которую только что перелистнули влево: видна, пока не уехала за край, даже если плеер уже догнал.
+    @State private var leaving: String?
     @State private var haptic = 0
     @GestureState private var touching = false
 
@@ -170,7 +178,7 @@ struct WaveSwipeCover: View {
         ZStack {
             ForEach(Array(strip.items.enumerated()), id: \.element.key) { index, item in
                 let slot = index - center
-                if abs(slot) <= 1, slot == 0 || (!reduceMotion && showsNeighbor(slot)) {
+                if abs(slot) <= 1, slot == 0 || (!reduceMotion && showsNeighbor(slot, item: item)) {
                     WaveCover(id: item.coverId, size: size, cornerRadius: WaveMetrics.phoneCoverRadius, tier: .hero)
                         .shadow(color: .black.opacity(slot == 0 ? 0.25 : 0), radius: 3, y: 2)
                         .shadow(color: .black.opacity(slot == 0 ? 0.5 : 0), radius: 30, y: 28)
@@ -268,8 +276,8 @@ struct WaveSwipeCover: View {
     }
 
     /// Сосед виден только пока его тянут или он доезжает; предыдущий — только если «Назад» уведёт на него.
-    private func showsNeighbor(_ slot: Int) -> Bool {
-        slot > 0 || back == .track || pinned != nil
+    private func showsNeighbor(_ slot: Int, item: Item) -> Bool {
+        slot > 0 || back == .track || pinned != nil || item.trackId == leaving
     }
 
     // MARK: Жест
@@ -285,7 +293,7 @@ struct WaveSwipeCover: View {
 
     fileprivate func dragChanged(_ translation: CGSize, strip: (items: [Item], current: Int), center: Int) {
         if horizontal == nil {
-            horizontal = WaveSwipe.isHorizontal(translation)
+            horizontal = WaveSwipe.direction(translation)
             back = WaveSwipe.back(isActive: isActive, hasPreviousTrack: center > 0, position: player?.position ?? 0)
         }
         guard horizontal == true, !reduceMotion else { return }
@@ -319,7 +327,8 @@ struct WaveSwipeCover: View {
         case .next:
             guard canNext, let next = strip.items[safe: center + 1] else { return withAnimation(animation) { drag = 0 } }
             haptic += 1
-            withAnimation(animation) { pinned = next.trackId; drag = 0 }
+            leaving = strip.items[safe: center]?.trackId
+            withAnimation(animation) { pinned = next.trackId; drag = 0 } completion: { leaving = nil }
             actions.skip()
         case .previous:
             guard isActive else { return withAnimation(animation) { drag = 0 } }

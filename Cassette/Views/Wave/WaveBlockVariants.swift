@@ -136,6 +136,8 @@ struct WaveCourseMiniPlayer: View {
             row(room: room)
                 .frame(width: geo.size.width, height: geo.size.height)
         }
+        // Высоту аксессуара задаёт система: две строки крупнее xxLarge вылезают из плашки на кнопки плеера.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .environment(\.colorScheme, .dark)
     }
 

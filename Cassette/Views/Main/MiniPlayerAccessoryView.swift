@@ -10,8 +10,11 @@ struct MiniPlayerAccessoryView: View {
     @Binding var showingFullPlayer: Bool
     @Environment(\.appContainer) private var container
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(ToastService.self) private var toasts: ToastService?
     @State private var dragOffset: CGFloat = 0
     @State private var isAnimatingSwipe = false
+    /// The bar has left after a swipe and comes back once the player has switched tracks.
+    @State private var awaitingTrack = false
 
     private let swipeThreshold: CGFloat = 100
     private let velocityThreshold: CGFloat = 200
@@ -57,12 +60,14 @@ struct MiniPlayerAccessoryView: View {
         .contentShape(Rectangle())
         .onTapGesture { showingFullPlayer = true }
         .gesture(isAvailable && !isLiveStream ? swipeSkipGesture : nil)
+        .onChange(of: playerState.currentTrack?.id) { _, _ in enterAfterSwipe() }
     }
 
     private func inlineBar(coverArtId: String, title: String, artist: String?, audioFormat: String?, isPlaying: Bool, isAvailable: Bool, isLiveStream: Bool) -> some View {
         HStack(spacing: CassetteSpacing.m) {
             CoverArtCard(id: coverArtId, size: 36)
                 .opacity(isAvailable ? 1.0 : 0.5)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.cassetteCaption)
@@ -85,6 +90,7 @@ struct MiniPlayerAccessoryView: View {
                     }
                 }
             }
+            .modifier(NowPlayingLabel(title: title, artist: artist))
             Spacer(minLength: 0)
             // Зона 44 выходит за строку, не раздвигая её.
             playPauseButton(isPlaying: isPlaying, isAvailable: isAvailable)
@@ -105,6 +111,7 @@ struct MiniPlayerAccessoryView: View {
             HStack(alignment: .center, spacing: CassetteSpacing.m) {
                 CoverArtCard(id: coverArtId, size: 36)
                     .opacity(isAvailable ? 1.0 : 0.5)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
@@ -127,6 +134,7 @@ struct MiniPlayerAccessoryView: View {
                         }
                     }
                 }
+                .modifier(NowPlayingLabel(title: title, artist: artist))
 
                 Spacer(minLength: 0)
 
@@ -137,7 +145,7 @@ struct MiniPlayerAccessoryView: View {
                     if isAvailable && !isLiveStream {
                         Button {
                             HapticFeedback.light.trigger()
-                            Task { try? await container?.playerService.skipToNext() }
+                            Task { await skip(next: true) }
                         } label: {
                             Image(systemName: "forward.fill")
                                 .font(.title3)
@@ -205,7 +213,6 @@ struct MiniPlayerAccessoryView: View {
                 // Waiting for sound: a spinner in the glyph's place; a tap still pauses.
                 .opacity(isBuffering ? 0 : 1)
                 .overlay { if isBuffering { ProgressView().tint(typoColor) } }
-                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 36, height: 36)
                 .cassetteHitTarget()
         }
@@ -250,32 +257,58 @@ struct MiniPlayerAccessoryView: View {
         HapticFeedback.medium.trigger()
 
         let exitOffset: CGFloat = goNext ? -300 : 300
+        // The track switches once the bar has left, and the bar comes back as soon as the player has
+        // switched (before its stream starts); switching mid-slide cut the slide short.
         withAnimation(.easeIn(duration: 0.18)) {
             dragOffset = exitOffset
-        }
-
-        Task {
-            if goNext {
-                try? await container?.playerService.skipToNext()
-            } else {
-                try? await container?.playerService.skipToPrevious()
-            }
-
-            let entryOffset: CGFloat = goNext ? 300 : -300
-            await MainActor.run {
-                dragOffset = entryOffset
-                withAnimation(.snappy(duration: 0.35)) {
-                    dragOffset = 0
-                }
-                isAnimatingSwipe = false
+        } completion: {
+            awaitingTrack = true
+            Task {
+                await skip(next: goNext)
+                // Nothing to switch to (end of queue, error): the same title comes back.
+                enterAfterSwipe()
             }
         }
+    }
+
+    private func skip(next: Bool) async {
+        guard let player = container?.playerService else { return }
+        do {
+            if next { try await player.skipToNext() } else { try await player.skipToPrevious() }
+        } catch {
+            toasts?.showError("Не удалось переключить песню")
+        }
+    }
+
+    private func enterAfterSwipe() {
+        guard awaitingTrack else { return }
+        awaitingTrack = false
+        // In place, not slid in: the accessory host drops a slide started on the track change (simulator, iOS 26).
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { dragOffset = 0 }
+        isAnimatingSwipe = false
     }
 
     private func bounceback() {
         withAnimation(.snappy(duration: 0.3)) {
             dragOffset = 0
         }
+    }
+}
+
+/// VoiceOver reads the bar's text as one button that opens the player, not as loose title and artist.
+private struct NowPlayingLabel: ViewModifier {
+    let title: String
+    let artist: String?
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "Сейчас играет: \(title)" + (artist.map { ", \($0)" } ?? "")))
+            .accessibilityHint(Text(verbatim: "Открыть плеер"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("mini-player-title")
     }
 }
 

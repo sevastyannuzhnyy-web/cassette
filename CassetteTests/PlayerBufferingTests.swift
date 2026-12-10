@@ -25,9 +25,9 @@ private final class NowPlayingSpy: NowPlayingServiceProtocol {
     func pushPlaybackRate(_ rate: Float) async {}
 }
 
-private func makeSong() -> DisplayableSong {
+private func makeSong(id: String = "s1") -> DisplayableSong {
     DisplayableSong(
-        id: "s1", title: "Motion Picture Soundtrack", artist: "Radiohead",
+        id: id, title: "Motion Picture Soundtrack", artist: "Radiohead",
         albumId: "alb1", albumName: "Kid A", artistId: "art1",
         genre: nil, duration: 300, trackNumber: 10, isDownloaded: false,
         coverArtId: nil, audioFormat: nil,
@@ -139,5 +139,41 @@ struct PlayerBufferingTests {
 
         #expect(!state.isBuffering)
         #expect(state.playbackState == .playing)
+    }
+}
+
+// A failed start or a broken stream used to leave the player claiming it played: «Дальше» offline moved
+// the title on while the old song went on, and «Играть» after a stream error showed pause over silence.
+@Suite("Failed playback", .serialized)
+struct PlayerFailureTests {
+
+    private func twoSongs() -> [DisplayableSong] {
+        [makeSong(), makeSong(id: "s2")]
+    }
+
+    @Test("a skip that cannot start keeps the current song and its state")
+    func failedSkipRollsBack() async throws {
+        let (_, player, state, _) = try await makePlayer(delay: .zero)
+        state.queue = twoSongs()
+        state.currentIndex = 0
+
+        await #expect(throws: CassetteError.self) { try await player.skipToNext() }
+
+        #expect(state.currentIndex == 0)
+        #expect(state.playbackState == .playing)
+    }
+
+    @Test("play after a stream error starts the song again instead of claiming it plays")
+    func resumeAfterErrorRestarts() async throws {
+        let (_, player, state, _) = try await makePlayer(delay: .zero)
+        state.queue = twoSongs()
+        state.currentIndex = 1
+        state.playbackState = .error(.timeout)
+
+        await player.resume()
+
+        // No server here, so the restart fails; before, resume() set .playing over a dead engine.
+        #expect(state.playbackState == .error(.serverNotConfigured))
+        #expect(state.currentIndex == 1)
     }
 }

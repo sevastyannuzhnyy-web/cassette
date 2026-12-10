@@ -19,7 +19,9 @@ private struct WavePicksWired: View {
 
     @Environment(ToastService.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
-    @ScaledMetric(relativeTo: .body) private var coverSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .body) private var scaledCover: CGFloat = 52
+    /// На крупном шрифте обложка растёт не дальше 72: иначе съедает треть строки и название режется до пары слов.
+    private var coverSize: CGFloat { min(scaledCover, 72) }
     @State private var sheet: Sheet?
     @State private var loadedAt: Date?
 
@@ -165,9 +167,10 @@ private struct WavePicksWired: View {
         let isCurrent = model.isPlayingWave && model.current?.id == pick.id
         let isPlaying = isCurrent && container.playerState.playbackState == .playing
         return Button {
-            guard !isCurrent else { return }
+            guard !isPlaying else { return }
             HapticFeedback.light.trigger()
-            Task { await model.play(pick: pick) }
+            // Текущий на паузе: тап снимает с паузы, волна не перезапускается.
+            Task { if isCurrent { await container.playerService.resume() } else { await model.play(pick: pick) } }
         } label: {
             HStack(spacing: 12) {
                 WaveCover(id: pick.track.coverId, size: coverSize, cornerRadius: 8)
@@ -206,7 +209,7 @@ private struct WavePicksWired: View {
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(pick.track.title), \(pick.track.artist), \(pick.reason)"))
-        .accessibilityHint(Text(verbatim: isCurrent ? "Играет" : "Включить, волна пойдёт от этого трека"))
+        .accessibilityHint(Text(verbatim: isPlaying ? "Играет" : isCurrent ? "На паузе, включить" : "Включить, волна пойдёт от этого трека"))
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
     }
 

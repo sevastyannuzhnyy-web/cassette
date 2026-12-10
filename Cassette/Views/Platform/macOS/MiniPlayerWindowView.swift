@@ -160,7 +160,6 @@ struct MiniPlayerWindowView: View {
                     .font(.system(size: 16))
                     .foregroundStyle(noTrack ? .secondary : .primary)
                     .frame(width: 24, height: 24)
-                    .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
             .disabled(noTrack)
