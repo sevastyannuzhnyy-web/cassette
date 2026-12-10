@@ -581,7 +581,6 @@ struct FullPlayerExpandedView: View {
                     .font(.system(size: 38))
                     .foregroundStyle(noTrack ? .secondary : .primary)
                     .frame(width: 52, height: 52)
-                    .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
             .disabled(noTrack)

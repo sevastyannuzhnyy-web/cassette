@@ -1342,7 +1342,6 @@ private struct PlaybackControlsView: View {
                 Image(systemName: showsPause ? "pause.fill" : "play.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(isPlaybackAvailable ? contentColor : contentColor.opacity(0.4))
-                    .contentTransition(.symbolEffect(.replace))
                     .frame(width: 80, height: 80)
             }
             .disabled(!isPlaybackAvailable)

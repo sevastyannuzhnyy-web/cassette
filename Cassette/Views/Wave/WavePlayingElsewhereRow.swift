@@ -16,6 +16,7 @@ struct WavePlayingElsewhereRow: View {
     @Environment(\.appContainer) private var container
     @Environment(\.openFullPlayer) private var fullPlayer
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(ToastService.self) private var toasts: ToastService?
 
     var body: some View {
         let isLive = player.isLiveStream
@@ -59,7 +60,9 @@ struct WavePlayingElsewhereRow: View {
             if isAvailable && !isLive {
                 Button {
                     HapticFeedback.light.trigger()
-                    Task { try? await container?.playerService.skipToNext() }
+                    Task {
+                        do { try await container?.playerService.skipToNext() } catch { toasts?.showError("Не удалось переключить песню") }
+                    }
                 } label: {
                     Image(systemName: "forward.fill")
                         .font(.title3)
@@ -102,7 +105,6 @@ struct WavePlayingElsewhereRow: View {
                 .foregroundStyle(WaveColors.label)
                 .opacity(isBuffering ? 0 : isAvailable ? 1 : 0.3)
                 .overlay { if isBuffering { ProgressView().tint(WaveColors.label) } }
-                .contentTransition(.symbolEffect(.replace))
                 .cassetteHitTarget()
         }
         .buttonStyle(WaveRoundButtonStyle())

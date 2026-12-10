@@ -410,7 +410,8 @@ enum WaveTitleFit {
             let height = CGFloat(result.lines.count) * s * WaveMetrics.titleLineAdvance
             if !result.overflow, height <= maxHeight + 0.5 { return s }
         }
-        return sizes.last ?? 34
+        // Не влезло и мельчайшим: самое длинное слово всё равно не шире колонки, слова не режутся.
+        return min(sizes.last ?? 34, reference * maxWidth / max(widths.max() ?? 1, 1))
     }
 
     static func measure(_ text: String, size: CGFloat) -> CGFloat {

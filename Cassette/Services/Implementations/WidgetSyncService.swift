@@ -212,7 +212,12 @@ actor WidgetSyncService {
 
         // Trigger extraction while the image is in hand so syncDominantColors
         // finds a cached color even on the very first play of a track.
-        await MainActor.run { _ = dominantColorExtractor.dominantColor(for: coverArtId, image: image) }
+        // The CoreImage average runs here, off the main actor: on the main actor it lands on the track change.
+        let known = await MainActor.run { dominantColorExtractor.cachedColor(for: coverArtId) != nil }
+        if !known {
+            let packed = DominantColorExtractor.packedAverageColor(from: image)
+            await MainActor.run { _ = dominantColorExtractor.storeColor(packed: packed, for: coverArtId) }
+        }
         Logger.widget.debug("bridgeCoverArt: dominant color extracted for \(coverArtId, privacy: .public)")
     }
 

@@ -90,7 +90,11 @@ struct WaveWiring {
             // Тост с «Вернуть» показывает модель: событие уходит, когда он закрылся.
             dislike: { Task { await model.dislike() } },
             skip: { Task { await model.skip() } },
-            previous: { Task { try? await player.skipToPrevious() } },
+            previous: {
+                Task {
+                    do { try await player.skipToPrevious() } catch { toasts?.showError("Не удалось переключить песню") }
+                }
+            },
             togglePlay: { Task { await player.togglePlayPause() } },
             seek: { t in Task { await player.seek(to: t) } }
         )
@@ -152,8 +156,10 @@ extension WaveRoomPalette {
         var color = colorExtractor.cachedColor(for: coverId)
         if color == nil {
             let image = await artworkCache.load(coverArtId: coverId, tier: .grid)
+            // Вне главного потока: считается на смене трека, под сдвигом обложки.
+            let packed = await Task.detached { image.flatMap(DominantColorExtractor.packedAverageColor) }.value
             guard !Task.isCancelled else { return }
-            color = colorExtractor.dominantColor(for: coverId, image: image)
+            color = colorExtractor.storeColor(packed: packed, for: coverId)
         }
         guard let color else { return }
         let next = WaveRoomPalette(color: color)
