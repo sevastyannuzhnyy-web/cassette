@@ -211,6 +211,8 @@ final class WaveServerStub {
     /// started трека, который сервер уже выкинул из очереди, возвращает его в голову (так сервер
     /// работает с починки «Назад»); false — прежний сервер, голова остаётся.
     var startedMovesBack = true
+    /// Исполнитель и название по id: одна запись под двумя id (Apple и Яндекс).
+    var songs: [String: (artist: String, title: String)] = [:]
 
     var events: [String] { lock.withLock { log } }
     var queueIds: [String] { lock.withLock { Array(catalog[head..<(head + 10)]) } }
@@ -259,8 +261,15 @@ final class WaveServerStub {
                 }
             default: break
             }
-            var state = WaveAPIFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
-            state.tune = tune
+            let base = WaveAPIFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
+            let queue = base.queue.map { t in
+                songs[t.id].map {
+                    WaveTrack(id: t.id, title: $0.title, artist: $0.artist, album: t.album, albumId: t.albumId, coverArt: t.coverArt,
+                              duration: t.duration, x: t.x, y: t.y, energySource: t.energySource, isNew: t.isNew, why: t.why)
+                } ?? t
+            }
+            let state = WaveState(course: base.course, isDefault: base.isDefault, queue: queue, history: base.history,
+                                  answer: base.answer, answerTrackIds: base.answerTrackIds, tune: tune)
             return WaveAPIFixtures.ok(state)
         }
     }
@@ -325,6 +334,24 @@ struct WaveModelTests {
         #expect(h.model.map == WaveAPIFixtures.map)
         #expect(h.model.current?.id == "t1")
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("одна песня под двумя id (Car-Man и Кар-Мэн) не играет следом и не стоит в «Дальше»")
+    func sameSongUnderTwoIdsIsNotQueued() async throws {
+        let h = makeHarness()
+        h.server.songs = ["t1": ("Car-Man", "Чио-Чио-сан"), "t2": ("Кар-Мэн", "Чио-Чио-сан"),
+                          "t4": ("Kino", "Лето"), "t5": ("КИНО", "Кончится лето")]
+        await h.model.start()
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.player.upcomingIds == ["t3", "t4", "t6", "t7", "t8", "t9", "t10"])
+        #expect(h.model.upNext.map(\.id) == ["t3", "t4", "t6", "t7", "t8", "t9", "t10"])
+
+        try await h.player.skipToNext()
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "t3")
+        #expect(!h.server.events.contains("started:t2"))
     }
 
     @Test("«Что включить?»: подборка под час суток, тап играет трек сразу, волна идёт от него")
