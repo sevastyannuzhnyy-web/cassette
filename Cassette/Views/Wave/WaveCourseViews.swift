@@ -31,6 +31,16 @@ struct WaveCourseSheet: View {
                         WaveMapView(data: data, actions: actions, metrics: .phone, accent: palette.accent,
                                     highlightTrackId: hoverRef, isDragging: $isDragging)
                             .aspectRatio(1, contentMode: .fit)
+                            // Под клавиатурой тап по карте только убирает её, а не поворачивает волну;
+                            // свайп по ней прокручивает лист и тоже убирает клавиатуру.
+                            .overlay {
+                                if askFocused {
+                                    Color.clear
+                                        .contentShape(Rectangle())
+                                        .onTapGesture { askFocused = false }
+                                }
+                            }
+                            .id(Self.mapId)
                         WaveHugHeight(minHeight: 84) {
                             WaveSayView(say: say, actions: actions, lineHeight: 20,
                                         maxLines: dynamicTypeSize.isAccessibilitySize ? 5 : nil,
@@ -40,10 +50,26 @@ struct WaveCourseSheet: View {
                         .padding(.top, 14)
                         .contentShape(Rectangle())
                         .onTapGesture { askFocused = false }
-                        WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
-                                     enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
-                            .padding(.top, 6)
-                            .id(Self.askFieldId)
+                        HStack(spacing: CassetteSpacing.m) {
+                            WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
+                                         enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
+                            // Как у поля поиска: «Отмена» закрывает поле, черновик остаётся.
+                            if askFocused {
+                                Button { askFocused = false } label: {
+                                    Text(verbatim: "Отмена")
+                                        .font(.system(size: 17))
+                                        .foregroundStyle(WaveColors.label)
+                                        .fixedSize()
+                                        .frame(minHeight: 46)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
+                            }
+                        }
+                        .animation(reduceMotion ? WaveMotion.reduced : .smooth(duration: 0.3), value: askFocused)
+                        .padding(.top, 6)
+                        .id(Self.askFieldId)
                         Group {
                             if let tune = data.tune {
                                 WaveTuneControls(tune: tune, enabled: data.canSteer, accent: palette.accent, onChange: actions.setTune)
@@ -62,10 +88,14 @@ struct WaveCourseSheet: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
                 // Поле над клавиатурой: прокрутка в такт её выезду, без своей кривой поверх системной.
+                // Поле закрылось — лист снова сверху, с картой целиком.
                 .onChange(of: askFocused) { _, focused in
-                    guard focused else { return }
                     withAnimation(reduceMotion ? WaveMotion.reduced : .smooth(duration: 0.35)) {
-                        proxy.scrollTo(Self.askFieldId, anchor: .bottom)
+                        if focused {
+                            proxy.scrollTo(Self.askFieldId, anchor: .bottom)
+                        } else {
+                            proxy.scrollTo(Self.mapId, anchor: .top)
+                        }
                     }
                 }
             }
@@ -82,6 +112,7 @@ struct WaveCourseSheet: View {
     }
 
     private static let askFieldId = "wave-ask-field"
+    private static let mapId = "wave-map"
 
     /// Черновик живёт в модели волны: закрыл лист посреди набора, открыл снова — текст на месте.
     private var askText: Binding<String> { actions.askDraft }

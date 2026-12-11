@@ -15,16 +15,28 @@ actor ServerService: ServerServiceProtocol {
     private let modelContainer: ModelContainer
     private let audioStreamCache: any AudioStreamCacheProtocol
     private let authGate: AuthGate
+    /// Где помнить отвергнутый пароль между запусками.
+    private let defaults: UserDefaults
+    nonisolated static let rejectedServerKey = "authRejectedServerId"
 
     init(state: ServerState, keychain: any KeychainServiceProtocol, modelContainer: ModelContainer,
-         audioStreamCache: any AudioStreamCacheProtocol, authGate: AuthGate = .shared) {
+         audioStreamCache: any AudioStreamCacheProtocol, authGate: AuthGate = .shared,
+         defaults: UserDefaults = .standard) {
         self.state = state
         self.keychain = keychain
         self.modelContainer = modelContainer
         self.audioStreamCache = audioStreamCache
         self.authGate = authGate
-        authGate.setOnClose { [state] in
-            Task { @MainActor in state.credentialsRejected = true }
+        self.defaults = defaults
+        // Отказ переживает перезапуск: иначе холодный старт снова шлёт залп запросов со старым паролем,
+        // и сервер закрывает вход раньше, чем человек успеет ввести новый.
+        authGate.setOnClose { [state, defaults, authGate] in
+            Task { @MainActor in
+                // Новый пароль мог успеть открыть ворота раньше, чем дошла очередь до этой задачи.
+                guard authGate.isClosed else { return }
+                state.credentialsRejected = true
+                if let id = state.activeServer?.id { defaults.set(id.uuidString, forKey: Self.rejectedServerKey) }
+            }
         }
     }
 
@@ -33,6 +45,7 @@ actor ServerService: ServerServiceProtocol {
     private func reopenAuthGate() {
         let wasRejected = state.credentialsRejected || authGate.isClosed
         authGate.reopen()
+        defaults.removeObject(forKey: Self.rejectedServerKey)
         state.credentialsRejected = false
         state.credentialsRevision += 1
         // Обложки, не скачанные со старым паролем, перечитываются (CoverArtView ждёт этот счётчик).
@@ -76,6 +89,7 @@ actor ServerService: ServerServiceProtocol {
                 state.servers.append(snapshot)
                 if isFirst {
                     state.activeServer = snapshot
+                    reopenAuthGate()
                 }
             }
         } catch {
@@ -194,6 +208,10 @@ actor ServerService: ServerServiceProtocol {
                 let configs = try context.fetch(FetchDescriptor<ServerConfig>())
                 state.servers = configs.map { ServerSnapshot(from: $0) }
                 state.activeServer = configs.first(where: { $0.isActive }).map { ServerSnapshot(from: $0) }
+                if let id = state.activeServer?.id,
+                   defaults.string(forKey: Self.rejectedServerKey) == id.uuidString {
+                    authGate.close()
+                }
                 state.isLoadingPersistedState = false
                 return configs.map(\.id)
             }

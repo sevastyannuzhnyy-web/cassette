@@ -53,6 +53,9 @@ struct RootView: View {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { passwordPromptDeferred = false }
                 }
+                .onChange(of: serverState.credentialsRevision) {
+                    Task { await container?.waveModel.credentialsChanged() }
+                }
             } else {
                 OnboardingView()
                     .launchedScreen("root.onboarding")

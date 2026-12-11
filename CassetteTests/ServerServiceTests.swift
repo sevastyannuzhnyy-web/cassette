@@ -264,4 +264,32 @@ struct ServerServiceTests {
         #expect(state2.activeServer?.username == "user")
         #expect(state2.isLoadingPersistedState == false)
     }
+
+    @Test("отвергнутый пароль помнится между запусками: ворота закрыты сразу, новый пароль их открывает")
+    func rejectedPasswordSurvivesRestart() async throws {
+        let keychain = MockKeychain()
+        let container = try ModelContainer.cassette(inMemory: true)
+        let defaults = try #require(UserDefaults(suiteName: "auth-rejected-\(UUID().uuidString)"))
+        let first = ServerState()
+        let service1 = ServerService(state: first, keychain: keychain, modelContainer: container,
+                                     audioStreamCache: MockAudioStreamCache(), authGate: AuthGate(), defaults: defaults)
+        try await service1.addServer(displayName: "S", baseURL: "https://s.example.com",
+                                     username: "u", password: "old", customHeaders: [:])
+        let server = try #require(first.activeServer)
+        defaults.set(server.id.uuidString, forKey: ServerService.rejectedServerKey)
+
+        let gate = AuthGate()
+        let state = ServerState()
+        let service2 = ServerService(state: state, keychain: keychain, modelContainer: container,
+                                     audioStreamCache: MockAudioStreamCache(), authGate: gate, defaults: defaults)
+        await service2.loadPersistedState()
+        #expect(gate.isClosed)
+        await #expect(throws: CassetteError.self) { try await service2.makeSwiftSonicClient() }
+
+        try await service2.updateServer(id: server.id, displayName: "S", baseURL: "https://s.example.com",
+                                        username: "u", password: "new", customHeaders: [:])
+        #expect(!gate.isClosed)
+        #expect(state.credentialsRejected == false)
+        #expect(defaults.string(forKey: ServerService.rejectedServerKey) == nil)
+    }
 }

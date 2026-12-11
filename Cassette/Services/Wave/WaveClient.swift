@@ -274,6 +274,8 @@ final class WaveClient {
             return try await endpoint()
         } catch let error as WaveClientError {
             throw error
+        } catch CassetteError.credentialsRejected {
+            throw WaveClientError.unauthorized
         } catch {
             Logger.wave.error("Wave endpoint unavailable: \(WaveLog.describe(error), privacy: .public)")
             throw WaveClientError.notConfigured
