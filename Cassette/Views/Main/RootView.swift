@@ -23,22 +23,36 @@ struct LaunchLoadingView: View {
 
 struct RootView: View {
     @Environment(\.appContainer) private var container
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("onboardingComplete") private var onboardingComplete = false
+    /// «Позже» в листе нового пароля: до следующего возврата в приложение не навязываем.
+    @State private var passwordPromptDeferred = false
 
     var body: some View {
         if let serverState = container?.serverState {
             if serverState.isLoadingPersistedState {
                 LaunchLoadingView()
             } else if serverState.activeServer != nil && onboardingComplete {
-                #if os(macOS)
-                RootViewMacOS()
-                    .accentColor(.cassetteAccent)
-                    .launchedScreen("root.main")
-                #else
-                MainTabView()
-                    .accentColor(.cassetteAccent)
-                    .launchedScreen("root.main")
-                #endif
+                Group {
+                    #if os(macOS)
+                    RootViewMacOS()
+                    #else
+                    MainTabView()
+                    #endif
+                }
+                .accentColor(.cassetteAccent)
+                .launchedScreen("root.main")
+                .sheet(isPresented: Binding(
+                    get: { serverState.credentialsRejected && !passwordPromptDeferred },
+                    set: { if !$0 && serverState.credentialsRejected { passwordPromptDeferred = true } }
+                )) {
+                    if let container {
+                        ReenterPasswordSheet(serverService: container.serverService, server: serverState.activeServer)
+                    }
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { passwordPromptDeferred = false }
+                }
             } else {
                 OnboardingView()
                     .launchedScreen("root.onboarding")

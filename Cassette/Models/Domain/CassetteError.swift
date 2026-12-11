@@ -31,6 +31,8 @@ nonisolated enum CassetteError: Error, Sendable {
     case artistTracksUnavailable
     /// An operation exceeded its allowed time budget and was cancelled.
     case timeout
+    /// Сервер отверг сохранённый пароль; запросы к нему стоят до ввода нового (AuthGate).
+    case credentialsRejected
 }
 
 extension CassetteError: LocalizedError {
@@ -72,6 +74,8 @@ extension CassetteError: LocalizedError {
             return String(localized: "Unable to load tracks for this artist. Please check your connection and try again.")
         case .timeout:
             return String(localized: "The operation timed out. Please check your connection and try again.")
+        case .credentialsRejected:
+            return "Пароль от сервера сменился, введи новый."
         }
     }
 }

@@ -338,7 +338,7 @@ final class WaveModel {
     /// Ручки, которые ушли на сервер и ждут ответа: ползунки стоят там, куда их поставили, а не прыгают назад.
     private(set) var pendingTune: WaveTune?
 
-    /// Ползунки «Как сейчас ↔ Разнообразно» и «Новизна»: очередь после играющего собирается заново.
+    /// Ползунки «Похожие на эту ↔ Разные» и «Незнакомых песен»: очередь после играющего собирается заново.
     func setTune(_ tune: WaveTune) async {
         guard tune != (pendingTune ?? state?.tune) else { return }
         pendingTune = tune
