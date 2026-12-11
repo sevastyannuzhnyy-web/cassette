@@ -427,6 +427,9 @@ actor DownloadService: DownloadServiceProtocol {
 
         emit(progress: DownloadProgress(songId: song.id, serverId: serverId, progress: 0, totalBytes: nil, receivedBytes: 0))
 
+        guard !AuthGate.shared.isClosed, AuthGate.shared.revision == authRevision else {
+            throw CassetteError.credentialsRejected
+        }
         let (tempURL, response) = try await downloadSession.download(for: request)
 
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
@@ -905,11 +908,20 @@ actor DownloadService: DownloadServiceProtocol {
         var request = URLRequest(url: artURL)
         for (k, v) in creds.customHeaders { request.setValue(v, forHTTPHeaderField: k) }
 
+        guard !AuthGate.shared.isClosed, AuthGate.shared.revision == authRevision else {
+            throw CassetteError.credentialsRejected
+        }
         let (data, response) = try await downloadSession.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? -1
             struct HTTPError: Error & Sendable { let statusCode: Int }
             throw CassetteError.downloadFailed(songId: id, underlying: HTTPError(statusCode: code))
+        }
+
+        // Отказ в пароле вместо картинки: не записывать его обложкой навсегда, ворота закрыть.
+        if AuthGate.isAuthFailure(data) {
+            AuthGate.shared.reject(revision: authRevision)
+            throw CassetteError.credentialsRejected
         }
 
         try FileManager.default.createDirectory(at: coverArtsDirectory, withIntermediateDirectories: true)

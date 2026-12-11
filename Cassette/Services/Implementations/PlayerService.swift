@@ -1138,6 +1138,10 @@ actor PlayerService: PlayerServiceProtocol {
             try? await play(tracks: broken.queue, startIndex: broken.index)
             return
         }
+        // Пароль отвергнут, а на холодном старте играть нечем, кроме адреса со старым паролем: кнопка
+        // не переключается на «играет», сессия не забирает звук у других приложений.
+        if !stoppedAtEndOfQueue, audioPlayer.state == .ready, AuthGate.shared.isClosed,
+           let source = currentSource, await replayableSource(source) == nil { return }
         // The button flips before setActive(true), which blocks; the end-of-queue path below sets loading itself.
         if !stoppedAtEndOfQueue { await MainActor.run { state.playbackState = .playing } }
         #if os(iOS)
@@ -2342,8 +2346,15 @@ actor PlayerService: PlayerServiceProtocol {
             wasTrackCompletedNaturally = true
             await recordCurrentTrackPlayback(trigger: "repeat_one")
             wasTrackCompletedNaturally = false
+            let stored = currentSource
+            let replay = if let stored { await replayableSource(stored) } else { MediaSource?.none }
+            // Пароль отвергнут, а локальной копии нет: повтор не играет тишину под видом песни.
+            if stored != nil, replay == nil {
+                await pause()
+                return
+            }
             resetTrackAccumulator(isPlaying: true)
-            if let stored = currentSource, let source = await replayableSource(stored) {
+            if let source = replay {
                 currentSource = source
                 // Defensive: repeat-one was likely toggled on after fade-out had already started.
                 // Stop any in-flight fade tasks and restore volume on the same audioPlayer before
