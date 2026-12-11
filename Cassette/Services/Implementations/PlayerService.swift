@@ -259,7 +259,7 @@ actor PlayerService: PlayerServiceProtocol {
     /// live queue once playback has actually taken it.
     func playShuffled(tracks: [DisplayableSong]) async throws {
         guard !tracks.isEmpty else { return }
-        try await play(tracks: tracks.shuffled(), startIndex: 0, markShuffled: true)
+        try await play(tracks: SameSong.spreadingAdjacent(tracks.shuffled(), song: \.sameSong), startIndex: 0, markShuffled: true)
         originalQueueOrder = tracks
     }
 
@@ -714,7 +714,7 @@ actor PlayerService: PlayerServiceProtocol {
         }
 
         // play(tracks:) resets isSmartShuffleActive via the new-queue check, so set the flag after.
-        try await play(tracks: tracks, startIndex: 0)
+        try await play(tracks: SameSong.spreadingAdjacent(tracks, song: \.sameSong), startIndex: 0)
         await MainActor.run { state.isSmartShuffleActive = true }
 
         Logger.player.info("Started Smart Shuffle session with \(tracks.count) tracks (snapshot: \(self.smartShuffleSnapshot != nil, privacy: .public))")
@@ -858,7 +858,8 @@ actor PlayerService: PlayerServiceProtocol {
                 Logger.player.info("[INSTANT-MIX] built mix discarded — playback moved on during the build")
                 return
             }
-            let fresh = tracks.filter { $0.id != seedTrack.id }
+            let repeats = SameSong.repeatedIds(in: tracks.map(\.sameSong), after: [seedTrack.sameSong])
+            let fresh = tracks.filter { $0.id != seedTrack.id && !repeats.contains($0.id) }
             guard !fresh.isEmpty else {
                 // A server with no similarity data (no AudioMuse, no Navidrome agent) answers empty.
                 // Endless play still works there — it is built on listening history, discographies and
@@ -1041,9 +1042,14 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.debug("Auto-extend result dropped: cancelled or suspended while fetching")
             return
         }
+        // The same recording under another id (library duplicates) is not a new track.
+        let queue = await MainActor.run { state.queue.map(\.sameSong) }
+        let repeats = SameSong.repeatedIds(in: tracks.map(\.sameSong), after: queue)
+        let fresh = tracks.filter { !repeats.contains($0.id) }
+        guard !fresh.isEmpty else { return }
         await anchorOriginalQueueBoundaryIfNeeded()
-        await appendToQueue(tracks)
-        Logger.player.info("Auto-extend appended \(tracks.count) tracks to queue")
+        await appendToQueue(fresh)
+        Logger.player.info("Auto-extend appended \(fresh.count) tracks to queue")
     }
 
     /// Records the current queue count as the boundary between user-intentional and
@@ -1453,7 +1459,8 @@ actor PlayerService: PlayerServiceProtocol {
         originalQueueOrder = queue
         guard currentIndex + 1 < queue.count else { return }
         let head = Array(queue[...currentIndex])
-        let shuffled = Array(queue[(currentIndex + 1)...]).shuffled()
+        // The same recording under two ids (library duplicates) must not land back to back, current included.
+        let shuffled = SameSong.spreadingAdjacent([queue[currentIndex]] + queue[(currentIndex + 1)...].shuffled(), song: \.sameSong).dropFirst()
         await MainActor.run { state.queue = head + shuffled }
     }
 

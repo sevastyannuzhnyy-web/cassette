@@ -50,8 +50,12 @@ final class WaveModel {
     /// Экран фильтрует так же (WaveScreenData.queue).
     private var visibleQueue: [WaveTrack] {
         let queue = state?.queue ?? []
-        return hiddenIds.isEmpty ? queue : queue.filter { !hiddenIds.contains($0.id) }
+        let hidden = hiddenOrRepeatIds
+        return hidden.isEmpty ? queue : queue.filter { !hidden.contains($0.id) }
     }
+
+    /// «Не нравится» и повторы: волна их не показывает и не ставит плееру.
+    var hiddenOrRepeatIds: Set<String> { hiddenIds.union(repeatIds) }
 
     /// Что заиграет следующим, пока волна играет: песня за играющей в очереди плеера (бывает и своя).
     var next: WaveTrack? {
@@ -196,6 +200,9 @@ final class WaveModel {
     /// Песни с «Не нравится» за сессию (и в окне «Вернуть»): волна их не показывает и не ставит,
     /// даже если ответ сервера ещё со старой очередью. «Вернуть» снимает.
     private(set) var hiddenIds: Set<String> = []
+    /// Песни очереди сервера, уже звучавшие в этой волне под другим id: одна запись лежит в библиотеке
+    /// дважды (Apple «Car-Man», Яндекс «Кар-Мэн»). Считается на каждый ответ сервера.
+    private(set) var repeatIds: Set<String> = []
     /// Отсчёт окна «Вернуть». Тесты ждут его.
     @ObservationIgnored private(set) var dislikeTask: Task<Void, Never>?
 
@@ -601,7 +608,7 @@ final class WaveModel {
                 await syncTail()
                 phase = .ready
             } else if mayStartPlaying {
-                try await playWave(fresh.queue.filter { !hiddenIds.contains($0.id) })
+                try await playWave(fresh.queue.filter { !hiddenOrRepeatIds.contains($0.id) })
                 phase = .ready
             } else {
                 // Включалась раньше в этой сессии — «Продолжить волну», иначе «Включить волну».
@@ -714,7 +721,17 @@ final class WaveModel {
 
     private func setState(_ fresh: WaveState) {
         for track in fresh.queue { knownTracks[track.id] = track }
+        var heard: [DisplayableSong] = []
+        if isPlayingWave, let ps = player?.state, ps.queue.indices.contains(ps.currentIndex) {
+            heard = Array(ps.queue[...ps.currentIndex])
+        }
+        repeatIds = Self.repeatIds(queue: fresh.queue, heard: heard)
         state = fresh
+    }
+
+    /// Песни очереди, повторяющие уже сыгранную в волне или стоящую выше (SameSong).
+    nonisolated static func repeatIds(queue: [WaveTrack], heard: [DisplayableSong]) -> Set<String> {
+        SameSong.repeatedIds(in: queue.map(\.sameSong), after: heard.map(\.sameSong))
     }
 
     private func apply(_ fresh: WaveState) async {
@@ -961,7 +978,7 @@ final class WaveModel {
     }
 
     private func replaceTail() async {
-        guard let player, isPlayingWave, let queue = state?.queue.filter({ !hiddenIds.contains($0.id) }) else { return }
+        guard let player, isPlayingWave, let queue = state?.queue.filter({ !hiddenOrRepeatIds.contains($0.id) }) else { return }
         let ps = player.state
         // Посреди смены трека хвост считался бы от старого: следующий задвоится. Доправит state на started.
         guard let playing = ps.currentTrack, Self.isSettled(ps, on: playing.id) else { return }

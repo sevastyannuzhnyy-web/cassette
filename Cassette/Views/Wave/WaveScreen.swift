@@ -31,7 +31,7 @@ struct WaveWiring {
             isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
             pendingCourse: model.pendingCourse?.label, next: model.next,
             prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary,
-            hiddenIds: model.hiddenIds, pendingTune: model.pendingTune
+            hiddenIds: model.hiddenOrRepeatIds, pendingTune: model.pendingTune
         )
     }
 
