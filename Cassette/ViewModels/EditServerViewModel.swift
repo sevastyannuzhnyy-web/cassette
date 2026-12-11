@@ -89,6 +89,13 @@ final class EditServerViewModel {
             )
         } catch let error as ConnectionTestError {
             connectionError = error
+            if error == .unauthorized {
+                // Navidrome после нескольких неудач отвечает «неверный пароль» и на верный: тогда так и сказать.
+                AuthGate.shared.noteFailedAttempt()
+                if let wait = AuthGate.shared.lockoutRemaining() {
+                    saveError = "Сервер временно закрыл вход после неудачных попыток. Подожди \(Int(wait.rounded(.up))) с и сохрани снова."
+                }
+            }
             return
         } catch {
             let e = error as NSError

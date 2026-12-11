@@ -14,12 +14,32 @@ actor ServerService: ServerServiceProtocol {
     private let keychain: any KeychainServiceProtocol
     private let modelContainer: ModelContainer
     private let audioStreamCache: any AudioStreamCacheProtocol
+    private let authGate: AuthGate
 
-    init(state: ServerState, keychain: any KeychainServiceProtocol, modelContainer: ModelContainer, audioStreamCache: any AudioStreamCacheProtocol) {
+    init(state: ServerState, keychain: any KeychainServiceProtocol, modelContainer: ModelContainer,
+         audioStreamCache: any AudioStreamCacheProtocol, authGate: AuthGate = .shared) {
         self.state = state
         self.keychain = keychain
         self.modelContainer = modelContainer
         self.audioStreamCache = audioStreamCache
+        self.authGate = authGate
+        authGate.setOnClose { [state] in
+            Task { @MainActor in state.credentialsRejected = true }
+        }
+    }
+
+    /// Пароль активного сервера сменён или выбран другой сервер: запросы снова идут, клиенты собираются заново.
+    @MainActor
+    private func reopenAuthGate() {
+        let wasRejected = state.credentialsRejected || authGate.isClosed
+        authGate.reopen()
+        state.credentialsRejected = false
+        state.credentialsRevision += 1
+        // Обложки, не скачанные со старым паролем, перечитываются (CoverArtView ждёт этот счётчик).
+        if wasRejected {
+            let key = "coverArtUploadVersion"
+            UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
+        }
     }
 
     func addServer(
@@ -100,6 +120,7 @@ actor ServerService: ServerServiceProtocol {
             try context.save()
             state.activeServer = ServerSnapshot(from: target)
             state.isConnected = false
+            reopenAuthGate()
             return all.map(\.id)
         }
 
@@ -158,6 +179,7 @@ actor ServerService: ServerServiceProtocol {
                 }
                 if state.activeServer?.id == id {
                     state.activeServer = snapshot
+                    reopenAuthGate()
                 }
             }
         } catch {
@@ -241,6 +263,8 @@ actor ServerService: ServerServiceProtocol {
             Logger.server.error("makeSwiftSonicClient: activeServer is nil → serverNotConfigured")
             throw CassetteError.serverNotConfigured
         }
+        let revision = authGate.revision
+        guard !authGate.isClosed else { throw CassetteError.credentialsRejected }
 
         let creds = try await keychain.retrieve(
             ServerCredentials.self,
@@ -252,7 +276,8 @@ actor ServerService: ServerServiceProtocol {
             throw CassetteError.invalidServerURL(snapshot.baseURL)
         }
 
-        let transport = CustomHeadersTransport(headers: creds.customHeaders)
+        let transport = AuthGuardTransport(base: CustomHeadersTransport(headers: creds.customHeaders),
+                                           gate: authGate, revision: revision)
         return SwiftSonicClient(
             configuration: ServerConfiguration(
                 serverURL: url,

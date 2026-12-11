@@ -58,6 +58,8 @@ private struct WavePicksWired: View {
             if model.picks.isEmpty { await reload() }
             await prepared
         }
+        // Новый пароль сохранён: подборка, не загрузившаяся со старым, грузится заново.
+        .onChange(of: container.serverState.credentialsRevision) { Task { await reload() } }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, let loadedAt, Date().timeIntervalSince(loadedAt) > Self.staleAfter else { return }
             Task { await reload() }
@@ -98,7 +100,11 @@ private struct WavePicksWired: View {
             }
             .accessibilityHint(Text(verbatim: "Описать, что хочется послушать"))
             Button { sheet = .course } label: {
-                Label { Text(verbatim: "Точнее") } icon: { Image(systemName: "slider.horizontal.3") }
+                // Не Label: в строке List он терял подпись, и значок стоял криво со сдвигом влево.
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3")
+                    Text(verbatim: "Точнее")
+                }
                     .fontWeight(.semibold)
                     .foregroundStyle(.primary)
                     .lineLimit(1)

@@ -23,37 +23,53 @@ struct WaveCourseSheet: View {
         say.showsReset = false
         return VStack(spacing: 0) {
             header
-            // С клавиатурой карта ниже, а текст, подсказки и поле своей высоты: ничего не наезжает.
-            WaveSquareCap {
-                WaveMapView(data: data, actions: actions, metrics: .phone, accent: palette.accent,
-                            highlightTrackId: hoverRef, isDragging: $isDragging)
+            // Всё под шапкой прокручивается: клавиатура выезжает системно и поднимает поле, ничего не прячется
+            // и не сжимается; свайп вниз по листу убирает клавиатуру вслед за пальцем, как в Сообщениях.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        WaveMapView(data: data, actions: actions, metrics: .phone, accent: palette.accent,
+                                    highlightTrackId: hoverRef, isDragging: $isDragging)
+                            .aspectRatio(1, contentMode: .fit)
+                        WaveHugHeight(minHeight: 84) {
+                            WaveSayView(say: say, actions: actions, lineHeight: 20,
+                                        maxLines: dynamicTypeSize.isAccessibilitySize ? 5 : nil,
+                                        scrollsSuggestions: true, actionsBelow: true,
+                                        onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
+                        }
+                        .padding(.top, 14)
+                        .contentShape(Rectangle())
+                        .onTapGesture { askFocused = false }
+                        WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
+                                     enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
+                            .padding(.top, 6)
+                            .id(Self.askFieldId)
+                        Group {
+                            if let tune = data.tune {
+                                WaveTuneControls(tune: tune, enabled: data.canSteer, accent: palette.accent, onChange: actions.setTune)
+                                    .padding(.top, 18)
+                            }
+                            if !data.upNext.isEmpty {
+                                next.padding(.top, 18)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { askFocused = false }
+                    }
+                    .padding(.bottom, CassetteSpacing.l)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+                // Поле над клавиатурой: прокрутка в такт её выезду, без своей кривой поверх системной.
+                .onChange(of: askFocused) { _, focused in
+                    guard focused else { return }
+                    withAnimation(reduceMotion ? WaveMotion.reduced : .smooth(duration: 0.35)) {
+                        proxy.scrollTo(Self.askFieldId, anchor: .bottom)
+                    }
+                }
             }
-            // Текст целиком, с переносом («С чего начну» с тремя длинными песнями), карта уступает место;
-            // с клавиатурой три строки и прокрутка внутри, чтобы растущее поле не уехало под клавиатуру.
-            // На крупном шрифте целиком текст съел бы карту: пять строк и прокрутка, как было.
-            WaveHugHeight(minHeight: 84) {
-                WaveSayView(say: say, actions: actions, lineHeight: 20,
-                            maxLines: askFocused ? 3 : (dynamicTypeSize.isAccessibilitySize ? 5 : nil),
-                            scrollsSuggestions: true, actionsBelow: true,
-                            onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
-            }
-            .padding(.top, 14)
-            WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
-                .padding(.top, 6)
-            if !askFocused, let tune = data.tune {
-                WaveTuneControls(tune: tune, enabled: data.canSteer, accent: palette.accent, onChange: actions.setTune)
-                    .padding(.top, 18)
-                    .transition(.opacity)
-            }
-            if !askFocused, !data.upNext.isEmpty {
-                next
-                    .padding(.top, 18)
-                    .transition(.opacity)
-            }
-            Spacer(minLength: 0)
         }
-        .animation(reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.25), value: askFocused)
         .padding(.horizontal, 20)
         .background {
             LinearGradient(colors: [palette.surface, palette.bottom], startPoint: .top, endPoint: .bottom)
@@ -64,6 +80,8 @@ struct WaveCourseSheet: View {
         .presentationDragIndicator(.visible)
         .onAppear { if focusesAsk { askFocused = true } }
     }
+
+    private static let askFieldId = "wave-ask-field"
 
     /// Черновик живёт в модели волны: закрыл лист посреди набора, открыл снова — текст на месте.
     private var askText: Binding<String> { actions.askDraft }
@@ -94,6 +112,7 @@ struct WaveCourseSheet: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(WaveColors.label)
                 .fixedSize()
+                .onTapGesture { askFocused = false }
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 14, weight: .semibold))
@@ -139,23 +158,6 @@ struct WaveCourseSheet: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Во всю ширину и не выше ширины: с клавиатурой карта становится ниже, но не уже.
-private struct WaveSquareCap: Layout {
-    /// Ниже этого карта не сжимается: кнопки сверху и снизу плюс полоса обложек.
-    private static let minHeight: CGFloat = 160
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 0
-        return CGSize(width: width, height: min(width, max(proposal.height ?? width, Self.minHeight)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for subview in subviews {
-            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-        }
     }
 }
 

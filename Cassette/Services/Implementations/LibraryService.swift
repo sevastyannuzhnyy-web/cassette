@@ -14,6 +14,8 @@ actor LibraryService: LibraryServiceProtocol {
     private let downloadService: any DownloadServiceProtocol
     private let statsService: StatsService
     private var cachedClient: SwiftSonicClient?
+    /// Ревизия AuthGate, при которой собран клиент: после нового пароля он собирается заново.
+    private var cachedAuthRevision: Int?
     private var artistNameIndex: [String: ArtistID3]?
     private var indexBuildTask: Task<Void, Never>?
     private var artistInfoCache: [String: ArtistInfo] = [:]
@@ -63,7 +65,8 @@ actor LibraryService: LibraryServiceProtocol {
         // Fast path: cached client returned without touching the MainActor.
         // The periodic player time observer fires on the MainActor every 0.5s during playback,
         // so any await MainActor.run on the hot path causes multi-second stalls.
-        if let cached = cachedClient {
+        let authRevision = AuthGate.shared.revision
+        if let cached = cachedClient, cachedAuthRevision == authRevision {
             Logger.library.debug("[CLIENT] cache hit")
             return cached
         }
@@ -71,6 +74,7 @@ actor LibraryService: LibraryServiceProtocol {
         let fresh = try await serverService.makeSwiftSonicClient()
         Logger.library.debug("[CLIENT] ← makeSwiftSonicClient done")
         cachedClient = fresh
+        cachedAuthRevision = authRevision
         artistInfoCache = [:]
         artistNameIndex = nil
         indexBuildTask = nil
@@ -118,13 +122,14 @@ actor LibraryService: LibraryServiceProtocol {
         return try await client().search3(query, musicFolderId: scope)
     }
 
+    /// Адреса несут пароль в запросе и идут мимо транспорта: при отвергнутом пароле их не выдаём.
     func coverArtURL(id: String, size: Int?) async -> URL? {
-        guard let c = try? await client() else { return nil }
+        guard !AuthGate.shared.isClosed, let c = try? await client() else { return nil }
         return c.coverArtURL(id: id, size: size)
     }
 
     func streamURL(songId: String) async -> URL? {
-        guard let c = try? await client() else { return nil }
+        guard !AuthGate.shared.isClosed, let c = try? await client() else { return nil }
         return c.streamURL(id: songId)
     }
 

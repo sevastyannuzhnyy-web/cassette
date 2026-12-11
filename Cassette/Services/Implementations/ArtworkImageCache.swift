@@ -370,6 +370,7 @@ final class ArtworkImageCache {
 
     private func serverFetch(coverArtId: String, key: String, tier: ArtworkTier) async -> PlatformImage? {
         let maxDim = tier.decodePixels
+        let authRevision = AuthGate.shared.revision
         guard let serverURL = await libraryService.coverArtURL(id: coverArtId, size: maxDim) else { return nil }
         let t0 = Date()
         guard let (data, response) = try? await session.data(from: serverURL) else {
@@ -381,6 +382,8 @@ final class ArtworkImageCache {
             ArtworkImageCache.thumbnailImage(from: data, maxDimension: maxDim)
         }.value
         guard let image else {
+            // Обложки идут мимо транспорта клиента: отказ в пароле здесь тоже закрывает ворота, иначе залп.
+            if AuthGate.isAuthFailure(data) { AuthGate.shared.reject(revision: authRevision) }
             Logger.artworkCache.warning("[NET-COVER] failed (decode) id=\(coverArtId, privacy: .public) duration=\(Int(Date().timeIntervalSince(t0) * 1000))ms")
             return nil
         }

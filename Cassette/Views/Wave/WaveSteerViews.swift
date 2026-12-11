@@ -126,7 +126,10 @@ struct WaveSayView: View {
             WaveRichText(words: say.words, font: .cassetteWaveBody, lineHeight: scaledLineHeight,
                          animateWords: say.animateWords, onHoverRef: onHoverRef)
                 .id(say.key)
-                .transition(.opacity.animation(reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)))
+                // В листе iPhone текст меняется на снятии фокуса, пока уезжает клавиатура: кроссфейд там виден
+                // как два текста разом, поэтому смена сразу.
+                .transition(scrollsSuggestions ? .identity
+                            : .opacity.animation(reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)))
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
@@ -242,15 +245,12 @@ struct WaveSayView: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollClipDisabled()
-                    .transition(.opacity)
                 } else {
                     WaveWordFlow(spacing: CassetteSpacing.s, lineSpacing: CassetteSpacing.s) { suggestionButtons }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(scrollsSuggestions ? (reduceMotion ? WaveMotion.reduced : .easeOut(duration: 0.2)) : nil,
-                   value: say.suggestions.isEmpty)
     }
 
     private var suggestionButtons: some View {
@@ -424,7 +424,7 @@ struct WaveCapsuleButtonStyle: ButtonStyle {
     }
 }
 
-/// Ползунки «Как сейчас ↔ Разнообразно» и «Новизна». Пока тянешь, значение своё; на сервер уходит
+/// Ползунки «Похожие на эту ↔ Разные» и «Незнакомых песен». Пока тянешь, значение своё; на сервер уходит
 /// по отпусканию, а у VoiceOver и клавиш, где тяги нет, по каждому шагу.
 struct WaveTuneControls: View {
     let tune: WaveTune
@@ -443,10 +443,10 @@ struct WaveTuneControls: View {
         let layout = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: CassetteSpacing.xl))
                                 : AnyLayout(VStackLayout(spacing: CassetteSpacing.m))
         layout {
-            row(leading: "Как сейчас", trailing: "Разнообразно", key: \.flow, label: "Ближе к играющему",
+            row(leading: "Похожие на эту", trailing: "Разные", key: \.flow, label: "Похожие или разные песни",
                 spoken: Self.flowValue)
-            row(leading: "Новизна", trailing: Self.percent(shown.novelty), key: \.novelty, label: "Новизна",
-                spoken: { "\(Self.percent($0)) нового" })
+            row(leading: "Незнакомых песен", trailing: Self.percent(shown.novelty), key: \.novelty,
+                label: "Незнакомые песни", spoken: { "\(Self.percent($0)) незнакомых" })
         }
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
@@ -496,8 +496,8 @@ struct WaveTuneControls: View {
     nonisolated static func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 
     nonisolated static func flowValue(_ v: Double) -> String {
-        if v <= 0.1 { return "как сейчас" }
-        if v >= 0.9 { return "разнообразно" }
-        return "\(percent(v)) разнообразия"
+        if v <= 0.1 { return "похожие на эту" }
+        if v >= 0.9 { return "разные" }
+        return "\(percent(v)) разных"
     }
 }

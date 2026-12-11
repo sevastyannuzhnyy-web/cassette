@@ -15,6 +15,8 @@ actor ShareService: ShareServiceProtocol {
     private let serverService: any ServerServiceProtocol
     private var cachedClient: SwiftSonicClient?
     private var cachedServerId: UUID?
+    /// Ревизия AuthGate: после нового пароля клиент собирается заново.
+    private var cachedAuthRevision: Int?
 
     init(serverService: any ServerServiceProtocol) {
         self.serverService = serverService
@@ -24,12 +26,14 @@ actor ShareService: ShareServiceProtocol {
 
     private func client() async throws -> SwiftSonicClient {
         let activeId = await MainActor.run { serverService.state.activeServer?.id }
-        if let cached = cachedClient, cachedServerId == activeId, activeId != nil {
+        let authRevision = AuthGate.shared.revision
+        if let cached = cachedClient, cachedServerId == activeId, activeId != nil, cachedAuthRevision == authRevision {
             return cached
         }
         let fresh = try await serverService.makeSwiftSonicClient()
         cachedClient = fresh
         cachedServerId = activeId
+        cachedAuthRevision = authRevision
         return fresh
     }
 

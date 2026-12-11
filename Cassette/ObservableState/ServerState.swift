@@ -45,6 +45,8 @@ nonisolated struct ServerSnapshot: Sendable, Equatable {
 nonisolated struct LibraryLoadKey: Hashable, Sendable {
     let isOnline: Bool
     let musicFolderId: String?
+    /// Новый пароль сохранён: экраны, не загрузившиеся со старым, грузятся заново.
+    var credentialsRevision = 0
 }
 
 /// Observable UI state for server connectivity. Updated by ServerService via MainActor.run.
@@ -59,8 +61,13 @@ final class ServerState {
 
     /// See ``LibraryLoadKey``.
     var libraryLoadKey: LibraryLoadKey {
-        LibraryLoadKey(isOnline: isOnline, musicFolderId: activeServer?.selectedMusicFolderId)
+        LibraryLoadKey(isOnline: isOnline, musicFolderId: activeServer?.selectedMusicFolderId,
+                       credentialsRevision: credentialsRevision)
     }
+    /// Сервер отверг сохранённый пароль, запросы стоят (AuthGate): показать ввод нового.
+    var credentialsRejected = false
+    /// Растёт с каждым сохранённым новым паролем.
+    var credentialsRevision = 0
     /// Updated by NetworkMonitor. True when the connection is metered (cellular, hotspot).
     /// Default false — optimistic until the first NWPath update corrects it on launch (~100ms).
     var isExpensive: Bool = false

@@ -335,13 +335,15 @@ struct WaveWordEntrance: ViewModifier {
     let stride: Double
     let rise: CGFloat
     let delay: Double
+    /// false: слово стоит сразу, без проявления.
+    var enabled = true
 
     @Environment(\.waveRenderHints) private var hints
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
     func body(content: Content) -> some View {
-        let visible = shown || hints.isStatic
+        let visible = shown || hints.isStatic || !enabled
         content
             .opacity(visible ? 1 : 0)
             .offset(y: visible || reduceMotion ? 0 : rise)
@@ -442,7 +444,8 @@ struct WaveRichText: View {
         WaveWordFlow(spacing: 4.5, lineAdvance: lineHeight) {
             ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                 wordView(word)
-                    .modifier(WaveWordEntrance(index: animateWords ? index : 0, stride: 0.022, rise: 0, delay: 0))
+                    .modifier(WaveWordEntrance(index: index, stride: 0.022, rise: 0, delay: 0,
+                                               enabled: animateWords))
             }
         }
     }
