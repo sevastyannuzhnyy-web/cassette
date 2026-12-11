@@ -22,8 +22,11 @@ nonisolated struct AudioResponseRejection: Error, Sendable, CustomStringConverti
 nonisolated enum AudioResponseValidator {
 
     /// Validates the downloaded temp file against the HTTP response that produced it.
+    /// - Parameter authRevision: AuthGate revision the stream URL was built at; an auth-failure envelope
+    ///   closes the gate, so a batch of downloads stops at the first rejected password.
     /// - Throws: `AudioResponseRejection` when the payload is empty, truncated, or not audio.
-    static func validate(fileAt url: URL, response: URLResponse, songId: String, logger: Logger) throws {
+    static func validate(fileAt url: URL, response: URLResponse, songId: String, logger: Logger,
+                         authRevision: Int? = nil, gate: AuthGate = .shared) throws {
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
 
         if size == 0 {
@@ -43,6 +46,9 @@ nonisolated enum AudioResponseValidator {
         if let first = try firstMeaningfulByte(of: url),
            first == UInt8(ascii: "<") || first == UInt8(ascii: "{") {
             logger.warning("[VALIDATE] '\(songId, privacy: .public)' rejected — structured text body (XML/JSON error envelope)")
+            if let authRevision, size < 4096, let body = try? Data(contentsOf: url), AuthGate.isAuthFailure(body) {
+                gate.reject(revision: authRevision)
+            }
             throw AudioResponseRejection(check: "body-sniff", detail: "body starts with structured text marker 0x\(String(first, radix: 16))")
         }
 

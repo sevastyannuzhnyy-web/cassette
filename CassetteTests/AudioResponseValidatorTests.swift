@@ -143,4 +143,29 @@ struct AudioResponseValidatorTests {
         try expectRejection(bytes: Self.mp3FrameSync, mimeType: "text/plain", check: "content-type")
         try expectRejection(bytes: Self.mp3FrameSync, mimeType: "text/html", check: "content-type")
     }
+
+    // MARK: - Rejected password
+
+    @Test("отказ авторизации вместо песни закрывает ворота, прочие ошибки — нет")
+    func authFailureEnvelopeClosesGate() throws {
+        let wrongPassword = Array(#"{"subsonic-response":{"status":"failed","error":{"code":40,"message":"Wrong username or password"}}}"#.utf8)
+        let notFound = Array(#"{"subsonic-response":{"status":"failed","error":{"code":70,"message":"Not found"}}}"#.utf8)
+
+        let gate = AuthGate()
+        try withTempFile(notFound) { url in
+            #expect(throws: AudioResponseRejection.self) {
+                try AudioResponseValidator.validate(fileAt: url, response: response(for: url), songId: "s",
+                                                    logger: logger, authRevision: gate.revision, gate: gate)
+            }
+        }
+        #expect(!gate.isClosed)
+
+        try withTempFile(wrongPassword) { url in
+            #expect(throws: AudioResponseRejection.self) {
+                try AudioResponseValidator.validate(fileAt: url, response: response(for: url), songId: "s",
+                                                    logger: logger, authRevision: gate.revision, gate: gate)
+            }
+        }
+        #expect(gate.isClosed)
+    }
 }

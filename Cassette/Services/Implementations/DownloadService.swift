@@ -408,6 +408,7 @@ actor DownloadService: DownloadServiceProtocol {
         defer { inFlightTasks.removeValue(forKey: key) }
 
         let creds = try await serverService.activeCredentials()
+        let authRevision = AuthGate.shared.revision
         let client = try await serverService.makeSwiftSonicClient()
         // Fetch at the user's chosen download format. `.original` maps to Subsonic
         // `format=raw` (no transcode); the other cases force a transcode via
@@ -438,7 +439,8 @@ actor DownloadService: DownloadServiceProtocol {
         // envelope, empty or truncated body) — unlike the cache it is never evicted,
         // so a broken file would play as silence forever.
         do {
-            try AudioResponseValidator.validate(fileAt: tempURL, response: response, songId: song.id, logger: Logger.download)
+            try AudioResponseValidator.validate(fileAt: tempURL, response: response, songId: song.id, logger: Logger.download,
+                                                authRevision: authRevision)
         } catch {
             throw CassetteError.downloadFailed(songId: song.id, underlying: error)
         }
@@ -894,6 +896,7 @@ actor DownloadService: DownloadServiceProtocol {
         }
 
         let creds = try await serverService.activeCredentials()
+        let authRevision = AuthGate.shared.revision
         let client = try await serverService.makeSwiftSonicClient()
         guard let artURL = client.coverArtURL(id: id, size: 600) else {
             throw CassetteError.mediaNotFound(songId: id)

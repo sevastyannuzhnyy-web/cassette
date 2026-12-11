@@ -414,6 +414,7 @@ final class ArtworkImageCache {
 
     private func revalidate(coverArtId: String, tier: ArtworkTier) async {
         defer { revalidating.remove(coverArtId) }
+        let authRevision = AuthGate.shared.revision
         guard let url = await libraryService.coverArtURL(id: coverArtId, size: tier.decodePixels) else { return }
 
         // HEAD reads the Last-Modified without transferring the image — Navidrome returns it on a
@@ -425,6 +426,16 @@ final class ArtworkImageCache {
             // Offline or errored — don't retry this cover until relaunch, so a scroll offline
             // doesn't fire a HEAD per row.
             revalidationDeferred.insert(coverArtId)
+            return
+        }
+
+        // Вместо обложки ответ Subsonic (у HEAD без тела): тело одного такого читается, и если это отказ
+        // в пароле, ворота закрываются и остальные обложки не долбят сервер.
+        if let mime = http.mimeType?.lowercased(), mime.contains("json") || mime.contains("xml") {
+            revalidationDeferred.insert(coverArtId)
+            if let (body, _) = try? await session.data(from: url), AuthGate.isAuthFailure(body) {
+                AuthGate.shared.reject(revision: authRevision)
+            }
             return
         }
 

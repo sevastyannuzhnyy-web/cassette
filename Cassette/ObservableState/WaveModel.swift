@@ -297,6 +297,15 @@ final class WaveModel {
     /// волну» с курсом и очередью. До включения дотягивает то, что не успел prepare. Не чаще раза
     /// в recoveryInterval, чтобы не долбить сервер.
     func recover() async {
+        await recover(force: false)
+    }
+
+    /// Сохранён новый пароль сервера: волна в ошибке встаёт сразу, без паузы recoveryInterval.
+    func credentialsChanged() async {
+        await recover(force: true)
+    }
+
+    private func recover(force: Bool) async {
         guard client != nil else { return }
         let failed: Bool
         switch phase {
@@ -305,7 +314,7 @@ final class WaveModel {
         default: return
         }
         let time = now()
-        if let lastRecovery, time.timeIntervalSince(lastRecovery) < recoveryInterval { return }
+        if !force, let lastRecovery, time.timeIntervalSince(lastRecovery) < recoveryInterval { return }
         lastRecovery = time
         if failed {
             await load(continuePlaying: true, mayStartPlaying: false)

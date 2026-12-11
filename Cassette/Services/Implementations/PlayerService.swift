@@ -363,6 +363,7 @@ actor PlayerService: PlayerServiceProtocol {
         // Schedule cache download for stream sources only. Same +30s threshold as scrobble.
         // Phase 3: reads cacheSettings for format and cellular policy.
         if case .stream(let streamURL, let customHeaders) = source {
+            let authRevision = AuthGate.shared.revision
             // Capture settings at task-creation time — in-flight tasks use values from when they were scheduled.
             let (allowCellular, cacheFormat) = await MainActor.run {
                 (cacheSettings.cacheOverCellular, cacheSettings.cacheFormat)
@@ -397,6 +398,7 @@ actor PlayerService: PlayerServiceProtocol {
                             serverId: serverId,
                             streamURL: cacheStreamURL,
                             customHeaders: customHeaders,
+                            authRevision: authRevision,
                             using: cacheSession
                         )
                     } catch {
@@ -1168,7 +1170,7 @@ actor PlayerService: PlayerServiceProtocol {
             // Re-resolve through MediaResolver — the stored source was resolved at
             // launch and may be hours old; a stale stream URL fails silently. This
             // mirrors the always-re-resolve invariant every other playback start holds.
-            let freshSource = await refreshedColdStartSource() ?? source
+            guard let freshSource = await replayableSource(source) else { return }
             currentSource = freshSource
             AudioSessionLog.log("[CMD] resume path=cold-start → play(url:) origin=\(PlaybackCommandOrigin.current.rawValue)")
             beginAwaitingSound()
@@ -1204,6 +1206,14 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.warning("[RESTORE] cold-start re-resolve failed — keeping stored source: \(error, privacy: .public)")
             return nil
         }
+    }
+
+    /// Источник для повторного запуска той же песни: адрес пересобирается, потому что сохранённый мог быть
+    /// собран со старым паролем. nil — пароль отвергнут, а локальной копии нет: старый адрес не шлём.
+    private func replayableSource(_ source: MediaSource) async -> MediaSource? {
+        if let fresh = await refreshedColdStartSource() { return fresh }
+        if AuthGate.shared.isClosed, case .stream = source { return nil }
+        return source
     }
 
     func togglePlayPause() async {
@@ -2039,6 +2049,7 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
 
+        let authRevision = AuthGate.shared.revision
         guard let streamURL = (try? await serverService.makeSwiftSonicClient())?.streamURL(
             id: songId,
             maxBitRate: 0,
@@ -2066,6 +2077,7 @@ actor PlayerService: PlayerServiceProtocol {
                     serverId: serverId,
                     streamURL: streamURL,
                     customHeaders: customHeaders,
+                    authRevision: authRevision,
                     using: prefetchSession
                 )
                 Logger.player.info("[PREFETCH] '\(songId, privacy: .public)' prefetch complete")
@@ -2331,7 +2343,8 @@ actor PlayerService: PlayerServiceProtocol {
             await recordCurrentTrackPlayback(trigger: "repeat_one")
             wasTrackCompletedNaturally = false
             resetTrackAccumulator(isPlaying: true)
-            if let source = currentSource {
+            if let stored = currentSource, let source = await replayableSource(stored) {
+                currentSource = source
                 // Defensive: repeat-one was likely toggled on after fade-out had already started.
                 // Stop any in-flight fade tasks and restore volume on the same audioPlayer before
                 // restarting, so the looped track isn't silent. Inline cancel (not cancelFadeTasks)
@@ -2553,8 +2566,13 @@ actor PlayerService: PlayerServiceProtocol {
         serverId: UUID,
         streamURL: URL,
         customHeaders: [String: String],
+        authRevision: Int,
         using session: URLSession
     ) async throws {
+        // Адрес собран со старым паролем или пароль отвергнут: в сеть не идём.
+        guard !AuthGate.shared.isClosed, AuthGate.shared.revision == authRevision else {
+            throw CassetteError.credentialsRejected
+        }
         var request = URLRequest(url: streamURL)
         for (key, value) in customHeaders {
             request.setValue(value, forHTTPHeaderField: key)
@@ -2571,7 +2589,8 @@ actor PlayerService: PlayerServiceProtocol {
 
         // Never commit a poisoned payload (Subsonic error-as-200 envelope, empty or
         // truncated body) — a broken cache file plays as silence through FileAudioSource.
-        try AudioResponseValidator.validate(fileAt: tempURL, response: response, songId: songId, logger: Logger.cache)
+        try AudioResponseValidator.validate(fileAt: tempURL, response: response, songId: songId, logger: Logger.cache,
+                                            authRevision: authRevision)
 
         let data = try Data(contentsOf: tempURL)
         let ext = streamURL.pathExtension

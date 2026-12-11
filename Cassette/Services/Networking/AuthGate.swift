@@ -68,11 +68,23 @@ nonisolated final class AuthGate: Sendable {
         }
     }
 
-    /// Новый пароль сохранён или выбран другой сервер.
+    /// Отказ пережил перезапуск (ServerService помнит его): закрыто сразу, до первого запроса.
+    func close() {
+        let handler: (@Sendable () -> Void)? = state.withLock { s in
+            guard !s.closed else { return nil }
+            s.closed = true
+            return s.onClose
+        }
+        handler?()
+    }
+
+    /// Новый пароль сохранён или выбран другой сервер. Новый пароль сервер принял, другой сервер считает
+    /// свои неудачи: старая история к ним не относится.
     func reopen() {
         state.withLock { s in
             s.closed = false
             s.revision += 1
+            s.rejections = []
         }
     }
 

@@ -100,6 +100,29 @@ struct AuthGateTests {
         #expect(gate.lockoutRemaining(now: t0.addingTimeInterval(13)) == 10)
         #expect(gate.lockoutRemaining(now: t0.addingTimeInterval(23)) == nil)
     }
+
+    @Test("новый пароль или другой сервер: старая история неудач не считается блокировкой")
+    func reopenForgetsHistory() {
+        let gate = AuthGate(lockoutThreshold: 3, lockoutWindow: 21)
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        for i in 0..<3 { gate.noteFailedAttempt(now: t0.addingTimeInterval(Double(i))) }
+        #expect(gate.lockoutRemaining(now: t0.addingTimeInterval(3)) != nil)
+        gate.reopen()
+        #expect(gate.lockoutRemaining(now: t0.addingTimeInterval(3)) == nil)
+    }
+
+    @Test("отказ, запомненный до перезапуска, закрывает ворота до первого запроса")
+    func closeWithoutRequest() async throws {
+        let gate = AuthGate()
+        let closes = Counter()
+        gate.setOnClose { closes.increment() }
+        gate.close()
+        gate.close()
+        let base = CountingTransport(body: okJSON)
+        await #expect(throws: CassetteError.self) { try await client(base, gate: gate).ping() }
+        #expect(base.calls == 0)
+        #expect(closes.value == 1)
+    }
 }
 
 private final class Counter: @unchecked Sendable {
