@@ -433,6 +433,8 @@ final class ArtworkImageCache {
         // в пароле, ворота закрываются и остальные обложки не долбят сервер.
         if let mime = http.mimeType?.lowercased(), mime.contains("json") || mime.contains("xml") {
             revalidationDeferred.insert(coverArtId)
+            // Параллельный HEAD уже закрыл ворота: тело не читать, это ещё одна неудача на сервере.
+            guard !AuthGate.shared.isClosed, AuthGate.shared.revision == authRevision else { return }
             if let (body, _) = try? await session.data(from: url), AuthGate.isAuthFailure(body) {
                 AuthGate.shared.reject(revision: authRevision)
             }
