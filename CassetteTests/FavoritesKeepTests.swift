@@ -111,12 +111,28 @@ struct FavoritesKeepPlanTests {
 struct FavoritesKeepCaptionTests {
     private let nbsp = "\u{00A0}"
 
-    @Test("«412 песен, около 3,1 ГБ» с неразрывным пробелом")
+    /// Объём в формате Настроек и «Загрузок» (ByteCountFormatter, .file), пробел перед единицей неразрывный.
+    private func settingsSize(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file).replacingOccurrences(of: " ", with: nbsp)
+    }
+
+    @Test("«412 песен, около 3,1 ГБ»: объём как в Настройках, с неразрывным пробелом")
     func caption() {
-        #expect(FavoritesKeep.caption(songs: 412, bytes: 3_120_000_000) == "412 песен, около 3,1\(nbsp)ГБ")
-        #expect(FavoritesKeep.caption(songs: 1, bytes: 8_000_000) == "1 песня, около 8\(nbsp)МБ")
-        #expect(FavoritesKeep.caption(songs: 22, bytes: 2_000_000_000) == "22 песни, около 2\(nbsp)ГБ")
+        #expect(FavoritesKeep.caption(songs: 412, bytes: 3_140_000_000) == "412 песен, около \(settingsSize(3_140_000_000))")
+        #expect(FavoritesKeep.caption(songs: 1, bytes: 8_000_000) == "1 песня, около \(settingsSize(8_000_000))")
+        #expect(FavoritesKeep.caption(songs: 22, bytes: 2_000_000_000) == "22 песни, около \(settingsSize(2_000_000_000))")
         #expect(FavoritesKeep.caption(songs: 0, bytes: 0) == "В Любимом пока нет песен")
+        let size = FavoritesKeep.sizeText(3_140_000_000)
+        #expect(size.contains(nbsp))
+        #expect(!size.contains(" "))
+        #expect(size.filter(\.isNumber) == "314", "два знака, как «3,14 ГБ» в Настройках")
+    }
+
+    @Test("подпись переключателя: размер, когда список известен, даже до включения; иначе без цифр")
+    func toggleCaption() {
+        #expect(FavoritesKeep.toggleCaption(knowsStarred: true, songs: 412, bytes: 3_140_000_000)
+                == FavoritesKeep.caption(songs: 412, bytes: 3_140_000_000))
+        #expect(FavoritesKeep.toggleCaption(knowsStarred: false, songs: 0, bytes: 0) == "Скачает всё Любимое и новые лайки")
     }
 
     @Test("строки докачки говорят реальные числа")
@@ -234,6 +250,72 @@ struct FavoritesKeeperTests {
 
     private func starredSongs(_ ids: String...) -> [Song] {
         ids.map { Song(id: $0, title: "Title \($0)", artist: "Artist", duration: 200, bitRate: 320) }
+    }
+
+    private var keepKeys: [String] {
+        defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("cassette.favoritesKeep") }
+    }
+
+    @Test("до включения: один запрос списка даёт размер, ничего не качает и не пишет учёт")
+    func previewBeforeEnabling() async {
+        starred.songs = starredSongs("a", "b", "c")
+        downloads.onDisk = ["b"]
+        let keeper = makeKeeper()
+        #expect(FavoritesKeep.toggleCaption(knowsStarred: keeper.knowsStarred, songs: keeper.starredCount, bytes: keeper.estimatedBytes)
+                == "Скачает всё Любимое и новые лайки")
+
+        await keeper.previewIfNeeded()
+        #expect(starred.calls == 1)
+        #expect(keeper.knowsStarred)
+        #expect(keeper.starredCount == 3)
+        #expect(keeper.estimatedBytes > 0)
+        #expect(FavoritesKeep.toggleCaption(knowsStarred: keeper.knowsStarred, songs: keeper.starredCount, bytes: keeper.estimatedBytes)
+                == FavoritesKeep.caption(songs: 3, bytes: keeper.estimatedBytes))
+        #expect(!keeper.isEnabled)
+        #expect(keeper.syncTask == nil)
+        #expect(downloads.downloaded.isEmpty)
+        #expect(downloads.removed.isEmpty)
+        #expect(keeper.ownedIds.isEmpty)
+        #expect(keepKeys.isEmpty)
+
+        // Повторный показ раздела не спрашивает снова; смена звёзд — спрашивает.
+        await keeper.previewIfNeeded()
+        #expect(starred.calls == 1)
+        keeper.favoritesDidChange()
+        await keeper.previewIfNeeded()
+        #expect(starred.calls == 2)
+    }
+
+    @Test("до включения офлайн или запрос упал: подпись без цифр, после ошибки спросит снова")
+    func previewOfflineOrFailed() async {
+        starred.songs = starredSongs("a")
+        let keeper = makeKeeper()
+        serverState.isOnline = false
+        await keeper.previewIfNeeded()
+        #expect(starred.calls == 0)
+        #expect(!keeper.knowsStarred)
+
+        serverState.isOnline = true
+        starred.fails = true
+        await keeper.previewIfNeeded()
+        #expect(starred.calls == 1)
+        #expect(!keeper.knowsStarred)
+
+        starred.fails = false
+        await keeper.previewIfNeeded()
+        #expect(starred.calls == 2)
+        #expect(keeper.starredCount == 1)
+    }
+
+    @Test("включено: предпросмотр не нужен, размер даёт синхронизация")
+    func noPreviewWhenEnabled() async {
+        starred.songs = starredSongs("a")
+        let keeper = makeKeeper()
+        keeper.enable()
+        await keeper.syncTask?.value
+        let calls = starred.calls
+        await keeper.previewIfNeeded()
+        #expect(starred.calls == calls)
     }
 
     @Test("включил: всё Любимое скачалось, счёт N из M настоящий")

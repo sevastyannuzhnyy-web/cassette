@@ -34,12 +34,14 @@ struct FavoritesKeepToggle: View {
             Button("Оставить скачанными") { turnOff(removeFiles: false) }
             Button("Отмена", role: .cancel) {}
         }
-        .task { await keeper.refreshCounts() }
+        .task {
+            await keeper.refreshCounts()
+            await keeper.previewIfNeeded()
+        }
     }
 
     private var caption: String {
-        guard keeper.knowsStarred else { return "Скачает всё Любимое и новые лайки" }
-        return FavoritesKeep.caption(songs: keeper.starredCount, bytes: keeper.estimatedBytes)
+        FavoritesKeep.toggleCaption(knowsStarred: keeper.knowsStarred, songs: keeper.starredCount, bytes: keeper.estimatedBytes)
     }
 
     private func askToTurnOff() {
