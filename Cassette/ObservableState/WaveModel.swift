@@ -377,7 +377,72 @@ final class WaveModel {
         guard !isAsking, !text.isEmpty else { return false }
         isAsking = true
         defer { isAsking = false }
-        return await perform { try await $0.ask(text) }
+        let before = state?.course
+        let seq = actionSeq + 1
+        guard await perform({ try await $0.ask(text) }) else { return false }
+        // Ответ перекрыт новым действием: предлагать уже нечего.
+        if actionSeq == seq { offerCourseNow(since: before) }
+        return true
+    }
+
+    /// Курс словами повернул, а песня играет: она доигрывает (запрос мог быть подстройкой), тост
+    /// предлагает включить первую песню нового курса сейчас. «Не понял» (курс тот же) — без тоста.
+    private func offerCourseNow(since before: WaveCourse?) {
+        guard isPlayingWave, let before, let course = state?.course, course.x != before.x || course.y != before.y,
+              let first = waveTail.first else { return }
+        let title = WavePicksText.clean(first.title)
+        toast?.show("Новый курс со следующей песни",
+                    subtitle: first.artist.isEmpty ? title : "\(title) · \(first.artist)",
+                    style: .info, duration: 6, coverArtId: first.coverId,
+                    action: .playCourseNow(trackId: first.id))
+    }
+
+    /// «Включить сейчас» из тоста: первая песня нового курса играет сразу. Играющая уходит без skipped
+    /// (это не пропуск), свои песни («Включить следующим») остаются сразу за новой.
+    func playCourseNow(trackId: String) async {
+        guard let player, isPlayingWave else { return }
+        let tail = waveTail
+        let ps = player.state
+        guard let target = tail.first(where: { $0.id == trackId }) ?? tail.first,
+              ps.queue.indices.contains(ps.currentIndex) else { return }
+        let upcoming = ps.queue.dropFirst(ps.currentIndex + 1)
+        let mine = userQueued.compactMap { id in upcoming.first { $0.id == id } }
+        let wave = [target] + tail.filter { $0.id != target.id }
+        // Голова очереди та же: волна остаётся у плеера.
+        let songs = Array(ps.queue[...ps.currentIndex]) + [target.displayableSong] + mine
+            + wave.dropFirst().map(\.displayableSong)
+        let index = ps.currentIndex + 1
+        waveIds.formUnion(wave.map(\.id))
+        isDrivingPlayer = true
+        do {
+            try await player.play(tracks: songs, startIndex: index)
+        } catch {
+            isDrivingPlayer = false
+            Logger.wave.error("Wave play course now failed: \(WaveLog.describe(error), privacy: .public)")
+            toast?.showError("Не удалось включить песню")
+            return
+        }
+        isDrivingPlayer = false
+        let now = player.state
+        seenQueue = now.queue.map(\.id)
+        updatePlaying(now)
+        lastTrackId = now.currentTrack?.id
+        lastIndex = now.currentIndex
+        lastPosition = now.position
+        lastDuration = now.duration
+        guard let id = lastTrackId else { return }
+        rememberLike(of: id)
+        enqueueEvent(.started, trackId: id, isAction: false)
+        await syncTail()
+    }
+
+    /// Песни волны после играющей, как их ставит replaceTail: без своих, убранных и уже звучавших.
+    private var waveTail: [WaveTrack] {
+        guard let ps = player?.state else { return [] }
+        let heard = Set(ps.queue.prefix(ps.currentIndex + 1).map(\.id))
+        let mine = Set(userQueued)
+        return Self.upNext(queue: visibleQueue, after: playing)
+            .filter { !heard.contains($0.id) && !mine.contains($0.id) && !removedIds.contains($0.id) }
     }
 
     /// Лайк/снятие лайка текущего (звезда Navidrome + событие). True, если и звезда, и событие прошли;
@@ -880,6 +945,7 @@ final class WaveModel {
         lastPosition = ps.position
         lastDuration = ps.duration > 0 ? ps.duration : track.duration
         rememberLike(of: track.id)
+        dismissCourseOffer()
         // Своя песня волне не started и не пропуск волновой: волна узнает следующую свою.
         if userIds.contains(track.id) {
             if let index = userQueued.firstIndex(of: track.id) { userQueued.remove(at: index) }
@@ -924,6 +990,11 @@ final class WaveModel {
         return true
     }
 
+    /// Песня сменилась или волна ушла: «Включить сейчас» уже не про то, что играет.
+    private func dismissCourseOffer() {
+        if case .playCourseNow = toast?.current?.action { toast?.dismiss() }
+    }
+
     private func forgetUserQueue() {
         userQueued = []
         userIds = []
@@ -951,6 +1022,7 @@ final class WaveModel {
         lastTrackId = nil
         dislikedId = nil
         forgetUserQueue()
+        dismissCourseOffer()
         guard let player else { return }
         let previous = tailTask
         tailTask = Task {

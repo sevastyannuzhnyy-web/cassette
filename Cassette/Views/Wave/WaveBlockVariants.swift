@@ -20,7 +20,7 @@ enum WaveBlockVariant: String {
 enum WaveCourseText {
     static func label(_ data: WaveScreenData) -> String {
         // Ошибку говорит экран волны, плашка её не повторяет.
-        let raw = data.pendingCourse ?? data.state?.course.label ?? WaveModel.resetLabel
+        let raw = WavePicksText.course(data.pendingCourse ?? data.state?.course.label ?? WaveModel.resetLabel)
         return raw.prefix(1).uppercased() + raw.dropFirst()
     }
 
@@ -37,7 +37,7 @@ enum WaveCourseText {
     /// «Дальше: Название · Исполнитель», пока волна играет; nil — волна не играет или дальше пусто.
     static func next(_ data: WaveScreenData) -> String? {
         guard data.failure == nil, data.isWave, data.isPlayingWave, let next = data.next else { return nil }
-        let title = WaveText.splitTitle(next.title).main
+        let title = WavePicksText.clean(next.title)
         return next.artist.isEmpty ? "Дальше: \(title)" : "Дальше: \(title) · \(next.artist)"
     }
 
@@ -49,22 +49,7 @@ enum WaveCourseText {
         return down ? "Повернуть получится, когда сервер ответит" : "Повернуть можно после загрузки"
     }
 
-    /// Ширина строки системным шрифтом стиля `style` с учётом Dynamic Type.
-    static func width(_ text: String, style: PlatformFont.TextStyle, weight: PlatformFont.Weight) -> CGFloat {
-        #if os(macOS)
-        let font = NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: style).pointSize, weight: weight)
-        #else
-        let font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: style).pointSize, weight: weight)
-        #endif
-        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
-    }
 }
-
-#if os(macOS)
-typealias PlatformFont = NSFont
-#else
-typealias PlatformFont = UIFont
-#endif
 
 // MARK: - Кнопка под шапкой
 
@@ -117,7 +102,7 @@ private struct WaveGlassButton: ViewModifier {
 // MARK: - A: плашка видом мини-плеера
 
 /// Плашка «Курс» в слоте над таббаром, как мини-плеер: значок курса вместо обложки, подпись курса
-/// и «Курс волны», справа стрелки без подложек. Подпись не режется: длинная идёт в две строки.
+/// и «Курс волны», справа стрелки без подложек. Всегда две строки: длинной подписи режется середина.
 struct WaveCourseMiniPlayer: View {
     let data: WaveScreenData
     let actions: WaveActions
@@ -129,11 +114,9 @@ struct WaveCourseMiniPlayer: View {
     private static let button: CGFloat = 44
 
     var body: some View {
-        // Ширина плашки своя у каждой копии в хостах UIKit: решаем по ней на месте, ничего не записывая.
+        // Ширина плашки своя у каждой копии в хостах UIKit: раскладка по месту, ничего не записывая.
         GeometryReader { geo in
-            let room = geo.size.width - CassetteSpacing.s - Self.tile - CassetteSpacing.m
-                - (showsArrows ? 2 * Self.button + CassetteSpacing.xs : CassetteSpacing.m)
-            row(room: room)
+            row
                 .frame(width: geo.size.width, height: geo.size.height)
         }
         // Высоту аксессуара задаёт система: две строки крупнее xxLarge вылезают из плашки на кнопки плеера.
@@ -141,7 +124,7 @@ struct WaveCourseMiniPlayer: View {
         .environment(\.colorScheme, .dark)
     }
 
-    private func row(room: CGFloat) -> some View {
+    private var row: some View {
         HStack(spacing: 0) {
             Button(action: onOpen) {
                 HStack(spacing: CassetteSpacing.m) {
@@ -151,7 +134,7 @@ struct WaveCourseMiniPlayer: View {
                         .foregroundStyle(WaveColors.label)
                         .frame(width: Self.tile, height: Self.tile)
                         .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
-                    titles(room: room)
+                    titles
                     Spacer(minLength: 0)
                 }
                 .frame(maxHeight: .infinity)
@@ -192,31 +175,21 @@ struct WaveCourseMiniPlayer: View {
         .transition(.opacity)
     }
 
-    /// Подпись курса и «Курс волны»; не влезает в строку — подпись в две строки без второй.
-    @ViewBuilder
-    private func titles(room: CGFloat) -> some View {
-        let label = WaveCourseText.label(data)
-        let fits = WaveCourseText.width(label, style: .subheadline, weight: .semibold) <= room
-        let labelColor = WaveCourseText.isPending(data) ? WaveColors.secondary : WaveColors.label
-        if fits || isInline {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: label)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(labelColor)
-                    .minimumScaleFactor(0.85)
-                if !isInline {
-                    subtitle
-                }
-            }
-            .lineLimit(1)
-            .animation(.easeInOut(duration: 0.25), value: subtitleText)
-        } else {
-            Text(verbatim: label)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(labelColor)
-                .lineLimit(2)
+    /// Подпись курса в одну строку и под ней «Дальше: …» или «Курс волны»: вторая строка не уходит,
+    /// у длинной подписи («От «…»») режется середина имени.
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: WaveCourseText.label(data))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(WaveCourseText.isPending(data) ? WaveColors.secondary : WaveColors.label)
                 .minimumScaleFactor(0.85)
+                .truncationMode(.middle)
+            if !isInline {
+                subtitle
+            }
         }
+        .lineLimit(1)
+        .animation(.easeInOut(duration: 0.25), value: subtitleText)
     }
 
     /// Текст второй строки; nil — спиннер.
@@ -351,6 +324,7 @@ struct WaveCourseToolbar: ViewModifier {
                 .foregroundStyle(WaveCourseText.isPending(data) ? WaveColors.secondary : WaveColors.label)
                 .lineLimit(note == nil && !waiting ? 2 : 1)
                 .minimumScaleFactor(0.8)
+                .truncationMode(.middle)
             ZStack {
                 if let note {
                     Text(verbatim: note)

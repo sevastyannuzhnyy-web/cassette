@@ -142,7 +142,7 @@ private struct WaveScreenWired: View {
 
     /// Ошибку говорит строка под картой, подзаголовок окна её не повторяет.
     private func subtitle(_ data: WaveScreenData) -> String {
-        guard let label = data.state?.course.label, !label.isEmpty else { return "" }
+        guard let label = (data.state?.course.label).map(WavePicksText.course), !label.isEmpty else { return "" }
         return label.prefix(1).uppercased() + label.dropFirst()
     }
 
