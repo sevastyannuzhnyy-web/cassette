@@ -11,6 +11,8 @@ struct MiniPlayerAccessoryView: View {
     @Environment(\.appContainer) private var container
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ToastService.self) private var toasts: ToastService?
+    @Environment(DominantColorExtractor.self) private var colorExtractor: DominantColorExtractor?
+    @Environment(ArtworkImageCache.self) private var artworkCache: ArtworkImageCache?
     @State private var dragOffset: CGFloat = 0
     @State private var isAnimatingSwipe = false
     /// The bar has left after a swipe and comes back once the player has switched tracks.
@@ -61,6 +63,12 @@ struct MiniPlayerAccessoryView: View {
         .onTapGesture { showingFullPlayer = true }
         .gesture(isAvailable && !isLiveStream ? swipeSkipGesture : nil)
         .onChange(of: playerState.currentTrack?.id) { _, _ in enterAfterSwipe() }
+        // The full player opens in the cover's colour from its first frame (WaveRoomPalette.initial), so the
+        // colour is worked out here, from the thumb this bar already holds in RAM — no extra request.
+        .task(id: coverArtId) {
+            guard !coverArtId.isEmpty, !isLiveStream, let colorExtractor, let artworkCache else { return }
+            _ = await colorExtractor.resolveColor(for: coverArtId, artworkCache: artworkCache, tier: .thumb)
+        }
     }
 
     private func inlineBar(coverArtId: String, title: String, artist: String?, audioFormat: String?, isPlaying: Bool, isAvailable: Bool, isLiveStream: Bool) -> some View {

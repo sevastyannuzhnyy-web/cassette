@@ -69,6 +69,19 @@ struct WaveTitleBlock: View {
     var showsTail = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Песня, с которой блок появился (открытие плеера, возврат на экран): её слова стоят сразу.
+    /// Слова входят по одному только на смене песни.
+    @State private var appearedKey: String?
+
+    init(title: String, key: String, width: CGFloat, sizes: [CGFloat], maxHeight: CGFloat, showsTail: Bool = true) {
+        self.title = title
+        self.key = key
+        self.width = width
+        self.sizes = sizes
+        self.maxHeight = maxHeight
+        self.showsTail = showsTail
+        _appearedKey = State(initialValue: key)
+    }
 
     var body: some View {
         let parts = showsTail ? WaveText.splitTitle(title) : (main: title, tail: nil)
@@ -81,7 +94,8 @@ struct WaveTitleBlock: View {
                             .font(.cassetteWaveTitle(size: size))
                             .foregroundStyle(WaveColors.label)
                             .fixedSize()
-                            .modifier(WaveWordEntrance(index: index, stride: 0.038, rise: size * 0.32, delay: 0.08))
+                            .modifier(WaveWordEntrance(index: index, stride: 0.038, rise: size * 0.32, delay: 0.08,
+                                                       enabled: key != appearedKey))
                     }
                 }
                 .frame(width: width, alignment: .leading)
@@ -91,6 +105,8 @@ struct WaveTitleBlock: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: title))
             .accessibilityAddTraits(.isHeader)
+            // Вернулись к песне, с которой открылись: она тоже входит, как любая смена.
+            .onChange(of: key) { appearedKey = nil }
 
             if let tail = parts.tail {
                 Text(verbatim: tail)
