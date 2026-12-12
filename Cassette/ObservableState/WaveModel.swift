@@ -418,8 +418,11 @@ final class WaveModel {
         guard let player, isPlayingWave else { return }
         let tail = waveTail
         let ps = player.state
-        guard let target = tail.first(where: { $0.id == trackId }) ?? tail.first,
-              ps.queue.indices.contains(ps.currentIndex) else { return }
+        // Песни уже нет в хвосте (волну включили заново, курс повернули ещё раз): предложение устарело.
+        guard let target = tail.first(where: { $0.id == trackId }), ps.queue.indices.contains(ps.currentIndex) else {
+            dismissCourseOffer()
+            return
+        }
         let upcoming = ps.queue.dropFirst(ps.currentIndex + 1)
         let mine = userQueued.compactMap { id in upcoming.first { $0.id == id } }
         let wave = [target] + tail.filter { $0.id != target.id }
@@ -769,6 +772,7 @@ final class WaveModel {
         waveIds.formUnion(songs.map(\.id))
         anchorId = songs[0].id
         forgetUserQueue()
+        dismissCourseOffer()
         isDrivingPlayer = true
         defer { isDrivingPlayer = false }
         do {

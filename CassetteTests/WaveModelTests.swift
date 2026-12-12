@@ -247,6 +247,7 @@ final class WaveServerStub {
                 let id = body["id"] ?? ""
                 log.append("seed:\(id)")
                 if let index = catalog.firstIndex(of: id) { head = index }
+                tailOverride = nil
             case "nudge": courseY += 0.15
             case "course": courseY = Double(body["y"] ?? "") ?? courseY
             case "reset": courseY = 0.5
@@ -1284,6 +1285,24 @@ struct WaveModelTests {
         #expect(h.model.userQueued == ["mine-a"])
         #expect(h.player.upcomingIds.first == "mine-a")
         #expect(h.server.events == ["started:t1", "started:t20"])
+    }
+
+    @Test("после тоста включили песню из подборки: тост уходит, старое «Включить сейчас» ничего не делает")
+    func courseOfferStaleAfterPlayWave() async {
+        let h = await askTurnsCourse()
+        #expect(h.toast.current?.action == .playCourseNow(trackId: "t20"))
+
+        await h.model.play(pick: WavePick(track: WaveAPIFixtures.track("t25"), reason: "Любимое", loved: true))
+        await settle(h)
+        #expect(h.toast.current == nil)
+        let calls = h.player.playCalls.count
+
+        await h.model.playCourseNow(trackId: "t20")
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t25")
+        #expect(h.player.playCalls.count == calls)
+        #expect(!h.server.events.contains { $0.hasPrefix("skipped") })
     }
 
     @Test("ask «не понял»: курс тот же, тоста нет, песня та же")
