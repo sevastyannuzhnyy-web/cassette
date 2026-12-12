@@ -66,8 +66,8 @@ final class WaveModel {
         return hidden.isEmpty ? queue : queue.filter { !hidden.contains($0.id) }
     }
 
-    /// «Не нравится» и повторы: волна их не показывает и не ставит плееру.
-    var hiddenOrRepeatIds: Set<String> { hiddenIds.union(repeatIds) }
+    /// «Не нравится», «Не в волну» и повторы: волна их не показывает и не ставит плееру.
+    var hiddenOrRepeatIds: Set<String> { hiddenIds.union(repeatIds).union(waveHiddenIds) }
 
     /// Что заиграет следующим, пока волна играет: песня за играющей в очереди плеера (бывает и своя).
     var next: WaveTrack? {
@@ -217,6 +217,23 @@ final class WaveModel {
     private(set) var repeatIds: Set<String> = []
     /// Отсчёт окна «Вернуть». Тесты ждут его.
     @ObservationIgnored private(set) var dislikeTask: Task<Void, Never>?
+
+    /// «Не в волну» за сессию: песни с двойниками и песни исполнителя, которые волна не показывает и не
+    /// ставит, даже если ответ сервера ещё со старой очередью. «Вернуть» и ошибка сервера снимают.
+    private(set) var waveHiddenIds: Set<String> = []
+    /// Что скрыто и как вернуть: подборка до скрытия и песня, с которой ушли.
+    private struct PendingHide {
+        let ids: Set<String>
+        let picks: [WavePick]
+        let picksRevision: Int
+        let skipped: PendingDislike?
+    }
+    @ObservationIgnored private var pendingHides: [WaveHideTarget: PendingHide] = [:]
+    /// Скрытие или «Вернуть» после него целиком (пропуск, правка хвоста, ответ сервера). Тесты ждут его.
+    @ObservationIgnored private(set) var hideTask: Task<Void, Never>?
+    /// Список «Не ставлю в волну» в Настройках (GET /hidden).
+    private(set) var hiddenList: WaveHiddenList?
+    private(set) var hiddenListPhase: Phase = .idle
 
     /// Без зависимостей (превью): методы ничего не делают.
     init() {
@@ -571,8 +588,14 @@ final class WaveModel {
         hiddenIds.remove(pending.trackId)
         dislikeTask?.cancel()
         toast?.show("Вернул", style: .success, duration: 2.5)
-        guard let player, isPlayingWave else { return }
+        guard isPlayingWave else { return }
         dislikedId = nil
+        await returnTo(pending)
+    }
+
+    /// Снова играет песня, с которой ушли («Вернуть»): с того же места той же очереди.
+    private func returnTo(_ pending: PendingDislike) async {
+        guard let player, isPlayingWave else { return }
         let ps = player.state
         let index: Int? = if let i = pending.index, ps.queue.indices.contains(i), ps.queue[i].id == pending.trackId {
             i
@@ -588,7 +611,7 @@ final class WaveModel {
             if pending.position > 0 { await player.seek(to: pending.position) }
         } catch {
             isDrivingPlayer = false
-            Logger.wave.error("Wave undo dislike failed: \(WaveLog.describe(error), privacy: .public)")
+            Logger.wave.error("Wave return to track failed: \(WaveLog.describe(error), privacy: .public)")
             toast?.showError("Не удалось включить песню")
             return
         }
@@ -624,6 +647,145 @@ final class WaveModel {
             Logger.wave.error("Wave skip failed: \(WaveLog.describe(error), privacy: .public)")
             if showsError { toast?.showError("Не удалось переключить песню") }
         }
+    }
+
+    // MARK: - «Не в волну»
+
+    /// Есть сервер волны: Настройки показывают раздел «Волна».
+    var isAvailable: Bool { client != nil }
+
+    /// Свою песню («Ты добавил») из волны не убрать: волна её не ставила.
+    func canHide(_ trackId: String) -> Bool {
+        !(isPlayingWave && userIds.contains(trackId))
+    }
+
+    /// Меню «Не в волну» у ⊘: нет у своей песни. Читает `current`, поэтому экран перерисуется со сменой песни.
+    var canHideCurrent: Bool {
+        guard let id = current?.id else { return false }
+        return canHide(id)
+    }
+
+    /// «Не в волну» из меню ⊘ или «Что включить?». Сразу: песня с двойниками (или исполнитель) пропадает из
+    /// очереди и подборки, играющая пропускается как обычный пропуск, тост с «Вернуть». Событие уходит сразу;
+    /// сервер не принял — всё возвращается с тостом об ошибке. Файл и звезда не трогаются.
+    @discardableResult
+    func hide(_ kind: WaveHideKind, track: WaveTrack) -> Task<Void, Never>? {
+        guard client != nil, canHide(track.id) else { return nil }
+        let target: WaveHideTarget = kind == .song ? .song(id: track.id) : .artist(name: WaveHideText.artistName(track.artist))
+        let known = Array(knownTracks.values) + (state?.queue ?? []) + picks.map(\.track) + [track]
+        let ids = Self.hideIds(kind, of: track, among: known)
+        let shownId = currentTrackId
+        let skips = isPlayingWave && shownId.map(ids.contains) == true
+        let ps = player?.state
+        let skipped = skips ? shownId.map { PendingDislike(trackId: $0, index: ps?.currentIndex, position: ps?.position ?? 0) } : nil
+        pendingHides[target] = PendingHide(ids: ids, picks: picks, picksRevision: picksRevision, skipped: skipped)
+        waveHiddenIds.formUnion(ids)
+        picks.removeAll { ids.contains($0.id) }
+        toast?.show(WaveHideText.toast(kind, track: track, now: now()), style: .info, duration: 5,
+                    coverArtId: track.coverId, action: .undoWaveHide(target))
+        let event: WaveEvent = kind == .song ? .hidden : .artistHidden
+        let days = kind == .artistWeek ? WaveHideText.weekDays : nil
+        let sent = enqueue(isAction: true, evenAfterLeaving: true, quiet: true) {
+            try await $0.send(event, trackId: track.id, days: days)
+        }
+        let previous = hideTask
+        let task = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            // Хвост без скрытого до пропуска: следующей не заиграет песня того же исполнителя.
+            await self.syncTail()
+            if skips { await self.skip(showsError: false) }
+            guard await sent?.value == false, let pending = self.restoreHide(target) else { return }
+            self.toast?.showError("Не удалось убрать из волны")
+            if let skipped = pending.skipped { await self.returnTo(skipped) } else { await self.syncTail() }
+        }
+        hideTask = task
+        return task
+    }
+
+    /// «Вернуть» в тосте: скрытие снимается на сервере, песни снова в очереди и подборке, ушедшая песня
+    /// снова играет с того же места. Сервер не принял — скрытие остаётся, тост об ошибке.
+    func undoHide(_ target: WaveHideTarget) async {
+        guard let pending = restoreHide(target) else { return }
+        toast?.show("Вернул в волну", style: .success, duration: 2.5)
+        let sent = enqueue(isAction: true, evenAfterLeaving: true, quiet: true) { try await $0.unhide(target) }
+        let previous = hideTask
+        let task = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            if let skipped = pending.skipped { await self.returnTo(skipped) } else { await self.syncTail() }
+            guard await sent?.value == false else { return }
+            self.pendingHides[target] = pending
+            self.waveHiddenIds.formUnion(pending.ids)
+            self.picks.removeAll { pending.ids.contains($0.id) }
+            self.toast?.showError("Не удалось вернуть в волну")
+            await self.syncTail()
+            // Вернувшаяся песня снова скрыта: дальше, как после скрытия.
+            if let id = self.currentTrackId, self.isPlayingWave, pending.ids.contains(id) {
+                await self.skip(showsError: false)
+            }
+        }
+        hideTask = task
+        await task.value
+    }
+
+    /// Снимает скрытие на клиенте: ids, которых не держит другое скрытие, и подборка как была (если она та же).
+    @discardableResult
+    private func restoreHide(_ target: WaveHideTarget) -> PendingHide? {
+        guard let pending = pendingHides.removeValue(forKey: target) else { return nil }
+        waveHiddenIds = pendingHides.values.reduce(into: Set<String>()) { $0.formUnion($1.ids) }
+        if picksRevision == pending.picksRevision {
+            picks = pending.picks.filter { !waveHiddenIds.contains($0.id) }
+        }
+        toast?.dismiss(action: .undoWaveHide(target))
+        return pending
+    }
+
+    /// Песни из `tracks`, которые уходят вместе с `track`: она и её двойники (SameSong) или все песни исполнителя.
+    nonisolated static func hideIds(_ kind: WaveHideKind, of track: WaveTrack, among tracks: [WaveTrack]) -> Set<String> {
+        var ids: Set<String> = [track.id]
+        switch kind {
+        case .song:
+            for other in tracks where SameSong.isSame(other.sameSong, track.sameSong) { ids.insert(other.id) }
+        case .artist, .artistWeek:
+            let key = SameSong.artistKey(track.artist)
+            for other in tracks where SameSong.artistKey(other.artist) == key { ids.insert(other.id) }
+        }
+        return ids
+    }
+
+    /// Список «Не ставлю в волну»: показанный остаётся, пока грузится новый.
+    func loadHiddenList() async {
+        guard let client, hiddenListPhase != .loading else { return }
+        hiddenListPhase = .loading
+        do {
+            hiddenList = try await client.hidden()
+            hiddenListPhase = .ready
+        } catch is CancellationError {
+            hiddenListPhase = hiddenList == nil ? .idle : .ready
+        } catch {
+            Logger.wave.error("Wave hidden list failed: \(WaveLog.describe(error), privacy: .public)")
+            hiddenListPhase = .failed(Self.message(for: error))
+        }
+    }
+
+    /// Свайп «Вернуть» в списке: строка уходит сразу, песни снова в волне. False — сервер не принял,
+    /// строка вернулась.
+    func unhide(_ target: WaveHideTarget) async -> Bool {
+        guard let list = hiddenList else { return false }
+        hiddenList = list.removing(target)
+        let pending = restoreHide(target)
+        let sent = enqueue(isAction: true, evenAfterLeaving: true, quiet: true) { try await $0.unhide(target) }
+        guard await sent?.value == false else {
+            if isPlayingWave { await syncTail() }
+            return true
+        }
+        if let pending {
+            pendingHides[target] = pending
+            waveHiddenIds.formUnion(pending.ids)
+        }
+        if hiddenList == list.removing(target) { hiddenList = list }
+        return false
     }
 
     // MARK: - Picks («Что включить?»)
@@ -839,6 +1001,12 @@ final class WaveModel {
     @discardableResult
     private func enqueueEvent(_ type: WaveEvent, trackId: String, isAction: Bool,
                               evenAfterLeaving: Bool = false) -> Task<Bool, Never>? {
+        enqueue(isAction: isAction, evenAfterLeaving: evenAfterLeaving) { try await $0.send(type, trackId: trackId) }
+    }
+
+    /// Запрос в цепочку событий. `quiet`: ошибку разбирает зовущий (откат «Не в волну»), волна не уходит в ошибку.
+    private func enqueue(isAction: Bool, evenAfterLeaving: Bool = false, quiet: Bool = false,
+                         _ request: @escaping @MainActor (WaveClient) async throws -> WaveState) -> Task<Bool, Never>? {
         guard let client else { return nil }
         if isAction { actionSeq += 1 } else { eventSeq += 1 }
         let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: isAction)
@@ -847,12 +1015,16 @@ final class WaveModel {
             await previous?.value
             guard let self, evenAfterLeaving || ticket.epoch == self.epoch else { return false }
             do {
-                let fresh = try await client.send(type, trackId: trackId)
+                let fresh = try await request(client)
                 guard self.isCurrent(ticket) else { return true }
                 await self.apply(fresh)
                 return true
             } catch {
-                self.handle(error, ticket: ticket)
+                if quiet {
+                    Logger.wave.error("Wave request failed: \(WaveLog.describe(error), privacy: .public)")
+                } else {
+                    self.handle(error, ticket: ticket)
+                }
                 return false
             }
         }

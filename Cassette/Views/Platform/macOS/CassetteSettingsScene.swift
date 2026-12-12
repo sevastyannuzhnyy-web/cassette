@@ -83,6 +83,7 @@ private struct PlaybackSettingsTab: View {
         Form {
             ReplayGainSettingsSection()
             CrossfadeSettingsSection()
+            WaveSettingsSection()
         }
         .formStyle(.grouped)
         .frame(maxWidth: 480)

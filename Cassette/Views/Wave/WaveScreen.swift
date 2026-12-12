@@ -31,7 +31,7 @@ struct WaveWiring {
             isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
             pendingCourse: model.pendingCourse?.label, next: model.next,
             prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary,
-            hiddenIds: model.hiddenOrRepeatIds, pendingTune: model.pendingTune
+            hiddenIds: model.hiddenOrRepeatIds, canHideCurrent: model.canHideCurrent, pendingTune: model.pendingTune
         )
     }
 
@@ -89,6 +89,10 @@ struct WaveWiring {
             },
             // Тост с «Вернуть» показывает модель: событие уходит, когда он закрылся.
             dislike: { Task { await model.dislike() } },
+            hide: { kind in
+                guard let track = model.current else { return }
+                model.hide(kind, track: track)
+            },
             skip: { Task { await model.skip() } },
             previous: {
                 Task {

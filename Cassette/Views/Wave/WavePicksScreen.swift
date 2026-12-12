@@ -324,6 +324,23 @@ private struct WavePicksWired: View {
             SongMenuItems(song: pick.track.displayableSong,
                           isFavorite: container.favoritesService.isFavorite(itemType: .song, itemId: pick.id),
                           onPlay: start, onAddToPlaylist: { songToAddToPlaylist = $0 })
+            // Подборка из телефона без сервера: скрытие некуда отправить.
+            if model.picksFallback == nil, model.canHide(pick.id) {
+                Section {
+                    Menu {
+                        WaveHideMenuItems { kind in
+                            withAnimation { _ = model.hide(kind, track: pick.track) }
+                        }
+                    } label: {
+                        Label {
+                            Text(verbatim: "Не в волну")
+                            Text(verbatim: "Файл и звезда остаются")
+                        } icon: {
+                            Image(systemName: "eye.slash")
+                        }
+                    }
+                }
+            }
         }
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
     }
