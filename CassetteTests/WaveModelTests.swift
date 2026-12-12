@@ -1079,6 +1079,26 @@ struct WaveModelTests {
         #expect(h.toast.current?.message == "Не удалось вернуть в волну")
     }
 
+    @Test("без сети «Не в волну» и сразу «Вернуть»: скрытие снято на клиенте, unhide не уходит, ошибки нет")
+    func undoHideOfflineDropsLocalHide() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.loadPicks()
+        let pick = try #require(h.model.picks.first)
+        h.server.setOffline(true)
+
+        let task = h.model.hide(.song, track: pick.track)
+        await h.model.undoHide(.song(id: "t20"))
+        await task?.value
+        await settle(h)
+
+        #expect(h.model.waveHiddenIds.isEmpty)
+        #expect(h.model.picks.map(\.id) == ["t20", "t25"])
+        #expect(h.toast.current?.message == "Вернул в волну")
+        #expect(!h.transport.requests.contains { $0.url?.lastPathComponent == "unhide" })
+    }
+
     @Test("своя песня («Ты добавил»): «Не в волну» не предлагается и не срабатывает")
     func hideOwnSongIsRefused() async throws {
         let h = makeHarness()

@@ -55,6 +55,21 @@ struct PlaylistThemedBackground: View {
                     // Light blurred melt: the cover softly fades into the whole-image dominant body color toward
                     // the bottom — a slight transition that reads as a gentle, themed junction.
                     blurredMelt(coverArtId: coverArtId)
+
+                    // Cover shown before its colour: the title is still system-coloured (.primary), so a
+                    // system-background veil under it keeps it readable on any cover until the theme lands.
+                    if !theme.isThemed, !lightMelt {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.25),
+                                .init(color: systemBackground.opacity(0.85), location: 0.6),
+                                .init(color: systemBackground, location: 0.85),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: heroHeight)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }

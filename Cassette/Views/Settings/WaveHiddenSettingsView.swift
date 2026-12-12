@@ -86,12 +86,18 @@ struct WaveHiddenListView: View {
             #endif
     }
 
+    /// На Mac меню у ⊘ открывает правый клик, на iPhone долгое нажатие.
+    #if os(macOS)
+    private static let emptyHint: LocalizedStringKey = "Правый клик по ⊘ в плеере волны убирает песню или исполнителя."
+    #else
+    private static let emptyHint: LocalizedStringKey = "Долгое нажатие на ⊘ в плеере волны убирает песню или исполнителя."
+    #endif
+
     @ViewBuilder
     private var content: some View {
         if let list = model.hiddenList {
             if list.count == 0 {
-                EmptyStateView(systemImage: "eye.slash", title: "Пока пусто",
-                               subtitle: "Долгое нажатие на ⊘ в плеере волны убирает песню или исполнителя.")
+                EmptyStateView(systemImage: "eye.slash", title: "Пока пусто", subtitle: Self.emptyHint)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 hiddenList(list)
