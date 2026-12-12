@@ -164,3 +164,48 @@ struct AlphabetBarLayoutTests {
         #expect(layout.letter(atY: 10) == nil)
     }
 }
+
+/// Высота раскладки полосы: свернувшийся заголовок и палец на полосе буквы не перекладывают.
+@Suite("Alphabet bar region")
+struct AlphabetBarRegionTests {
+    private var letters: [String] {
+        let latin: [String] = (0..<26).map { String(UnicodeScalar(UInt8(65 + $0))) }
+        let cyrillic: [String] = (0..<32).map { String(UnicodeScalar(0x0410 + $0)!) }
+        return latin + cyrillic + ["#"]
+    }
+
+    @Test("заголовок свернулся (полоса выросла сверху, низ тот же): раскладка и буква под пальцем те же")
+    func headerCollapseKeepsLayout() {
+        let start = AlphabetBarRegion().updated(bottom: 800, height: 536, isTouching: false)
+        let collapsed = start.updated(bottom: 800, height: 608, isTouching: false)
+        #expect(collapsed == start)
+        // Палец в той же точке экрана: от низа полосы на том же расстоянии.
+        let before = AlphabetBarLayout(letters: letters, height: start.height)
+        let after = AlphabetBarLayout(letters: letters, height: collapsed.height)
+        let fingerFromBottom: CGFloat = 200
+        #expect(after == before)
+        #expect(after.letter(atY: after.contentHeight - fingerFromBottom) == before.letter(atY: before.contentHeight - fingerFromBottom))
+    }
+
+    @Test("полоса стала ниже: раскладка пересчитана, чтобы влезть")
+    func shrinkRelayouts() {
+        let region = AlphabetBarRegion().updated(bottom: 800, height: 608, isTouching: false)
+            .updated(bottom: 800, height: 536, isTouching: false)
+        #expect(region.height == 536)
+    }
+
+    @Test("сдвинулся низ (поворот, клавиатура): новая высота, даже если больше")
+    func bottomMoveRelayouts() {
+        let region = AlphabetBarRegion().updated(bottom: 800, height: 300, isTouching: false)
+            .updated(bottom: 1000, height: 700, isTouching: false)
+        #expect(region == AlphabetBarRegion(bottom: 1000, height: 700))
+    }
+
+    @Test("палец на полосе: ничего не меняется до отпускания, потом пересчёт")
+    func frozenWhileTouching() {
+        let start = AlphabetBarRegion().updated(bottom: 800, height: 608, isTouching: false)
+        let during = start.updated(bottom: 800, height: 536, isTouching: true)
+        #expect(during == start)
+        #expect(during.updated(bottom: 800, height: 536, isTouching: false).height == 536)
+    }
+}
