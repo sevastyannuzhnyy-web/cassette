@@ -15,8 +15,9 @@ actor ServerService: ServerServiceProtocol {
     private let modelContainer: ModelContainer
     private let audioStreamCache: any AudioStreamCacheProtocol
     private let authGate: AuthGate
-    /// Где помнить отвергнутый пароль между запусками.
-    private let defaults: UserDefaults
+    /// Где помнить отвергнутый пароль между запусками. UserDefaults потокобезопасен (документация Apple):
+    /// его читают и главный актор, и колбэк ворот.
+    nonisolated(unsafe) private let defaults: UserDefaults
     nonisolated static let rejectedServerKey = "authRejectedServerId"
 
     init(state: ServerState, keychain: any KeychainServiceProtocol, modelContainer: ModelContainer,
@@ -30,7 +31,8 @@ actor ServerService: ServerServiceProtocol {
         self.defaults = defaults
         // Отказ переживает перезапуск: иначе холодный старт снова шлёт залп запросов со старым паролем,
         // и сервер закрывает вход раньше, чем человек успеет ввести новый.
-        authGate.setOnClose { [state, defaults, authGate] in
+        nonisolated(unsafe) let defaults = defaults
+        authGate.setOnClose { [state, authGate] in
             Task { @MainActor in
                 // Новый пароль мог успеть открыть ворота раньше, чем дошла очередь до этой задачи.
                 guard authGate.isClosed else { return }

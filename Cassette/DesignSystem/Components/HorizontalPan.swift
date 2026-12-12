@@ -22,7 +22,7 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
         let translation = CGSize(width: t.x, height: t.y)
         switch recognizer.state {
         case .began, .changed:
-            onChanged(translation, context.converter.localLocation ?? .zero)
+            onChanged(translation, context.converter.localLocation)
         case .ended:
             let v = context.converter.localVelocity ?? .zero
             onEnded(translation, CGSize(width: v.x, height: v.y))
