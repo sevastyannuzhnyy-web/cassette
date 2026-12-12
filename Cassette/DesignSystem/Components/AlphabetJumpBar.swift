@@ -5,100 +5,132 @@
 
 import SwiftUI
 
+/// Полоса букв справа от списка: только буквы, что есть в списке (латиница, кириллица, «#»),
+/// сжатая точками, когда все не влезают по высоте. Правило букв в `AlphabetIndex`.
 struct AlphabetJumpBar: View {
     let availableLetters: Set<String>
     let onLetterTap: (String) -> Void
 
+    @State private var selectedLetter: String?
     #if os(iOS)
-    @State private var lastLetterReported: String?
+    /// Буква под пальцем в текущем проведении; сбрасывается в конце, чтобы повторный тап снова листал.
+    @State private var dragLetter: String?
     @State private var lastHapticTime: Date = .distantPast
     #endif
 
-    private static let letters = [
-        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
-        "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "#"
-    ]
+    private static let verticalPadding: CGFloat = 8
+
+    private var letters: [String] { AlphabetIndex.ordered(availableLetters) }
 
     var body: some View {
+        GeometryReader { geo in
+            let layout = AlphabetBarLayout(letters: letters, height: geo.size.height - 2 * Self.verticalPadding)
+            #if os(iOS)
+            iOSBar(layout)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #else
+            macOSBar(layout)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
+        }
+        .frame(width: 22)
         #if os(iOS)
-        iOSBody
-        #else
-        macOSBody
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Указатель букв")
+        .accessibilityValue(selectedLetter ?? letters.first ?? "")
+        .accessibilityAdjustableAction { direction in
+            let all = letters
+            guard !all.isEmpty else { return }
+            let current = selectedLetter.flatMap { all.firstIndex(of: $0) }
+            let next: Int
+            switch direction {
+            case .increment: next = current.map { min($0 + 1, all.count - 1) } ?? 0
+            case .decrement: next = current.map { max($0 - 1, 0) } ?? 0
+            @unknown default: return
+            }
+            select(all[next])
+        }
         #endif
     }
 
+    private func select(_ letter: String) {
+        selectedLetter = letter
+        onLetterTap(letter)
+    }
+
+    @ViewBuilder
+    private func itemView(_ item: AlphabetBarLayout.Item, fontSize: CGFloat) -> some View {
+        switch item {
+        case .letter(let letter):
+            Text(verbatim: letter)
+                .font(.system(size: fontSize, weight: .semibold))
+                .foregroundStyle(Color.cassetteAccent)
+        case .dot:
+            Circle()
+                .fill(Color.cassetteAccent)
+                .frame(width: 4, height: 4)
+        }
+    }
+
     #if os(iOS)
-    private var iOSBody: some View {
+    private func iOSBar(_ layout: AlphabetBarLayout) -> some View {
         VStack(spacing: 2) {
-            ForEach(Self.letters, id: \.self) { letter in
-                Text(letter)
-                    .font(.system(size: 11, weight: .semibold))
+            ForEach(layout.items, id: \.self) { item in
+                itemView(item, fontSize: 11)
                     .frame(width: 14, height: 16)
-                    .foregroundStyle(
-                        availableLetters.contains(letter)
-                            ? Color.cassetteAccent
-                            : Color.secondary.opacity(0.3)
-                    )
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, Self.verticalPadding)
         .padding(.horizontal, 4)
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
-                    let index = max(0, min(Self.letters.count - 1, Int((value.location.y - 8) / 18)))
-                    let letter = Self.letters[index]
+                    guard let letter = layout.letter(atY: value.location.y - Self.verticalPadding),
+                          letter != dragLetter else { return }
+                    dragLetter = letter
+                    select(letter)
                     let now = Date()
-                    guard letter != lastLetterReported,
-                          availableLetters.contains(letter),
-                          now.timeIntervalSince(lastHapticTime) > 0.04 else { return }
-                    lastLetterReported = letter
-                    lastHapticTime = now
-                    HapticFeedback.selection.trigger()
-                    onLetterTap(letter)
+                    if now.timeIntervalSince(lastHapticTime) > 0.04 {
+                        lastHapticTime = now
+                        HapticFeedback.selection.trigger()
+                    }
                 }
-                .onEnded { _ in
-                    lastLetterReported = nil
-                }
+                .onEnded { _ in dragLetter = nil }
         )
     }
     #else
-    private var macOSBody: some View {
+    private func macOSBar(_ layout: AlphabetBarLayout) -> some View {
         VStack(spacing: 2) {
-            ForEach(Self.letters, id: \.self) { letter in
+            ForEach(layout.items, id: \.self) { item in
                 Button {
-                    if availableLetters.contains(letter) {
-                        onLetterTap(letter)
-                    }
+                    if let letter = Self.target(of: item, in: layout) { select(letter) }
                 } label: {
-                    Text(letter)
-                        .font(.system(size: 10, weight: .semibold))
-                        .frame(width: 14, height: 14)
-                        .foregroundStyle(
-                            availableLetters.contains(letter)
-                                ? Color.cassetteAccent
-                                : Color.secondary.opacity(0.3)
-                        )
+                    itemView(item, fontSize: 10)
+                        .frame(width: 14, height: 16)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(!availableLetters.contains(letter))
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, Self.verticalPadding)
         .padding(.horizontal, 4)
+    }
+
+    /// Буква кнопки; точка ведёт к средней из пропущенных.
+    private static func target(of item: AlphabetBarLayout.Item, in layout: AlphabetBarLayout) -> String? {
+        guard let row = layout.items.firstIndex(of: item) else { return nil }
+        return layout.letter(atY: CGFloat(row) * AlphabetBarLayout.pitch + AlphabetBarLayout.pitch / 2)
     }
     #endif
 }
 
 // MARK: - Helpers
 
-/// Returns the uppercased first letter of `name`, or "#" for names starting with a non-letter.
+/// Буква, под которой имя лежит в полосе (`AlphabetIndex.letter`).
 /// `nonisolated` so the Songs list can index a whole library off the main actor.
 nonisolated func alphabetFirstLetter(of name: String) -> String {
-    guard let first = name.first else { return "#" }
-    let upper = String(first).uppercased()
-    return upper.first?.isLetter == true ? upper : "#"
+    AlphabetIndex.letter(of: name)
 }
 
 extension Collection {

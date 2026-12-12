@@ -14,7 +14,7 @@ extension Int {
     }
 
     /// Слово без числа в форме для этого числа: 1 минута, 3 минуты, 5 минут, 11 минут.
-    func ruForm(_ one: String, _ few: String, _ many: String) -> String {
+    nonisolated func ruForm(_ one: String, _ few: String, _ many: String) -> String {
         let n = abs(self) % 100
         if (11...14).contains(n) { return many }
         switch n % 10 {
