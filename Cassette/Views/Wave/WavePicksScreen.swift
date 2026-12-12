@@ -25,28 +25,34 @@ private struct WavePicksWired: View {
     @State private var sheet: Sheet?
     @State private var songToAddToPlaylist: DisplayableSong?
     @Environment(ArtworkImageCache.self) private var artworkImageCache
-    @State private var loadedAt: Date?
 
     private enum Sheet: Identifiable {
         case ask, course
         var id: Self { self }
     }
 
-    /// Вернулся в приложение через столько: подборка уже про другое время, новая.
-    private static let staleAfter: TimeInterval = 30 * 60
+    /// Первая строка списка: новый список открывается с неё.
+    private static let topRowID = "picks-top"
 
     var body: some View {
-        List {
-            subtitleRow
-            steerRow
-            content
+        ScrollViewReader { proxy in
+            List {
+                subtitleRow.id(Self.topRowID)
+                steerRow
+                content
+            }
+            .onChange(of: model.picksRevision) { proxy.scrollTo(Self.topRowID, anchor: .top) }
         }
         .listStyle(.plain)
         .navigationTitle(Text(verbatim: "Что включить?"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await reload() } } label: {
-                    Image(systemName: "arrow.clockwise")
+                    if model.picksPhase == .loading {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
                 }
                 .disabled(model.picksPhase == .loading)
                 .accessibilityLabel(Text(verbatim: "Другие треки"))
@@ -55,15 +61,26 @@ private struct WavePicksWired: View {
         .refreshable { await reload() }
         .task {
             async let prepared: Void = model.prepare()
-            if model.picks.isEmpty { await reload() }
+            // Подборка из телефона: возврат на экран снова спрашивает сервер.
+            if model.picks.isEmpty || model.picksFallback != nil { await reload() }
             await prepared
         }
         // Новый пароль сохранён: подборка, не загрузившаяся со старым, грузится заново.
         .onChange(of: container.serverState.credentialsRevision) { Task { await reload() } }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, let loadedAt, Date().timeIntervalSince(loadedAt) > Self.staleAfter else { return }
+        .onChange(of: container.serverState.isOnline) { _, online in
+            guard online, model.picksFallback != nil else { return }
             Task { await reload() }
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            // Устаревшую подборку с сервера не держим и при сбое: на её месте подборка из телефона.
+            if model.picksAreStale {
+                Task { await reload(keepsShown: false) }
+            } else if model.picksFallback != nil {
+                Task { await reload() }
+            }
+        }
+        .navigationDestination(for: HomeDestination.self) { HomeDestinationView(destination: $0) }
         .sheet(item: $sheet) { sheet in
             WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
         }
@@ -77,7 +94,7 @@ private struct WavePicksWired: View {
 
     /// Строкой списка, а не navigationSubtitle: на крупном шрифте переносится, а не режется, и есть на iOS 18.
     private var subtitleRow: some View {
-        Text(verbatim: subtitle)
+        Text(verbatim: fallbackText(WaveDevicePicksText.subtitle) ?? subtitle)
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,40 +102,73 @@ private struct WavePicksWired: View {
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
     }
 
-    /// «Скажи словами» во всю ширину и «Точнее»: оба открывают лист курса.
+    /// «Скажи словами» во всю ширину и «Точнее»: оба открывают лист курса. Не влезают в строку
+    /// (крупный шрифт) — стопкой, каждая во всю ширину, подпись не ломается внутри слова.
+    /// Подборка из телефона: курс задаёт сервер, кнопки неактивны и под ними почему.
     private var steerRow: some View {
-        HStack(spacing: CassetteSpacing.s) {
-            Button { sheet = .ask } label: {
-                Label { Text(verbatim: "Скажи словами") } icon: { Image(systemName: "mic") }
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 4)
-                    .frame(minHeight: 44)
-                    .background(CassetteColors.backgroundSecondary, in: pillShape)
-                    .contentShape(pillShape)
-            }
-            .accessibilityHint(Text(verbatim: "Описать, что хочется послушать"))
-            Button { sheet = .course } label: {
-                // Не Label: в строке List он терял подпись, и значок стоял криво со сдвигом влево.
-                HStack(spacing: 6) {
-                    Image(systemName: "slider.horizontal.3")
-                    Text(verbatim: "Точнее")
+        let blocked = fallbackText(WaveDevicePicksText.steer)
+        return VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CassetteSpacing.s) {
+                    askButton
+                    courseButton(fullWidth: false)
                 }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(CassetteColors.backgroundSecondary, in: pillShape)
-                    .contentShape(pillShape)
+                VStack(spacing: CassetteSpacing.s) {
+                    askButton
+                    courseButton(fullWidth: true)
+                }
             }
-            .accessibilityHint(Text(verbatim: "Курс волны на карте и ручки"))
+            .disabled(blocked != nil)
+            .opacity(blocked == nil ? 1 : 0.5)
+            if let blocked {
+                Text(verbatim: blocked)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .buttonStyle(.plain)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: CassetteSpacing.xs, leading: 16, bottom: CassetteSpacing.s, trailing: 16))
+    }
+
+    private var askButton: some View {
+        Button { sheet = .ask } label: {
+            // Значок как у поля «Скажи словами» в листе курса: голоса там нет, только текст.
+            Label { Text(verbatim: "Скажи словами") } icon: { Image(systemName: "bubble.left") }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4)
+                .frame(minHeight: 44)
+                .background(CassetteColors.backgroundSecondary, in: pillShape)
+                .contentShape(pillShape)
+        }
+        .accessibilityHint(Text(verbatim: "Описать, что хочется послушать"))
+    }
+
+    private func courseButton(fullWidth: Bool) -> some View {
+        Button { sheet = .course } label: {
+            // Не Label: в строке List он терял подпись, и значок стоял криво со сдвигом влево.
+            HStack(spacing: 6) {
+                Image(systemName: "slider.horizontal.3")
+                Text(verbatim: "Точнее")
+            }
+                .fontWeight(.semibold)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(maxWidth: fullWidth ? .infinity : nil, alignment: .leading)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(CassetteColors.backgroundSecondary, in: pillShape)
+                .contentShape(pillShape)
+        }
+        .accessibilityHint(Text(verbatim: "Курс волны на карте и ручки"))
+    }
+
+    /// Подпись подборки из телефона по причине; nil, пока подборка с сервера.
+    private func fallbackText(_ text: (WavePicksFallback, Bool) -> String) -> String? {
+        model.picksFallback.map { text($0, container.serverState.isOnline) }
     }
 
     /// В одну строку капсула, на крупном шрифте в две — скруглённый прямоугольник с тем же радиусом.
@@ -144,7 +194,11 @@ private struct WavePicksWired: View {
             case .failed(let message):
                 stateRow(message, showsShuffle: true)
             case .ready:
-                stateRow("Пока нечего предложить. Обнови или скажи словами, что хочется.", showsShuffle: false)
+                if let empty = fallbackText(WaveDevicePicksText.empty) {
+                    emptyDeviceRow(empty)
+                } else {
+                    stateRow("Пока нечего предложить. Обнови или скажи словами, что хочется.", showsShuffle: false)
+                }
             case .idle, .loading:
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 200)
@@ -175,6 +229,27 @@ private struct WavePicksWired: View {
         .listRowSeparator(.hidden)
     }
 
+    /// Сервер не ответил, а в телефоне ничего: переключатель «Держать Любимое в телефоне» в «Загрузках».
+    private func emptyDeviceRow(_ message: String) -> some View {
+        VStack(spacing: CassetteSpacing.m) {
+            Text(verbatim: message)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            NavigationLink(value: HomeDestination.libraryDownloads) {
+                Text(verbatim: "Открыть «Загрузки»").fontWeight(.semibold)
+            }
+            .buttonStyle(.borderedProminent)
+            Button { Task { await reload() } } label: {
+                Text(verbatim: "Повторить")
+            }
+            .buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CassetteSpacing.xxl)
+        .listRowSeparator(.hidden)
+    }
+
     private func row(_ pick: WavePick) -> some View {
         let isCurrent = model.isPlayingWave && model.current?.id == pick.id
         let isPlaying = isCurrent && container.playerState.playbackState == .playing
@@ -182,7 +257,15 @@ private struct WavePicksWired: View {
         let start = {
             guard !isPlaying else { return }
             HapticFeedback.light.trigger()
-            Task { if isCurrent { await container.playerService.resume() } else { await model.play(pick: pick) } }
+            Task {
+                if isCurrent {
+                    await container.playerService.resume()
+                } else if model.picksFallback != nil {
+                    await model.playFromDevice(pick)
+                } else {
+                    await model.play(pick: pick)
+                }
+            }
         }
         return Button(action: start) {
             HStack(spacing: 12) {
@@ -234,15 +317,15 @@ private struct WavePicksWired: View {
 
     // MARK: - Действия
 
-    /// Новая подборка. Не пришла, а старая на экране: старая остаётся, ошибка тостом.
-    private func reload() async {
-        let hadPicks = !model.picks.isEmpty
-        await model.loadPicks()
-        if case .failed(let message) = model.picksPhase, hadPicks {
-            toasts.showError(message)
-        } else if model.picksPhase == .ready {
-            loadedAt = Date()
-        }
+    /// Новая подборка. Не пришла: старая с сервера остаётся (ошибка тостом), иначе подборка из телефона.
+    private func reload(keepsShown: Bool = true) async {
+        await model.loadPicks(device: { await deviceSongs() }, keepsShown: keepsShown)
+    }
+
+    private func deviceSongs() async -> [WaveDeviceSong] {
+        guard let serverId = container.serverState.activeServer?.id else { return [] }
+        return await WaveDevicePicks.load(modelContainer: container.modelContainer, serverId: serverId,
+                                          stats: container.statsService, cache: container.audioStreamCache)
     }
 
     private func shuffleLibrary() {
