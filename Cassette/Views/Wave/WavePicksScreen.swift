@@ -80,7 +80,6 @@ private struct WavePicksWired: View {
                 Task { await reload() }
             }
         }
-        .navigationDestination(for: HomeDestination.self) { HomeDestinationView(destination: $0) }
         .sheet(item: $sheet) { sheet in
             WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
         }
