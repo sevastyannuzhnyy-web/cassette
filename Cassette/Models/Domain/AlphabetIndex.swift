@@ -142,3 +142,21 @@ nonisolated struct AlphabetBarLayout: Equatable {
         return letters[span.lowerBound + min(span.count - 1, Int(within * CGFloat(span.count)))]
     }
 }
+
+/// По какой высоте раскладывать полосу. Сворачивание большого заголовка растит полосу сверху, низ
+/// остаётся: тогда раскладка не меняется, иначе под тем же пальцем оказывалась другая буква.
+/// Новая раскладка, только когда полоса стала ниже или сдвинулся её низ (поворот, клавиатура),
+/// и никогда под пальцем: пока палец на полосе, держится прежняя.
+nonisolated struct AlphabetBarRegion: Equatable {
+    /// Низ полосы в глобальных координатах и высота, по которой она разложена.
+    var bottom: CGFloat = 0
+    var height: CGFloat = 0
+
+    func updated(bottom newBottom: CGFloat, height newHeight: CGFloat, isTouching: Bool) -> AlphabetBarRegion {
+        guard !isTouching else { return self }
+        if height <= 0 || abs(newBottom - bottom) > 0.5 || newHeight < height {
+            return AlphabetBarRegion(bottom: newBottom, height: newHeight)
+        }
+        return self
+    }
+}
