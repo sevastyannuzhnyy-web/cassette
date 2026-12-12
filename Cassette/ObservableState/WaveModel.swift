@@ -227,10 +227,14 @@ final class WaveModel {
         let picks: [WavePick]
         let picksRevision: Int
         let skipped: PendingDislike?
+        /// Запрос скрытия: true — сервер принял, и «Вернуть» снимает скрытие и там.
+        let sent: Task<Bool, Never>?
     }
     @ObservationIgnored private var pendingHides: [WaveHideTarget: PendingHide] = [:]
-    /// Скрытие или «Вернуть» после него целиком (пропуск, правка хвоста, ответ сервера). Тесты ждут его.
-    @ObservationIgnored private(set) var hideTask: Task<Void, Never>?
+    /// Скрытие или «Вернуть» после него целиком (пропуск, правка хвоста, ответ сервера).
+    @ObservationIgnored private var hideTask: Task<Void, Never>?
+    /// Только шаги в плеере (хвост, пропуск, возврат): «Вернуть» ждёт их, а не ответа сервера.
+    @ObservationIgnored private var hideLocalTask: Task<Void, Never>?
     /// Список «Не ставлю в волну» в Настройках (GET /hidden).
     private(set) var hiddenList: WaveHiddenList?
     private(set) var hiddenListPhase: Phase = .idle
@@ -678,23 +682,30 @@ final class WaveModel {
         let skips = isPlayingWave && shownId.map(ids.contains) == true
         let ps = player?.state
         let skipped = skips ? shownId.map { PendingDislike(trackId: $0, index: ps?.currentIndex, position: ps?.position ?? 0) } : nil
-        pendingHides[target] = PendingHide(ids: ids, picks: picks, picksRevision: picksRevision, skipped: skipped)
-        waveHiddenIds.formUnion(ids)
-        picks.removeAll { ids.contains($0.id) }
-        toast?.show(WaveHideText.toast(kind, track: track, now: now()), style: .info, duration: 5,
-                    coverArtId: track.coverId, action: .undoWaveHide(target))
         let event: WaveEvent = kind == .song ? .hidden : .artistHidden
         let days = kind == .artistWeek ? WaveHideText.weekDays : nil
         let sent = enqueue(isAction: true, evenAfterLeaving: true, quiet: true) {
             try await $0.send(event, trackId: track.id, days: days)
         }
+        pendingHides[target] = PendingHide(ids: ids, picks: picks, picksRevision: picksRevision, skipped: skipped, sent: sent)
+        waveHiddenIds.formUnion(ids)
+        picks.removeAll { ids.contains($0.id) }
+        toast?.show(WaveHideText.toast(kind, track: track, now: now()), style: .info, duration: 5,
+                    coverArtId: track.coverId, action: .undoWaveHide(target))
+        let previousLocal = hideLocalTask
+        let local = Task { [weak self] in
+            await previousLocal?.value
+            // Хвост без скрытого до пропуска: следующей не заиграет песня того же исполнителя.
+            await self?.syncTail()
+            if skips { await self?.skip(showsError: false) }
+        }
+        hideLocalTask = local
         let previous = hideTask
         let task = Task { [weak self] in
             await previous?.value
+            await local.value
             guard let self else { return }
-            // Хвост без скрытого до пропуска: следующей не заиграет песня того же исполнителя.
-            await self.syncTail()
-            if skips { await self.skip(showsError: false) }
+            // «Вернуть» уже сняло скрытие (restoreHide даст nil): откатывать нечего.
             guard await sent?.value == false, let pending = self.restoreHide(target) else { return }
             self.toast?.showError("Не удалось убрать из волны")
             if let skipped = pending.skipped { await self.returnTo(skipped) } else { await self.syncTail() }
@@ -704,16 +715,26 @@ final class WaveModel {
     }
 
     /// «Вернуть» в тосте: скрытие снимается на сервере, песни снова в очереди и подборке, ушедшая песня
-    /// снова играет с того же места. Сервер не принял — скрытие остаётся, тост об ошибке.
+    /// снова играет с того же места. Сервер не принял «Вернуть» — скрытие остаётся, тост об ошибке; не принял само
+    /// скрытие — снимается только на клиенте.
     func undoHide(_ target: WaveHideTarget) async {
         guard let pending = restoreHide(target) else { return }
         toast?.show("Вернул в волну", style: .success, duration: 2.5)
-        let sent = enqueue(isAction: true, evenAfterLeaving: true, quiet: true) { try await $0.unhide(target) }
+        let previousLocal = hideLocalTask
+        let local = Task { [weak self] in
+            await previousLocal?.value
+            guard let self else { return }
+            if let skipped = pending.skipped { await self.returnTo(skipped) } else { await self.syncTail() }
+        }
+        hideLocalTask = local
         let previous = hideTask
         let task = Task { [weak self] in
             await previous?.value
+            await local.value
             guard let self else { return }
-            if let skipped = pending.skipped { await self.returnTo(skipped) } else { await self.syncTail() }
+            // Сервер скрытие не принял (нет сети): там снимать нечего, локальное уже снято.
+            guard await pending.sent?.value == true else { return }
+            let sent = self.enqueue(isAction: true, evenAfterLeaving: true, quiet: true) { try await $0.unhide(target) }
             guard await sent?.value == false else { return }
             self.pendingHides[target] = pending
             self.waveHiddenIds.formUnion(pending.ids)
