@@ -82,19 +82,27 @@ struct ArtistListView: View {
         }
     }
 
-    /// Alphabetical indexed list with section headers + A–Z jump bar (Name sort, list mode).
+    /// Alphabetical indexed list with section headers + letter jump bar (Name sort, list mode).
     private func indexedList(_ vm: ArtistListViewModel) -> some View {
         ScrollViewReader { proxy in
             List {
-                ForEach(vm.indexes, id: \.name) { index in
-                    Section(index.name) {
-                        ForEach(index.artist) { artist in
+                ForEach(vm.sections) { section in
+                    Section {
+                        ForEach(section.artists) { artist in
                             NavigationLink(value: HomeDestination.artist(artist)) {
                                 ArtistRow(artist: artist)
                             }
                         }
+                    } header: {
+                        // Свой фон и высота: прозрачный прилипший заголовок ложился на аватар строки под ним.
+                        Text(verbatim: section.letter)
+                            .font(.cassetteSectionTitle)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, CassetteSpacing.xs)
+                            .background(.background)
                     }
-                    .id(index.name)
+                    .id(section.letter)
                 }
             }
             .listStyle(.plain)
@@ -102,9 +110,9 @@ struct ArtistListView: View {
             .refreshable { await vm.load() }
             #if os(iOS)
             .safeAreaInset(edge: .trailing, spacing: 0) {
-                if vm.indexes.count >= 5 {
+                if vm.sections.count >= 5 {
                     AlphabetJumpBar(
-                        availableLetters: Set(vm.indexes.map(\.name)),
+                        availableLetters: Set(vm.sections.map(\.letter)),
                         onLetterTap: { letter in
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 proxy.scrollTo(letter, anchor: .top)
