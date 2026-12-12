@@ -26,17 +26,26 @@ enum WaveDevicePicks {
     static let downloadedReason = "Скачано"
     static let recentReason = "Недавно играло"
 
-    /// До `limit` строк, по одной песне на исполнителя: любимое, скачанное и недавно игравшее по кругу
-    /// в случайном порядке, чтобы любимое шло вперемешку с остальным, а не стопкой сверху.
-    static func picks(from songs: [WaveDeviceSong], limit: Int = limit,
+    /// До `limit` строк, по одной песне на исполнителя. Сначала песни последней подборки сервера
+    /// (`preferred`, в её порядке), что есть в телефоне: это вайб под час, как его подобрал сервер.
+    /// Дальше любимое, скачанное и недавно игравшее по кругу в случайном порядке, чтобы любимое шло
+    /// вперемешку с остальным, а не стопкой сверху.
+    static func picks(from songs: [WaveDeviceSong], preferring preferred: [String] = [], limit: Int = limit,
                       using rng: inout some RandomNumberGenerator) -> [WavePick] {
-        var buckets = [
-            songs.filter(\.loved),
-            songs.filter { !$0.loved && $0.downloaded },
-            songs.filter { !$0.loved && !$0.downloaded },
-        ].map { $0.shuffled(using: &rng) }
+        let byId = Dictionary(songs.map { ($0.song.id, $0) }, uniquingKeysWith: { first, _ in first })
         var artists = Set<String>()
         var result: [WavePick] = []
+        for song in preferred.compactMap({ byId[$0] }) where result.count < limit {
+            guard artists.insert(artistKey(song.song)).inserted else { continue }
+            result.append(pick(song))
+        }
+        let taken = Set(result.map(\.id))
+        let rest = songs.filter { !taken.contains($0.song.id) }
+        var buckets = [
+            rest.filter(\.loved),
+            rest.filter { !$0.loved && $0.downloaded },
+            rest.filter { !$0.loved && !$0.downloaded },
+        ].map { $0.shuffled(using: &rng) }
         while result.count < limit, buckets.contains(where: { !$0.isEmpty }) {
             for index in buckets.indices.shuffled(using: &rng) where result.count < limit {
                 while let next = buckets[index].popLast() {
