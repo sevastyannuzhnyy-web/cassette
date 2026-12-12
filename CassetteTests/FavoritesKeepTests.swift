@@ -5,6 +5,7 @@
 
 import Testing
 import Foundation
+import SwiftData
 import SwiftSonic
 @testable import Cassette
 
@@ -184,8 +185,12 @@ private final class FakeLocal: FavoritesKeepLocalStore, @unchecked Sendable {
 private final class FakeStarred: @unchecked Sendable {
     var songs: [Song] = []
     var fails = false
+    /// Номера вызовов (с 1), которые падают: например, повторный запрос перед удалением.
+    var failingCalls: Set<Int> = []
+    private(set) var calls = 0
     func fetch() throws -> [Song] {
-        if fails { throw URLError(.notConnectedToInternet) }
+        calls += 1
+        if fails || failingCalls.contains(calls) { throw URLError(.notConnectedToInternet) }
         return songs
     }
 }
@@ -258,16 +263,71 @@ struct FavoritesKeeperTests {
         #expect(downloads.onDisk == ["b"])
     }
 
-    @Test("getStarred упал: ничего не удаляется")
+    @Test("getStarred упал: ничего не удаляется, хотя звезду сняли")
     func failedFetchRemovesNothing() async {
         starred.songs = starredSongs("a")
         let keeper = makeKeeper()
         keeper.enable()
         await keeper.syncTask?.value
-        starred.fails = true
+        starred.songs = []
+        // Падает только первый запрос синхронизации: повторный перед удалением прошёл бы, защищает именно первый.
+        starred.failingCalls = [2]
         await sync(keeper)
         #expect(downloads.removed.isEmpty)
+        #expect(downloads.onDisk == ["a"])
         #expect(keeper.status == .waitingForNetwork)
+    }
+
+    @Test("повторный getStarred перед удалением упал: ничего не удаляется")
+    func failedSecondFetchRemovesNothing() async {
+        starred.songs = starredSongs("a", "b")
+        let keeper = makeKeeper()
+        keeper.enable()
+        await keeper.syncTask?.value
+        #expect(starred.calls == 1)
+
+        starred.songs = starredSongs("b")
+        starred.failingCalls = [3]  // 2 — список синхронизации, 3 — свежий список перед удалением
+        await sync(keeper)
+        #expect(starred.calls == 3)
+        #expect(downloads.removed.isEmpty)
+        #expect(downloads.onDisk == ["a", "b"])
+
+        await sync(keeper)
+        #expect(downloads.removed == ["a"])
+    }
+
+    @Test("Сева сам скачал песню, которую держало Любимое: снятая звезда её не удаляет")
+    func manualDownloadIsNoLongerOwned() async {
+        starred.songs = starredSongs("a", "b")
+        let keeper = makeKeeper()
+        keeper.enable()
+        await keeper.syncTask?.value
+        #expect(keeper.ownedIds == ["a", "b"])
+
+        keeper.noteManualDownload(songId: "a", serverId: serverState.activeServer!.id)
+        #expect(keeper.ownedIds == ["b"])
+        starred.songs = []
+        await sync(keeper)
+        #expect(downloads.removed == ["b"])
+        #expect(downloads.onDisk == ["a"])
+
+        // И после перезапуска «a» не своя.
+        #expect(await makeKeeper().removableCount() == 0)
+    }
+
+    @Test("попросил песню вручную, а докачала очередь Любимого: файл всё равно не свой")
+    func manualRequestWinsOverQueue() async {
+        starred.songs = starredSongs("a")
+        let keeper = makeKeeper()
+        keeper.noteManualDownload(songId: "a", serverId: serverState.activeServer!.id)
+        keeper.enable()
+        await keeper.syncTask?.value
+        #expect(downloads.downloaded == ["a"])
+        #expect(keeper.ownedIds.isEmpty)
+        starred.songs = []
+        await sync(keeper)
+        #expect(downloads.removed.isEmpty)
     }
 
     @Test("офлайн: не спрашивает список, ничего не удаляет, ждёт сеть и продолжает сама")
@@ -402,5 +462,116 @@ struct FavoritesKeeperTests {
         await sync(keeper)
         #expect(downloads.downloaded == ["wave-1", "lib-1"])
         #expect(downloads.removed == ["wave-1"])
+    }
+}
+
+// MARK: - Проводка: ручная загрузка и весь список Любимого
+
+/// Записывает адреса запросов и отвечает одной песней в Любимом.
+private final class StarredRecordingTransport: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var urls: [URL] = []
+    var requested: [URL] { lock.withLock { urls } }
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let url = request.url ?? URL(string: "https://stub.example.com")!
+        lock.withLock { urls.append(url) }
+        let body = Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1","starred2":{"song":[{"id":"s1","title":"T"}]}}}"#.utf8)
+        return (body, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+/// Песни, о ручной загрузке которых объявил DownloadService (объявление приходит с его потока).
+private final class AnnouncedSongs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ids: [String] = []
+    var all: [String] { lock.withLock { ids } }
+    func append(_ id: String) { lock.withLock { ids.append(id) } }
+}
+
+@MainActor
+private final class ScopedServerService: ServerServiceProtocol {
+    let state = ServerState()
+    let transport = StarredRecordingTransport()
+
+    init(musicFolderId: String) {
+        state.activeServer = ServerSnapshot(from: ServerConfig(
+            displayName: "s", baseURL: "https://stub.example.com", username: "u", selectedMusicFolderId: musicFolderId
+        ))
+    }
+
+    func makeSwiftSonicClient() async throws -> SwiftSonicClient {
+        SwiftSonicClient(
+            configuration: ServerConfiguration(serverURL: URL(string: "https://stub.example.com")!, username: "u", password: "p"),
+            transport: transport,
+            retryPolicy: .none
+        )
+    }
+
+    func addServer(displayName: String, baseURL: String, username: String, password: String, customHeaders: [String: String]) async throws {}
+    func removeServer(id: UUID) async throws {}
+    func setActiveServer(id: UUID) async throws {}
+    func updateCustomHeaders(_ headers: [String: String], forServer id: UUID) async throws {}
+    func updateServer(id: UUID, displayName: String, baseURL: String, username: String, password: String, customHeaders: [String: String]) async throws {}
+    func setMusicFolderScope(serverId: UUID, folderId: String?) async throws {}
+    func setHiddenPlaylistKinds(serverId: UUID, kinds: Set<PlaylistKind>) async throws {}
+    func setPlaylistKindHidden(serverId: UUID, kind: PlaylistKind, isHidden: Bool) async throws {}
+    func setAudioMuseConfig(serverId: UUID, urlString: String?, token: String?) async throws {}
+    func testConnection() async throws {}
+    func testConnection(url: String, username: String, password: String, customHeaders: [String: String]) async throws {}
+    func activeCredentials() async throws -> ServerCredentials { throw CassetteError.notImplemented }
+    func loadPersistedState() async {}
+}
+
+@Suite("Favorites keep — wiring")
+@MainActor
+struct FavoritesKeepWiringTests {
+
+    @Test("выбрана одна медиатека: Любимое для телефона берётся из всех, урезанный список ничего не удалит")
+    func starredIgnoresLibraryScope() async throws {
+        let server = ScopedServerService(musicFolderId: "lib-2")
+        let container = try ModelContainer.cassette(inMemory: true)
+        let library = LibraryService(
+            serverService: server, modelContainer: container,
+            downloadService: FakeDownloads(), statsService: StatsService(modelContainer: container)
+        )
+        // Обычный экран Любимого урезан медиатекой — так и задумано.
+        _ = try await library.getStarred2()
+        let scoped = try #require(server.transport.requested.last)
+        #expect(scoped.path.hasSuffix("getStarred2") || scoped.path.hasSuffix("getStarred2.view"))
+        #expect(scoped.query?.contains("musicFolderId=lib-2") == true)
+
+        let songs = try await library.allStarredSongs()
+        #expect(songs.map(\.id) == ["s1"])
+        #expect(server.transport.requested.count == 2)
+        let all = try #require(server.transport.requested.last)
+        #expect(all.path == scoped.path)
+        #expect(all.query?.contains("musicFolderId") != true)
+    }
+
+    @Test("ручная загрузка объявляет себя, загрузка Любимого — нет")
+    func manualDownloadIsAnnounced() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("FavoritesKeepWiring-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: base) }
+        let service = DownloadService(
+            serverService: MockServerService(),
+            modelContainer: try ModelContainer.cassette(inMemory: true),
+            toastService: ToastService(),
+            cacheSettings: CacheSettings(),
+            baseDirectory: base
+        )
+        let serverId = UUID()
+        let announced = AnnouncedSongs()
+        // Пост синхронный, на потоке DownloadService: к возврату из download он уже записан.
+        let token = NotificationCenter.default.addObserver(forName: .cassetteSongDownloadRequested, object: nil, queue: nil) { note in
+            guard note.userInfo?["serverId"] as? UUID == serverId, let id = note.userInfo?["songId"] as? String else { return }
+            announced.append(id)
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        // Сервера нет, загрузки падают; важно только объявление, и оно до попытки.
+        try? await service.download(song: Song(id: "manual", title: "M"), serverId: serverId)
+        try? await service.downloadForFavorites(song: Song(id: "kept", title: "K"), serverId: serverId)
+        #expect(announced.all == ["manual"])
     }
 }

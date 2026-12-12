@@ -38,7 +38,13 @@ private enum SettingsTab: Int {
 }
 
 struct MacOSSettingsView: View {
-    @State private var selectedTab: SettingsTab = .general
+    /// В UserDefaults, а не в @State: «Освободить» в «Загрузках» открывает Настройки сразу на кэше.
+    @AppStorage(Self.tabKey) private var selectedTab: SettingsTab = .general
+    private static let tabKey = "cassette.settings.tab"
+
+    static func selectStorageTab() {
+        UserDefaults.standard.set(SettingsTab.cache.rawValue, forKey: tabKey)
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
