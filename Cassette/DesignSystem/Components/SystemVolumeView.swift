@@ -19,6 +19,9 @@ struct SystemVolumeView: View {
 
     #if os(iOS)
     @State private var observer = SystemVolumeObserver()
+    /// The hidden MPVolumeView joins after the first frame: building it talks to the media server synchronously
+    /// and held the full player's opening. It only matters once the user drags, which can't happen sooner.
+    @State private var writerReady = false
 
     var body: some View {
         ProgressSlider(
@@ -38,18 +41,21 @@ struct SystemVolumeView: View {
             fillColor: contentColor.opacity(0.95)
         )
         .background {
-            HiddenVolumeWriter(observer: observer)
-                .frame(width: 0, height: 0)
-            .opacity(0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            if writerReady {
+                HiddenVolumeWriter(observer: observer)
+                    .frame(width: 0, height: 0)
+                    .opacity(0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityLabel("Volume")
         .accessibilityValue("\(Int(observer.displayVolume * 100))%")
         .task {
             // Initialize from the REAL current volume on appear — covers a cold-start init that read a stale
             // outputVolume before the session was configured. Display-only, so it can't clobber the system.
-            observer.refreshFromSystem()
+            observer.start()
+            writerReady = true
         }
     }
     #else
@@ -70,15 +76,27 @@ struct SystemVolumeView: View {
 @MainActor
 private final class SystemVolumeObserver {
     /// Slider position. Updated by the user's input (immediate) and by the KVO (animated, when not dragging).
-    var displayVolume: Float = AVAudioSession.sharedInstance().outputVolume
+    var displayVolume: Float
     /// A value the user posted via the slider that must be pushed to the system ONCE. nil = nothing to write.
     var userTarget: Float?
     /// True while the user is dragging — keeps the KVO from yanking the slider position out from under the finger.
     var isEditing = false
     private var observation: NSKeyValueObservation?
 
+    /// Last volume this process saw. `@State` builds an observer on every view init, and each `outputVolume`
+    /// read is a synchronous call to the audio server, so a new slider starts from this instead.
+    private static var lastKnown: Float?
+
     init() {
-        displayVolume = AVAudioSession.sharedInstance().outputVolume
+        let volume = Self.lastKnown ?? AVAudioSession.sharedInstance().outputVolume
+        Self.lastKnown = volume
+        displayVolume = volume
+    }
+
+    /// Reads the real volume and starts following it. Called on appear, so only the instance on screen observes.
+    func start() {
+        refreshFromSystem()
+        guard observation == nil else { return }
         observation = AVAudioSession.sharedInstance().observe(
             \.outputVolume, options: [.new]
         ) { [weak self] _, change in
@@ -87,6 +105,7 @@ private final class SystemVolumeObserver {
                 // The drag drives the value while editing — don't fight it with the observation.
                 guard let self, !self.isEditing else { return }
                 // The animation is cosmetic on the DISPLAY only; the write value (`userTarget`) is separate + un-animated.
+                Self.lastKnown = newVolume
                 withAnimation(.snappy(duration: 0.2)) {
                     self.displayVolume = newVolume
                 }
@@ -99,6 +118,7 @@ private final class SystemVolumeObserver {
     /// Display-only; never writes back (`userTarget` is untouched).
     func refreshFromSystem() {
         displayVolume = AVAudioSession.sharedInstance().outputVolume
+        Self.lastKnown = displayVolume
     }
 
     // NSKeyValueObservation auto-invalidates on dealloc — no deinit needed.

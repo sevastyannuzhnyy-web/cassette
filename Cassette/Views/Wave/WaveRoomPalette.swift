@@ -57,6 +57,12 @@ extension WaveRoomPalette {
             self.init(red: Double(r.red), green: Double(r.green), blue: Double(r.blue))
         }
     }
+
+    /// Комната первого кадра: цвет обложки из кэша, синхронно; нет цвета — нейтральная, перекрасит `follow`.
+    @MainActor
+    static func initial(coverId: String?, cachedColor: (String) -> Color?) -> WaveRoomPalette {
+        coverId.flatMap(cachedColor).map(WaveRoomPalette.init(color:)) ?? .neutral
+    }
 }
 
 /// Фон «комнаты»: тон сверху вниз, без плывущих пятен.

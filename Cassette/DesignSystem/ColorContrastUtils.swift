@@ -46,7 +46,12 @@ extension CassetteColors {
     /// Unified (background, glyph/label) for ALL hero over-cover buttons (chevron/pencil, transport, Play).
     /// Dark cover -> WHITE surface + the cover's `dominantColor` glyph; light/mid/dead-zone -> the dark-violet
     /// accent surface + white glyph. Single source so every hero button stays consistent.
-    static func heroButtonVariant(on dominantColor: Color) -> (background: Color, foreground: Color) {
+    /// No cover colour yet (`.clear`): a neutral button for the page's own scheme — the label used to take
+    /// the clear colour itself and the capsule read as empty.
+    static func heroButtonVariant(on dominantColor: Color, colorScheme: ColorScheme) -> (background: Color, foreground: Color) {
+        if dominantColor.resolve(in: EnvironmentValues()).opacity < 0.01 {
+            return colorScheme == .dark ? (background: .white, foreground: .black) : (background: .black, foreground: .white)
+        }
         if prefersLightControl(on: dominantColor) {
             return (background: .white, foreground: dominantColor)
         }

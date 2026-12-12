@@ -114,13 +114,16 @@ private struct WaveScreenWired: View {
     @Environment(ArtworkImageCache.self) private var artworkCache
     @Environment(ToastService.self) private var toasts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var palette = WaveRoomPalette.neutral
+    /// nil до появления: первый кадр в цвете обложки из кэша, как у полного плеера.
+    @State private var palette: WaveRoomPalette?
 
     var body: some View {
         let wiring = WaveWiring(container: container, model: model, toasts: toasts)
         let data = wiring.data
+        let palette = self.palette ?? .initial(coverId: data.current?.coverId) { colorExtractor.cachedColor(for: $0) }
         WaveScreenContent(data: data, actions: wiring.actions, player: container.playerState, palette: palette, style: style)
-            .task(id: data.current?.coverId) { await loadPalette(for: data.current?.coverId) }
+            .onAppear { if self.palette == nil { self.palette = palette } }
+            .task(id: data.current?.coverId) { await loadPalette(for: data.current?.coverId, shown: palette) }
             .task { await model.prepare() }
             // Ушёл с экрана до конца окна «Вернуть»: «Не нравится» уходит сразу.
             .onDisappear { model.commitPendingDislike() }
@@ -146,8 +149,9 @@ private struct WaveScreenWired: View {
         return label.prefix(1).uppercased() + label.dropFirst()
     }
 
-    private func loadPalette(for coverId: String?) async {
-        await WaveRoomPalette.follow(coverId, palette: $palette, colorExtractor: colorExtractor,
+    private func loadPalette(for coverId: String?, shown: WaveRoomPalette) async {
+        let binding = Binding { palette ?? shown } set: { palette = $0 }
+        await WaveRoomPalette.follow(coverId, palette: binding, colorExtractor: colorExtractor,
                                      artworkCache: artworkCache, reduceMotion: reduceMotion)
     }
 }
@@ -157,16 +161,10 @@ extension WaveRoomPalette {
     @MainActor
     static func follow(_ coverId: String?, palette: Binding<WaveRoomPalette>, colorExtractor: DominantColorExtractor,
                        artworkCache: ArtworkImageCache, reduceMotion: Bool) async {
-        guard let coverId else { return }
-        var color = colorExtractor.cachedColor(for: coverId)
-        if color == nil {
-            let image = await artworkCache.load(coverArtId: coverId, tier: .grid)
-            // Вне главного потока: считается на смене трека, под сдвигом обложки.
-            let packed = await Task.detached { image.flatMap(DominantColorExtractor.packedAverageColor) }.value
-            guard !Task.isCancelled else { return }
-            color = colorExtractor.storeColor(packed: packed, for: coverId)
-        }
-        guard let color else { return }
+        // Нет в кэше: считается вне главного потока, на смене трека под сдвигом обложки.
+        guard let coverId,
+              let color = await colorExtractor.resolveColor(for: coverId, artworkCache: artworkCache, tier: .grid)
+        else { return }
         let next = WaveRoomPalette(color: color)
         guard !next.isNeutral || palette.wrappedValue.isNeutral, next != palette.wrappedValue else { return }
         withAnimation(WaveMotion.pick(WaveMotion.room, reduceMotion: reduceMotion)) { palette.wrappedValue = next }
