@@ -121,6 +121,12 @@ struct ToastOverlay: ViewModifier {
     @Environment(\.appContainer) private var container
     @State private var topBand: CGFloat?
     @State private var atTop = false
+    @State private var overlayId = UUID()
+
+    /// Тост этого оверлея: только у верхнего (ToastService.overlays).
+    private var shown: ToastService.Toast? {
+        toastService.overlays.last == overlayId ? toastService.current : nil
+    }
 
     /// Mirrors MainTabView.hasTrack — true while the mini player bar is on screen.
     private var miniPlayerVisible: Bool {
@@ -146,13 +152,13 @@ struct ToastOverlay: ViewModifier {
             .onPreferenceChange(ToastTopBandKey.self) { topBand = $0 }
             .onPreferenceChange(ToastAtTopKey.self) { atTop = $0 }
             .overlay(alignment: .bottom) {
-                if topBand == nil, !atTop, let toast = toastService.current {
+                if topBand == nil, !atTop, let toast = shown {
                     pill(toast, edge: .bottom)
                         .padding(.bottom, bottomInset)
                 }
             }
             .overlay(alignment: .top) {
-                if let band = topBand, let toast = toastService.current {
+                if let band = topBand, let toast = shown {
                     // Простой тост встаёт в полосу тулбара, где ничего не закрывает. С действием —
                     // сразу под ней: клики в полосе тулбара забирает окно, «Вернуть» бы не нажималось.
                     Group {
@@ -165,12 +171,14 @@ struct ToastOverlay: ViewModifier {
                     .frame(maxWidth: .infinity)
                     // Отсчёт от верха окна: полоса тулбара входит в safe area контента.
                     .ignoresSafeArea(.container, edges: .top)
-                } else if atTop, let toast = toastService.current {
+                } else if atTop, let toast = shown {
                     pill(toast, edge: .top)
                         .padding(.top, CassetteSpacing.s)
                 }
             }
-            .animation(.smooth(duration: 0.4), value: toastService.current)
+            .animation(.smooth(duration: 0.4), value: shown)
+            .onAppear { toastService.attachOverlay(overlayId) }
+            .onDisappear { toastService.detachOverlay(overlayId) }
     }
 
     private func pill(_ toast: ToastService.Toast, edge: Edge) -> some View {
