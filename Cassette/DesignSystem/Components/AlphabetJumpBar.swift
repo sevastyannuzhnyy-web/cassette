@@ -12,6 +12,10 @@ struct AlphabetJumpBar: View {
     let onLetterTap: (String) -> Void
 
     @State private var selectedLetter: String?
+    /// Высота раскладки: не растёт от сворачивания заголовка и не меняется под пальцем (`AlphabetBarRegion`).
+    @State private var region = AlphabetBarRegion()
+    @State private var lastFrame: CGRect = .zero
+    @State private var isTouching = false
     #if os(iOS)
     /// Буква под пальцем в текущем проведении; сбрасывается в конце, чтобы повторный тап снова листал.
     @State private var dragLetter: String?
@@ -24,14 +28,23 @@ struct AlphabetJumpBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = AlphabetBarLayout(letters: letters, height: geo.size.height - 2 * Self.verticalPadding)
-            #if os(iOS)
-            iOSBar(layout)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            #else
-            macOSBar(layout)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            #endif
+            let height = region.height > 0 ? region.height : geo.size.height
+            let layout = AlphabetBarLayout(letters: letters, height: height - 2 * Self.verticalPadding)
+            Group {
+                #if os(iOS)
+                iOSBar(layout)
+                #else
+                macOSBar(layout)
+                #endif
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            // Прижата к низу: прибавка высоты сверху (свернулся заголовок) полосу не сдвигает.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            lastFrame = frame
+            applyFrame()
         }
         .frame(width: 22)
         #if os(iOS)
@@ -51,6 +64,10 @@ struct AlphabetJumpBar: View {
             select(all[next])
         }
         #endif
+    }
+
+    private func applyFrame() {
+        region = region.updated(bottom: lastFrame.maxY, height: lastFrame.height, isTouching: isTouching)
     }
 
     private func select(_ letter: String) {
@@ -86,6 +103,7 @@ struct AlphabetJumpBar: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
+                    isTouching = true
                     guard let letter = layout.letter(atY: value.location.y - Self.verticalPadding),
                           letter != dragLetter else { return }
                     dragLetter = letter
@@ -96,7 +114,11 @@ struct AlphabetJumpBar: View {
                         HapticFeedback.selection.trigger()
                     }
                 }
-                .onEnded { _ in dragLetter = nil }
+                .onEnded { _ in
+                    dragLetter = nil
+                    isTouching = false
+                    applyFrame()
+                }
         )
     }
     #else

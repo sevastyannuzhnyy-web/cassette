@@ -51,6 +51,8 @@ final class FavoritesKeeper {
     @ObservationIgnored private var manualObserver: Task<Void, Never>?
     /// Песни, которые человек просил скачать сам за этот запуск: даже докачанные очередью, они не свои.
     @ObservationIgnored private var manualRequests: Set<String> = []
+    /// Сервер, для которого размер до включения уже спрошен в этом запуске; звёзды сменились — спросить снова.
+    @ObservationIgnored private var previewedServerId: UUID?
 
     private let fetchStarred: @Sendable () async throws -> [Song]
     private let downloads: any DownloadServiceProtocol
@@ -148,13 +150,38 @@ final class FavoritesKeeper {
         updateCounts(onDisk: onDisk)
     }
 
+    /// Размер до включения: один лёгкий запрос списка звёзд, без загрузок и без записи в память между запусками.
+    /// Офлайн или запрос не прошёл — подпись остаётся без цифр. Повторно только после смены звёзд или сервера.
+    func previewIfNeeded() async {
+        guard !isEnabled, serverState.isOnline, !isAuthClosed(), !serverState.credentialsRejected,
+              let serverId = serverState.activeServer?.id, previewedServerId != serverId else { return }
+        loadState(serverId: serverId)
+        previewedServerId = serverId
+        let songs: [Song]
+        do {
+            songs = try await fetchStarred()
+        } catch {
+            previewedServerId = nil
+            return
+        }
+        guard !isEnabled, serverState.activeServer?.id == serverId else { return }
+        setEntries(songs)
+        updateCounts(onDisk: await downloads.downloadedSongIds(serverId: serverId))
+    }
+
+    /// Звёзды сменились: размер до включения устарел, при следующем показе спросить снова.
+    func favoritesDidChange() {
+        previewedServerId = nil
+        requestSync()
+    }
+
     /// Следить за лайками, сетью, паролем и сменой сервера: очередь ждёт и продолжает сама.
     func start() {
         observeTriggers()
         guard likeObserver == nil else { return }
         likeObserver = Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: .cassetteFavoriteDidChange) {
-                self?.requestSync()
+                self?.favoritesDidChange()
             }
         }
         manualObserver = Task { [weak self] in
@@ -357,11 +384,15 @@ final class FavoritesKeeper {
         defaults.set(ids.sorted(), forKey: Self.ownedKey(serverId))
     }
 
-    private func saveEntries(_ songs: [Song], serverId: UUID) {
+    private func setEntries(_ songs: [Song]) {
         var seen = Set<String>()
         entries = songs.filter { seen.insert($0.id).inserted }
             .map { Entry(id: $0.id, duration: $0.duration, size: $0.size, bitRate: $0.bitRate) }
         knowsStarred = true
+    }
+
+    private func saveEntries(_ songs: [Song], serverId: UUID) {
+        setEntries(songs)
         defaults.set(try? JSONEncoder().encode(entries), forKey: Self.entriesKey(serverId))
     }
 

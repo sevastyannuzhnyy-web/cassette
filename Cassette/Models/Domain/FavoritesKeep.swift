@@ -74,6 +74,11 @@ nonisolated enum FavoritesKeep {
         return "\(songsText(songs)), около \(sizeText(bytes))"
     }
 
+    /// Подпись переключателя: размер, как только список звёзд известен (и до включения), иначе без цифр.
+    static func toggleCaption(knowsStarred: Bool, songs: Int, bytes: Int64) -> String {
+        knowsStarred ? caption(songs: songs, bytes: bytes) : "Скачает всё Любимое и новые лайки"
+    }
+
     /// «Удалить 412 песен из телефона?»
     static func removeQuestion(_ count: Int) -> String {
         "Удалить \(count) \(count.ruForm("песню", "песни", "песен")) из телефона?"
@@ -83,16 +88,10 @@ nonisolated enum FavoritesKeep {
         "\(count) \(count.ruForm("песня", "песни", "песен"))"
     }
 
-    /// Гигабайты с одним знаком после запятой, меньше гигабайта мегабайты; неразрывный пробел перед единицей.
+    /// Тот же формат, что у объёмов в Настройках и «Загрузках»; неразрывный пробел перед единицей.
     static func sizeText(_ bytes: Int64) -> String {
-        let gigabytes = Double(bytes) / 1_000_000_000
-        if gigabytes >= 1 {
-            let rounded = (gigabytes * 10).rounded() / 10
-            let text = rounded == rounded.rounded() ? String(Int(rounded)) : String(format: "%.1f", rounded)
-            return text.replacingOccurrences(of: ".", with: ",") + "\u{00A0}ГБ"
-        }
-        let megabytes = max(1, Int((Double(bytes) / 1_000_000).rounded()))
-        return "\(megabytes)\u{00A0}МБ"
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+            .replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 
     /// Состояние докачки для строки «Любимое · N из M».
