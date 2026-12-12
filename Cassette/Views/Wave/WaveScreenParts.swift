@@ -25,7 +25,7 @@ struct WaveScreenData {
     var prepareFailed = false
     /// Волна в ошибке, Navidrome отвечает: рядом с «Повторить» «Перемешать медиатеку».
     var canShuffleLibrary = false
-    /// Песни с «Не нравится» и повторы (WaveModel.hiddenOrRepeatIds): шапка, «С чего начну» и счётчик их не показывают,
+    /// Песни с «Не нравится» и повторы (WaveModel.hiddenOrRepeatIds): шапка, «Начну с …» и счётчик их не показывают,
     /// даже пока ответ сервера ещё со старой очередью.
     var hiddenIds: Set<String> = []
     /// Ручки, ушедшие на сервер и ещё без ответа (WaveModel.pendingTune).

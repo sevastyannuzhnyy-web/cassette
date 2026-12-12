@@ -38,6 +38,26 @@ struct WavePicksTextTests {
         #expect(WaveCourseText.next(data) == "Дальше: Song (Live) · A")
     }
 
+    @Test("причина в строке подборки: длинное имя плейлиста режется внутри кавычек")
+    func reasonPlaylistName() {
+        #expect(WavePicksText.reason("Из «Replay 2026»", loved: false) == "Из «Replay 2026»")
+        #expect(WavePicksText.reason("Из «Twelve chars»", loved: false) == "Из «Twelve chars»")
+        #expect(WavePicksText.reason("Из «Вечерний джаз на кухне»", loved: false) == "Из «Вечерний дж…»")
+        // Хвостовые пробелы и знаки перед многоточием срезаются.
+        #expect(WavePicksText.reason("Из «Утро, кофе, джаз»", loved: true) == "Из «Утро, кофе…»")
+        #expect(WavePicksText.reason("Из «Летний сет - 2025»", loved: false) == "Из «Летний сет…»")
+    }
+
+    @Test("причина «Любимое» у любимого не повторяет звезду, прочие причины как есть")
+    func reasonLovedAndOthers() {
+        #expect(WavePicksText.reason("Любимое", loved: true) == nil)
+        #expect(WavePicksText.reason("Любимое", loved: false) == "Любимое")
+        #expect(WavePicksText.reason("Давно не играло", loved: true) == "Давно не играло")
+        #expect(WavePicksText.reason("Редко звучит", loved: false) == "Редко звучит")
+        #expect(WavePicksText.reason("Из «»", loved: false) == "Из «»")
+        #expect(WavePicksText.reason("", loved: false) == nil)
+    }
+
     @Test("подзаголовок: день недели и время суток")
     func moment() {
         var calendar = Calendar(identifier: .gregorian)
