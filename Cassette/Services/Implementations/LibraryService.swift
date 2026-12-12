@@ -146,6 +146,12 @@ actor LibraryService: LibraryServiceProtocol {
         return try await client().getStarred2(musicFolderId: scope)
     }
 
+    /// Любимое из всех медиатек, мимо выбранной на Главной: «Держать Любимое в телефоне» удаляет
+    /// файлы по этому списку, а урезанный медиатекой удалил бы песни из других.
+    func allStarredSongs() async throws -> [Song] {
+        try await client().getStarred2(musicFolderId: nil).song ?? []
+    }
+
     func recentlyAddedAlbums(size: Int) async throws -> [AlbumID3] {
         let scope = await musicFolderScope()
         return try await client().getAlbumList2(type: .newest, size: size, musicFolderId: scope)

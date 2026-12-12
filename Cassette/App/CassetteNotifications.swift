@@ -69,6 +69,9 @@ extension Notification.Name {
     /// Posted by FavoritesService on the main thread after every successful star/unstar (object nil),
     /// so the player surfaces and the Wave re-read it instead of guessing when their copy went stale.
     static let cassetteFavoriteDidChange = Notification.Name("cassette.favoriteDidChange")
+    /// Posted by DownloadService when a person asks for a song (swipe, album, playlist), with
+    /// `songId` and `serverId` in userInfo: the Favorites keeper stops treating that file as its own.
+    nonisolated static let cassetteSongDownloadRequested = Notification.Name("cassette.songDownloadRequested")
     static let cassetteSeekBackward = Notification.Name("cassette.seekBackward")
     static let cassetteSeekForward = Notification.Name("cassette.seekForward")
     static let cassetteOpenFullPlayer = Notification.Name("cassette.openFullPlayer")
