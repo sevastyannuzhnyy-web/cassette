@@ -255,7 +255,7 @@ private struct QueueRow: View {
                 .cassetteCoverStyle(cornerRadius: CassetteCornerRadius.xs)
 
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
-                Text(song.title)
+                Text(WavePicksText.clean(song.title))
                     .font(.cassetteCellTitle)
                     .foregroundStyle(isCurrent ? playingAccent : contentColor)
                     .lineLimit(1)

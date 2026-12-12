@@ -60,6 +60,9 @@ final class ToastService {
     }
 
     private(set) var current: Toast?
+    /// Оверлеи тостов на экране по порядку появления: корень и листы поверх него (плеер, «Курс волны»).
+    /// Тост рисует только верхний: на iPad лист не закрывает корень, и тост двоился бы.
+    private(set) var overlays: [UUID] = []
     /// На тосте фокус VoiceOver: он не уходит, пока фокус не снимут.
     private(set) var isHeld = false
     private var dismissTask: Task<Void, Never>?
@@ -68,6 +71,15 @@ final class ToastService {
         current = Toast(message: message, subtitle: subtitle, style: style, duration: duration, coverArtId: coverArtId, action: action)
         isHeld = false
         scheduleDismiss(after: duration)
+    }
+
+    func attachOverlay(_ id: UUID) {
+        overlays.removeAll { $0 == id }
+        overlays.append(id)
+    }
+
+    func detachOverlay(_ id: UUID) {
+        overlays.removeAll { $0 == id }
     }
 
     /// Фокус VoiceOver пришёл на тост или ушёл с него. Ушёл — отсчёт начинается заново.
