@@ -141,7 +141,7 @@ struct PlaylistDetailView: View {
     /// Unified (background, glyph/label) for every hero over-cover button — decided from the COVER's
     /// dominantColor (dark cover -> white + dominant glyph; else -> dark-violet + white glyph).
     private var heroButtonVariant: (background: Color, foreground: Color) {
-        CassetteColors.heroButtonVariant(on: dominantColor)
+        CassetteColors.heroButtonVariant(on: dominantColor, colorScheme: colorScheme)
     }
     /// The skeleton stands in for content we do not have yet — never for content we do.
     /// `resolvedSongs` already falls back to the downloaded copy, and a load can stay in flight

@@ -98,14 +98,19 @@ struct AlbumDetailView: View {
     private var headerTextColor: Color { theme.contentColor }
     private var headerSecondaryColor: Color { theme.secondaryContentColor }
     private var heroIconColor: Color {
-        colorScheme == .dark ? Color.cassetteAccentSecondary : CassetteColors.accentForeground(on: dominantColor)
+        colorScheme == .dark ? Color.cassetteAccentSecondary : CassetteColors.accentForeground(on: themeColor)
     }
     /// Unified (background, glyph/label) for every hero over-cover button — decided from the COVER's
     /// dominantColor (dark cover -> white + dominant glyph; else -> dark-violet + white glyph).
     private var heroButtonVariant: (background: Color, foreground: Color) {
-        CassetteColors.heroButtonVariant(on: dominantColor)
+        CassetteColors.heroButtonVariant(on: themeColor, colorScheme: colorScheme)
     }
-    private var theme: PlaylistTheme { PlaylistTheme(dominantColor: dominantColor) }
+    /// The cover's colour from the first frame of the push: until the load task sets `dominantColor`, the
+    /// extractor's cache for the same cover the list row showed. `.clear` = not known yet.
+    private var themeColor: Color {
+        dominantColor != .clear ? dominantColor : (colorExtractor.cachedColor(for: albumCoverId) ?? .clear)
+    }
+    private var theme: PlaylistTheme { PlaylistTheme(dominantColor: themeColor) }
     private var bodyColor: Color { theme.isThemed ? theme.dominantColor : systemBackgroundColor }
     private var systemBackgroundColor: Color {
         #if canImport(UIKit)
@@ -317,7 +322,7 @@ struct AlbumDetailView: View {
         .cassetteColorPicker(
             isPresented: $showThemeColorPicker,
             selection: Binding(
-                get: { colorExtractor.cachedColor(for: albumCoverId) ?? dominantColor },
+                get: { colorExtractor.cachedColor(for: albumCoverId) ?? themeColor },
                 set: { newColor in
                     colorExtractor.setColorOverride(newColor, forIds: albumThemeIds)
                     dominantColor = newColor
@@ -346,15 +351,9 @@ struct AlbumDetailView: View {
             }
             await viewModel?.load()
         }
-        .task(id: viewModel?.coverArtId) {
-            guard let artId = viewModel?.coverArtId else { return }
-
-            let cached = colorExtractor.dominantColor(for: artId, image: nil)
-            if cached != .clear {
-                dominantColor = cached
-                return
-            }
-
+        // The cover id navigation handed over is enough: the colour no longer waits for the album to load.
+        .task(id: viewModel?.coverArtId ?? coverArtId) {
+            guard let artId = viewModel?.coverArtId ?? coverArtId else { return }
             await loadDominantColor(coverArtId: artId)
         }
     }
@@ -379,9 +378,15 @@ struct AlbumDetailView: View {
 
     // MARK: - Color loading
 
+    /// Cached → set at once (the first frame already shows it through `themeColor`); otherwise from the
+    /// cover the list row left in RAM, averaged off the main actor, and faded in over 200 ms.
     private func loadDominantColor(coverArtId: String) async {
-        guard let image = await container?.artworkImageCache.load(coverArtId: coverArtId) else { return }
-        let color = colorExtractor.dominantColor(for: coverArtId, image: image)
+        if let cached = colorExtractor.cachedColor(for: coverArtId) {
+            dominantColor = cached
+            return
+        }
+        guard let color = await colorExtractor.resolveColor(for: coverArtId, artworkCache: artworkImageCache, tier: .thumb)
+        else { return }
         withAnimation(.easeIn(duration: 0.2)) {
             dominantColor = color
         }
@@ -585,7 +590,7 @@ struct AlbumDetailView: View {
                     } else {
                         ProgressView(value: Double(downloaded), total: Double(max(total, 1)))
                             .progressViewStyle(.linear)
-                            .tint(CassetteColors.accentForeground(on: dominantColor))
+                            .tint(CassetteColors.accentForeground(on: themeColor))
                             .frame(maxWidth: 280)
                         Text("Downloading \(downloaded)/\(total) tracks")
                             .font(.cassetteCaption)
