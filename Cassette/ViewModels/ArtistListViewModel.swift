@@ -9,7 +9,11 @@ import SwiftSonic
 @Observable
 @MainActor
 final class ArtistListViewModel {
-    var indexes: [ArtistIndex] = []
+    var indexes: [ArtistIndex] = [] {
+        didSet { sections = AlphabetIndex.artistSections(from: indexes) }
+    }
+    /// Разделы по букве имени для списка по имени, собранные на телефоне (`AlphabetIndex`).
+    private(set) var sections: [ArtistLetterSection] = []
     var isLoading = false
     var error: UserFacingError?
 

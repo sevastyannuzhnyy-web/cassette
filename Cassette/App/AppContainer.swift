@@ -7,6 +7,7 @@ import Foundation
 import OSLog
 import SwiftUI
 import SwiftData
+import SwiftSonic
 
 /// DI root. Creates and wires all services in dependency order.
 /// Passed into the SwiftUI environment via \.appContainer.
@@ -29,6 +30,7 @@ final class AppContainer {
     let playerService: any PlayerServiceProtocol
     let nowPlayingService: any NowPlayingServiceProtocol
     let favoritesService: any FavoritesServiceProtocol
+    let favoritesKeeper: FavoritesKeeper
     let pinService: any PinServiceProtocol
     let playlistService: any PlaylistServiceProtocol
     let radioService: any RadioServiceProtocol
@@ -123,6 +125,13 @@ final class AppContainer {
         nowPlayingService = nowPlaying
 
         favoritesService = FavoritesService(libraryService: library, serverState: serverState, modelContainer: modelContainer)
+        favoritesKeeper = FavoritesKeeper(
+            fetchStarred: { try await library.getStarred2().song ?? [] },
+            downloads: download,
+            local: SwiftDataFavoritesKeepStore(modelContainer: modelContainer),
+            serverState: serverState,
+            cacheSettings: cacheSettings
+        )
         waveModel = WaveModel(
             client: WaveClient(endpoint: { try await WaveEndpoint.live(server: server) }),
             playerService: player,
@@ -160,6 +169,7 @@ final class AppContainer {
 
         searchHistoryService = SearchHistoryService(container: modelContainer)
 
+        favoritesKeeper.start()
         Task { await listenBrainzService.loadPersistedState() }
         Task { await externalArtworkCache.runGarbageCollection() }
     }

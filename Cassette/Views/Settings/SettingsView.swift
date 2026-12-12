@@ -376,6 +376,10 @@ struct DownloadsSectionView: View {
                 .pickerStyle(.menu)
             }
 
+            if let keeper = container?.favoritesKeeper {
+                FavoritesKeepToggle(keeper: keeper)
+            }
+
             if !vm.displayAlbums.isEmpty {
                 DisclosureGroup {
                     ForEach(vm.displayAlbums) { album in

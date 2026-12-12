@@ -12,7 +12,7 @@ struct DownloadedView: View {
     var body: some View {
         Group {
             if let serverId = container?.serverState.activeServer?.id {
-                DownloadedContent(serverId: serverId)
+                DownloadedContent(serverId: serverId, keeper: container?.favoritesKeeper)
             } else {
                 EmptyStateView(
                     systemImage: "arrow.down.circle",
@@ -30,12 +30,14 @@ struct DownloadedView: View {
 
 private struct DownloadedContent: View {
     let serverId: UUID
+    let keeper: FavoritesKeeper?
     @Query private var albums: [DownloadedAlbum]
     @Query private var playlists: [DownloadedPlaylist]
     @Query private var tracks: [DownloadedTrack]
 
-    init(serverId: UUID) {
+    init(serverId: UUID, keeper: FavoritesKeeper?) {
         self.serverId = serverId
+        self.keeper = keeper
         let sid = serverId
         _albums = Query(
             filter: #Predicate<DownloadedAlbum> { album in album.serverId == sid },
@@ -48,23 +50,61 @@ private struct DownloadedContent: View {
         _tracks = Query(filter: #Predicate<DownloadedTrack> { track in track.serverId == sid })
     }
 
+    /// Песни, скачанные ради Любимого, живут в строке «Любимое», а не сотней неполных альбомов.
+    /// Песни альбомов, скачанных целиком, остаются в счёте своего альбома.
     private var displayAlbums: [DownloadedAlbumDisplay] {
-        DownloadedAlbumMerger.merge(records: albums, tracks: tracks)
+        let owned = keeper?.ownedIds ?? []
+        guard !owned.isEmpty else { return DownloadedAlbumMerger.merge(records: albums, tracks: tracks) }
+        let fullAlbumIds = Set(albums.map(\.albumId))
+        let shown = tracks.filter { !owned.contains($0.songId) || $0.albumId.map(fullAlbumIds.contains) == true }
+        return DownloadedAlbumMerger.merge(records: albums, tracks: shown)
     }
 
+    private var isEmpty: Bool { displayAlbums.isEmpty && playlists.isEmpty }
+
     var body: some View {
-        if displayAlbums.isEmpty && playlists.isEmpty {
-            EmptyStateView(
-                systemImage: "arrow.down.circle",
-                title: "Nothing downloaded",
-                subtitle: "Albums and playlists you download will be available here, even offline."
-            )
-        } else {
+        Group {
             #if os(macOS)
             downloadedListMacOS
             #else
             downloadedListiOS
             #endif
+        }
+        // Открыл «Загрузки» — недокачанное Любимое пробует ещё раз.
+        .task {
+            await keeper?.refreshCounts()
+            keeper?.requestSync()
+        }
+    }
+
+    /// Переключатель Любимого и, когда оно включено, его строка; дальше пустое состояние, если больше ничего нет.
+    @ViewBuilder
+    private var favoritesSection: some View {
+        if let keeper {
+            Section {
+                FavoritesKeepToggle(keeper: keeper)
+                if keeper.isEnabled {
+                    FavoritesKeepProgressRow(keeper: keeper)
+                }
+            }
+            if isEmpty && !keeper.isEnabled {
+                emptyState
+            }
+        } else if isEmpty {
+            emptyState
+        }
+    }
+
+    private var emptyState: some View {
+        Section {
+            EmptyStateView(
+                systemImage: "arrow.down.circle",
+                title: "Nothing downloaded",
+                subtitle: "Albums and playlists you download will be available here, even offline."
+            )
+            .padding(.vertical, CassetteSpacing.xxl)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
         }
     }
 
@@ -72,6 +112,8 @@ private struct DownloadedContent: View {
     private var downloadedListMacOS: some View {
         ScrollViewReader { proxy in
             List {
+                favoritesSection
+
                 if !displayAlbums.isEmpty {
                     Section("Albums") {
                         ForEach(displayAlbums) { display in
@@ -131,6 +173,8 @@ private struct DownloadedContent: View {
     private var downloadedListiOS: some View {
         ScrollViewReader { proxy in
             List {
+                favoritesSection
+
                 if !displayAlbums.isEmpty {
                     Section("Albums") {
                         ForEach(displayAlbums) { display in
