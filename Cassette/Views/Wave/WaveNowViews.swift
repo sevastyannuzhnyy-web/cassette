@@ -252,13 +252,10 @@ struct WaveTransportControls: View {
             Text(verbatim: "Не в волну")
         }
         Section {
+            // Вторая строка вне Label: так меню показывает её подписью под пунктом.
             Button(action: actions.dislike) {
-                Label {
-                    Text(verbatim: "Не нравится")
-                    Text(verbatim: "Не нравится убирает файл с сервера")
-                } icon: {
-                    Image(systemName: "nosign")
-                }
+                Label { Text(verbatim: "Не нравится") } icon: { Image(systemName: "nosign") }
+                Text(verbatim: "Убирает файл с сервера")
             }
         }
     }
