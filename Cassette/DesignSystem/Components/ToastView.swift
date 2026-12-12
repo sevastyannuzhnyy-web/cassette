@@ -20,40 +20,52 @@ struct ToastView: View {
     @AccessibilityFocusState private var focus: Part?
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// На крупном шрифте текстовая кнопка встаёт под сообщение: в одной строке с ней слова рвутся по слогам.
+    private var stacksAction: Bool {
+        guard typeSize.isAccessibilitySize, let action = toast.action else { return false }
+        if case .navigateToPlaylist = action { return false }
+        return true
+    }
+
     var body: some View {
         HStack(spacing: CassetteSpacing.s) {
             leading
 
-            VStack(alignment: .leading, spacing: 1) {
-                // С «Вернуть» человек должен узнать песню целиком: до двух строк, а не многоточие.
-                Text(LocalizedStringKey(toast.message))
-                    .font(.cassetteCellTitle)
-                    .lineLimit(toast.action == nil ? 1 : (typeSize.isAccessibilitySize ? nil : 2))
-                if let subtitle = toast.subtitle {
-                    Text(LocalizedStringKey(subtitle))
-                        .font(.cassetteCaption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+            let layout = stacksAction
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CassetteSpacing.xs))
+                : AnyLayout(HStackLayout(spacing: CassetteSpacing.s))
+            layout {
+                VStack(alignment: .leading, spacing: 1) {
+                    // С «Вернуть» человек должен узнать песню целиком: до двух строк, а не многоточие.
+                    Text(LocalizedStringKey(toast.message))
+                        .font(.cassetteCellTitle)
+                        .lineLimit(toast.action == nil ? 1 : (typeSize.isAccessibilitySize ? nil : 2))
+                    if let subtitle = toast.subtitle {
+                        Text(LocalizedStringKey(subtitle))
+                            .font(.cassetteCaption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-            }
-            .multilineTextAlignment(.leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityFocused($focus, equals: .message)
+                .multilineTextAlignment(.leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityFocused($focus, equals: .message)
 
-            // Chevron only when the toast is tappable (e.g. add-to-playlist → opens the playlist);
-            // an undo toast names its action instead.
-            switch toast.action {
-            case .navigateToPlaylist:
-                Image(systemName: "chevron.forward")
-                    .font(.cassetteCaption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, CassetteSpacing.s)
-            case .restorePin, .undoDislike, .undoWaveHide:
-                actionButton("Вернуть")
-            case .playCourseNow:
-                actionButton("Включить сейчас")
-            case nil:
-                EmptyView()
+                // Chevron only when the toast is tappable (e.g. add-to-playlist → opens the playlist);
+                // an undo toast names its action instead.
+                switch toast.action {
+                case .navigateToPlaylist:
+                    Image(systemName: "chevron.forward")
+                        .font(.cassetteCaption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, CassetteSpacing.s)
+                case .restorePin, .undoDislike, .undoWaveHide:
+                    actionButton("Вернуть")
+                case .playCourseNow:
+                    actionButton("Включить сейчас")
+                case nil:
+                    EmptyView()
+                }
             }
         }
         .padding(.horizontal, CassetteSpacing.m)
@@ -77,7 +89,7 @@ struct ToastView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, CassetteSpacing.s)
+        .padding(.leading, stacksAction ? 0 : CassetteSpacing.s)
         .accessibilityFocused($focus, equals: .action)
     }
 

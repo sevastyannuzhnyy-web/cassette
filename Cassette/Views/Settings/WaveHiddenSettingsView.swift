@@ -71,6 +71,9 @@ struct WaveHiddenListView: View {
     var body: some View {
         content
             .navigationTitle(Text(verbatim: "Не ставлю в волну"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .task { await model.loadHiddenList() }
             .alert(Text(verbatim: "Не удалось вернуть в волну"), isPresented: $unhideFailed) {
                 Button { } label: { Text(verbatim: "ОК") }
