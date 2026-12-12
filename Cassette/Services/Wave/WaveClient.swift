@@ -159,8 +159,9 @@ final class WaveClient {
     private struct CourseBody: Encodable { let x: Double; let y: Double }
     private struct NudgeBody: Encodable { let dir: WaveNudge }
     private struct AskBody: Encodable { let text: String }
-    private struct EventBody: Encodable { let id: String; let type: WaveEvent }
+    private struct EventBody: Encodable { let id: String; let type: WaveEvent; var days: Int? }
     private struct SeedBody: Encodable { let id: String }
+    private struct UnhideBody: Encodable { var id: String?; var artist: String? }
     private struct ErrorBody: Decodable { let error: String }
 
     private let transport: any WaveTransport
@@ -230,8 +231,24 @@ final class WaveClient {
         try await call("ask", body: AskBody(text: text), timeout: Self.askTimeout)
     }
 
-    func send(_ event: WaveEvent, trackId: String) async throws -> WaveState {
-        try await call("event", body: EventBody(id: trackId, type: event))
+    /// `days` только у artistHidden: исполнитель на столько суток, без него навсегда.
+    func send(_ event: WaveEvent, trackId: String, days: Int? = nil) async throws -> WaveState {
+        try await call("event", body: EventBody(id: trackId, type: event, days: days))
+    }
+
+    /// POST /unhide: песня или исполнитель снова в волне.
+    func unhide(_ target: WaveHideTarget) async throws -> WaveState {
+        switch target {
+        case .song(let id): try await call("unhide", body: UnhideBody(id: id))
+        case .artist(let name): try await call("unhide", body: UnhideBody(artist: name))
+        }
+    }
+
+    /// GET /hidden: что не идёт в волну.
+    func hidden() async throws -> WaveHiddenList {
+        let endpoint = try await resolveEndpoint()
+        let (data, _) = try await perform(try makeRequest(endpoint, "hidden", method: "GET"))
+        return try decode(WaveHiddenList.self, from: data)
     }
 
     /// GET /picks: подборка «Что включить?» под час суток человека; каждый вызов новая.

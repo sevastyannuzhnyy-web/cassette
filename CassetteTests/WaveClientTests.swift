@@ -208,6 +208,41 @@ struct WaveClientTests {
         #expect(state.queue.map(\.id) == ["s1", "s2"])
     }
 
+    @Test("«Не в волну»: hidden и artist_hidden с days, unhide песни и исполнителя, GET /hidden с until null")
+    func hideRequests() async throws {
+        let hidden = Data(#"""
+        {"songs": [{"id": "h1", "title": "T", "artist": "A", "album": "", "albumId": "", "coverArt": null,
+          "duration": 180, "x": 0, "y": 0, "energySource": "audiomuse", "isNew": false, "why": ""}],
+         "artists": [{"name": "Кино", "until": null}, {"name": "LL COOL J", "until": 1797638400}]}
+        """#.utf8)
+        let state = WaveAPIFixtures.ok(WaveAPIFixtures.state(["a"]))
+        let transport = WaveStubTransport { request in
+            request.url!.lastPathComponent == "hidden" ? .init(status: 200, body: hidden) : state
+        }
+        let client = makeClient(transport)
+
+        _ = try await client.send(.hidden, trackId: "a")
+        _ = try await client.send(.artistHidden, trackId: "a", days: 7)
+        _ = try await client.send(.artistHidden, trackId: "a")
+        _ = try await client.unhide(.song(id: "h1"))
+        _ = try await client.unhide(.artist(name: "Кино"))
+        let list = try await client.hidden()
+
+        let requests = transport.requests
+        #expect(requests.map { $0.url!.lastPathComponent } == ["event", "event", "event", "unhide", "unhide", "hidden"])
+        #expect(requests.last?.httpMethod == "GET")
+        #expect(WaveAPIFixtures.bodyJSON(requests[0]) == ["id": "a", "type": "hidden"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[1]) == ["id": "a", "type": "artist_hidden", "days": "7"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[2]) == ["id": "a", "type": "artist_hidden"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[3]) == ["id": "h1"])
+        #expect(WaveAPIFixtures.bodyJSON(requests[4]) == ["artist": "Кино"])
+        #expect(list.songs.map(\.id) == ["h1"])
+        #expect(list.artists == [.init(name: "Кино", until: nil), .init(name: "LL COOL J", until: 1797638400)])
+        #expect(list.count == 3)
+        #expect(list.removing(.artist(name: "Кино")).artists.map(\.name) == ["LL COOL J"])
+        #expect(list.removing(.song(id: "h1")).songs.isEmpty)
+    }
+
     @Test("map is cached by ETag: 304 returns the cached map, and the disk cache survives a new client")
     func mapETag() async throws {
         let cache = WaveAPIFixtures.tempDirectory()

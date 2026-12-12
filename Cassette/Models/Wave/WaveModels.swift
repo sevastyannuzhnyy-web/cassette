@@ -115,4 +115,42 @@ enum WaveNudge: String, Codable, Sendable { case up, down, left, right }
 
 enum WaveEvent: String, Codable, Sendable {
     case started, finished, skipped, liked, unliked, disliked
+    /// «Не в волну»: песня с двойниками или исполнитель больше не идут в волну, файл и звезда остаются.
+    case hidden
+    case artistHidden = "artist_hidden"
+}
+
+/// Что убрать из волны из меню «Не в волну».
+enum WaveHideKind: Equatable, Sendable {
+    case song, artist, artistWeek
+}
+
+/// Что снимает «Вернуть»: песня по id или исполнитель по имени (POST /unhide).
+enum WaveHideTarget: Hashable, Sendable {
+    case song(id: String)
+    case artist(name: String)
+}
+
+/// GET /hidden: список «Не ставлю в волну».
+struct WaveHiddenList: Codable, Hashable, Sendable {
+    struct Artist: Codable, Hashable, Identifiable, Sendable {
+        let name: String
+        /// Unix-время конца; nil — навсегда.
+        let until: TimeInterval?
+        var id: String { name }
+    }
+
+    var songs: [WaveTrack]
+    var artists: [Artist]
+
+    var count: Int { songs.count + artists.count }
+
+    func removing(_ target: WaveHideTarget) -> WaveHiddenList {
+        var list = self
+        switch target {
+        case .song(let id): list.songs.removeAll { $0.id == id }
+        case .artist(let name): list.artists.removeAll { $0.name == name }
+        }
+        return list
+    }
 }
