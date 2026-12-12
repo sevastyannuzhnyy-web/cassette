@@ -126,7 +126,7 @@ final class AppContainer {
 
         favoritesService = FavoritesService(libraryService: library, serverState: serverState, modelContainer: modelContainer)
         favoritesKeeper = FavoritesKeeper(
-            fetchStarred: { try await library.getStarred2().song ?? [] },
+            fetchStarred: { try await library.allStarredSongs() },
             downloads: download,
             local: SwiftDataFavoritesKeepStore(modelContainer: modelContainer),
             serverState: serverState,

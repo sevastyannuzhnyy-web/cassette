@@ -380,6 +380,15 @@ actor DownloadService: DownloadServiceProtocol {
     // MARK: - Single track download
 
     func download(song: Song, serverId: UUID) async throws {
+        // До проверки «уже скачано»: свайп по песне, которую держит Любимое, делает её обычной загрузкой.
+        NotificationCenter.default.post(
+            name: .cassetteSongDownloadRequested, object: nil,
+            userInfo: ["songId": song.id, "serverId": serverId]
+        )
+        try await downloadForFavorites(song: song, serverId: serverId)
+    }
+
+    func downloadForFavorites(song: Song, serverId: UUID) async throws {
         guard await !isDownloaded(songId: song.id, serverId: serverId) else {
             Logger.download.debug("Song '\(song.id, privacy: .public)' already downloaded — skipping.")
             return
