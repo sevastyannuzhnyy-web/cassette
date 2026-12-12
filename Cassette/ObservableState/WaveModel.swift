@@ -37,6 +37,15 @@ final class WaveModel {
     /// Подборка «Что включить?» (GET /picks): что показывает список на вкладке «Волна» iPhone.
     private(set) var picks: [WavePick] = []
     private(set) var picksPhase: Phase = .idle
+    /// Подборка собрана в телефоне, потому что /picks не ответил; nil — подборка с сервера.
+    private(set) var picksFallback: WavePicksFallback?
+    /// Растёт с каждым новым списком: экран открывает его с первой строки.
+    private(set) var picksRevision = 0
+    @ObservationIgnored private var picksLoadedAt: Date?
+    /// Всё, что играет без сервера, пока подборка из телефона: из него очередь после тапа.
+    @ObservationIgnored private var deviceSongs: [WaveDeviceSong] = []
+    /// Вернулся через столько: подборка уже про другое время.
+    nonisolated static let picksStaleAfter: TimeInterval = 30 * 60
 
     /// Трек, на котором стоит плеер, пока волна у него. Меняется, как только плеер сдвинул индекс
     /// (до загрузки звука и до ответа сервера), поэтому экран меняется по нажатию и не откатывается.
@@ -545,20 +554,61 @@ final class WaveModel {
     // MARK: - Picks («Что включить?»)
 
     /// Подборка под час суток: любимое вперемешку с другим, разных вайбов; каждый вызов новая.
-    func loadPicks() async {
+    /// Сервер не ответил: подборка с сервера на экране остаётся с тостом (если `keepsShown`), иначе
+    /// собирается из `device` — того, что в телефоне.
+    func loadPicks(device: (@MainActor () async -> [WaveDeviceSong])? = nil, keepsShown: Bool = true) async {
         guard let client, picksPhase != .loading else { return }
         picksPhase = .loading
         let hour = Calendar.current.component(.hour, from: now())
         do {
             let fresh = try await client.picks(hour: hour)
             for pick in fresh { knownTracks[pick.id] = pick.track }
-            picks = fresh
-            picksPhase = .ready
+            deviceSongs = []
+            showPicks(fresh, fallback: nil)
         } catch is CancellationError {
             picksPhase = picks.isEmpty ? .idle : .ready
         } catch {
             Logger.wave.error("Wave picks failed: \(WaveLog.describe(error), privacy: .public)")
-            picksPhase = .failed(Self.message(for: error))
+            let showsServerPicks = !picks.isEmpty && picksFallback == nil
+            if let device, !(showsServerPicks && keepsShown) {
+                deviceSongs = await device()
+                var rng = SystemRandomNumberGenerator()
+                let fallback: WavePicksFallback = if case WaveClientError.unauthorized = error { .authFailed } else { .unreachable }
+                showPicks(WaveDevicePicks.picks(from: deviceSongs, using: &rng), fallback: fallback)
+            } else {
+                let message = Self.message(for: error)
+                picksPhase = .failed(message)
+                if !picks.isEmpty { toast?.showError(message) }
+            }
+        }
+    }
+
+    /// Подборка старше `picksStaleAfter`: при возврате в приложение нужна новая.
+    var picksAreStale: Bool {
+        guard let picksLoadedAt else { return false }
+        return now().timeIntervalSince(picksLoadedAt) > Self.picksStaleAfter
+    }
+
+    private func showPicks(_ list: [WavePick], fallback: WavePicksFallback?) {
+        picks = list
+        picksFallback = fallback
+        picksLoadedAt = now()
+        picksRevision += 1
+        picksPhase = .ready
+    }
+
+    /// Тап по песне подборки из телефона: играет она, дальше остальное из телефона вперемешку.
+    /// Без курса и /seed, волне ничего не шлётся: у /event нет времени события, позже его не отправить.
+    func playFromDevice(_ pick: WavePick) async {
+        guard let player, let start = deviceSongs.first(where: { $0.song.id == pick.id }) else { return }
+        if isPlayingWave { leaveWave() }
+        var rng = SystemRandomNumberGenerator()
+        let queue = WaveDevicePicks.queue(startingWith: start.song, from: deviceSongs.map(\.song), using: &rng)
+        do {
+            try await player.play(tracks: queue, startIndex: 0)
+        } catch {
+            Logger.wave.error("Wave device pick play failed: \(WaveLog.describe(error), privacy: .public)")
+            toast?.showError("Не удалось включить песню")
         }
     }
 
