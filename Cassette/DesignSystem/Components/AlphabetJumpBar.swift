@@ -15,7 +15,8 @@ struct AlphabetJumpBar: View {
     /// Высота раскладки: не растёт от сворачивания заголовка и не меняется под пальцем (`AlphabetBarRegion`).
     @State private var region = AlphabetBarRegion()
     @State private var lastFrame: CGRect = .zero
-    @State private var isTouching = false
+    /// GestureState, а не State: прерванный системой жест (звонок, алерт) сбрасывает его сам, без onEnded.
+    @GestureState private var isTouching = false
     #if os(iOS)
     /// Буква под пальцем в текущем проведении; сбрасывается в конце, чтобы повторный тап снова листал.
     @State private var dragLetter: String?
@@ -102,8 +103,8 @@ struct AlphabetJumpBar: View {
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
+                .updating($isTouching) { _, touching, _ in touching = true }
                 .onChanged { value in
-                    isTouching = true
                     guard let letter = layout.letter(atY: value.location.y - Self.verticalPadding),
                           letter != dragLetter else { return }
                     dragLetter = letter
@@ -114,12 +115,12 @@ struct AlphabetJumpBar: View {
                         HapticFeedback.selection.trigger()
                     }
                 }
-                .onEnded { _ in
-                    dragLetter = nil
-                    isTouching = false
-                    applyFrame()
-                }
         )
+        .onChange(of: isTouching) { _, touching in
+            guard !touching else { return }
+            dragLetter = nil
+            applyFrame()
+        }
     }
     #else
     private func macOSBar(_ layout: AlphabetBarLayout) -> some View {
