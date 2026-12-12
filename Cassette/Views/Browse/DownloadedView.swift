@@ -34,6 +34,10 @@ private struct DownloadedContent: View {
     @Query private var albums: [DownloadedAlbum]
     @Query private var playlists: [DownloadedPlaylist]
     @Query private var tracks: [DownloadedTrack]
+    @State private var isShowingStorage = false
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #endif
 
     init(serverId: UUID, keeper: FavoritesKeeper?) {
         self.serverId = serverId
@@ -75,6 +79,19 @@ private struct DownloadedContent: View {
             await keeper?.refreshCounts()
             keeper?.requestSync()
         }
+        #if os(iOS)
+        .navigationDestination(isPresented: $isShowingStorage) { SettingsView() }
+        #endif
+    }
+
+    /// «Освободить»: туда, где место освобождается (загрузки и кэш в Настройках); само ничего не удаляет.
+    private func openStorage() {
+        #if os(macOS)
+        MacOSSettingsView.selectStorageTab()
+        openSettings()
+        #else
+        isShowingStorage = true
+        #endif
     }
 
     /// Переключатель Любимого и, когда оно включено, его строка; дальше пустое состояние, если больше ничего нет.
@@ -85,6 +102,9 @@ private struct DownloadedContent: View {
                 FavoritesKeepToggle(keeper: keeper)
                 if keeper.isEnabled {
                     FavoritesKeepProgressRow(keeper: keeper)
+                    if case .outOfSpace = keeper.status {
+                        Button("Освободить", action: openStorage)
+                    }
                 }
             }
             if isEmpty && !keeper.isEnabled {

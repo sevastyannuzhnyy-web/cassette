@@ -337,6 +337,9 @@ struct RootViewMacOS: View {
                     ArtistDetailMacOS(artistId: id, artistName: name, coverArtId: coverArtId)
                 case .artistBestOf(let id, let name, let coverArtId):
                     ArtistBestOfView(artistId: id, artistName: name, coverArtId: coverArtId)
+                case .libraryFavorites:
+                    // Строка «Любимое · N из M» в «Загрузках».
+                    FavoritesView()
                 default:
                     EmptyView()
                 }

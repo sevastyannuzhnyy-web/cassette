@@ -48,6 +48,9 @@ final class FavoritesKeeper {
     @ObservationIgnored private var rerunRequested = false
     @ObservationIgnored private var lastTrigger: Trigger?
     @ObservationIgnored private var likeObserver: Task<Void, Never>?
+    @ObservationIgnored private var manualObserver: Task<Void, Never>?
+    /// Песни, которые человек просил скачать сам за этот запуск: даже докачанные очередью, они не свои.
+    @ObservationIgnored private var manualRequests: Set<String> = []
 
     private let fetchStarred: @Sendable () async throws -> [Song]
     private let downloads: any DownloadServiceProtocol
@@ -154,6 +157,23 @@ final class FavoritesKeeper {
                 self?.requestSync()
             }
         }
+        manualObserver = Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: .cassetteSongDownloadRequested) {
+                guard let songId = note.userInfo?["songId"] as? String,
+                      let serverId = note.userInfo?["serverId"] as? UUID else { continue }
+                self?.noteManualDownload(songId: songId, serverId: serverId)
+            }
+        }
+    }
+
+    /// Человек сам скачал песню (свайп, альбом, плейлист): файл больше не Любимого, звезда его не удалит.
+    func noteManualDownload(songId: String, serverId: UUID) {
+        guard serverId == serverState.activeServer?.id else { return }
+        loadState(serverId: serverId)
+        manualRequests.insert(songId)
+        if ownedIds.contains(songId) {
+            setOwned(ownedIds.subtracting([songId]), serverId: serverId)
+        }
     }
 
     private func runSync() async {
@@ -188,6 +208,8 @@ final class FavoritesKeeper {
             saveEntries(fresh, serverId: serverId)
             plan = await makePlan(.loaded(fresh.map(\.sameSong)), onDisk: onDisk, serverId: serverId)
             for id in plan.remove {
+                // Пока строился план, песню могли скачать вручную.
+                guard ownedIds.contains(id) else { continue }
                 do {
                     try await downloads.remove(songId: id, serverId: serverId)
                     ownedIds.remove(id)
@@ -226,16 +248,17 @@ final class FavoritesKeeper {
             // Уже качается по чужой просьбе — файл не наш, удалять его потом нельзя.
             if await downloads.isDownloading(songId: id, serverId: serverId) { continue }
             do {
-                try await downloads.download(song: song, serverId: serverId)
+                try await downloads.downloadForFavorites(song: song, serverId: serverId)
             } catch {
                 if isAuthClosed() || serverState.credentialsRejected { status = .waitingForPassword; return status }
                 failed += 1
                 continue
             }
             guard await downloads.isDownloaded(songId: id, serverId: serverId) else { failed += 1; continue }
+            onDiskCount += 1
+            guard !manualRequests.contains(id) else { continue }
             ownedIds.insert(id)
             setOwned(ownedIds, serverId: serverId)
-            onDiskCount += 1
         }
         if fit < ids.count { return .outOfSpace(fit: onDiskCount) }
         return failed > 0 ? .someFailed : .idle

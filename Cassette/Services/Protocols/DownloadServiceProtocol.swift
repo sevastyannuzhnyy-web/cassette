@@ -86,7 +86,11 @@ protocol DownloadServiceProtocol: AnyObject, Sendable {
 
     // TODO(v1.x): switch to background URLSession with resume support.
     // v1 uses foreground URLSession — user must keep the app open during download.
+    /// Загрузка по просьбе человека: объявляет `.cassetteSongDownloadRequested`, и «Держать Любимое
+    /// в телефоне» перестаёт считать файл своим (не удалит его при снятой звезде).
     func download(song: Song, serverId: UUID) async throws
+    /// Та же загрузка, но от «Держать Любимое в телефоне»: без объявления.
+    func downloadForFavorites(song: Song, serverId: UUID) async throws
     func download(album: AlbumID3, serverId: UUID) async throws
     func download(playlist: PlaylistWithSongs, serverId: UUID) async throws
 
@@ -98,4 +102,10 @@ protocol DownloadServiceProtocol: AnyObject, Sendable {
     func remove(songId: String, serverId: UUID) async throws
     func remove(albumId: String, serverId: UUID) async throws
     func remove(playlistId: String, serverId: UUID) async throws
+}
+
+extension DownloadServiceProtocol {
+    func downloadForFavorites(song: Song, serverId: UUID) async throws {
+        try await download(song: song, serverId: serverId)
+    }
 }
