@@ -49,15 +49,9 @@ struct ToastView: View {
                     .foregroundStyle(.secondary)
                     .padding(.leading, CassetteSpacing.s)
             case .restorePin, .undoDislike:
-                Button(action: onAction) {
-                    Text(verbatim: "Вернуть")
-                        .font(.cassetteCaption.weight(.semibold))
-                        .foregroundStyle(Color.cassetteAccent)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, CassetteSpacing.s)
-                .accessibilityFocused($focus, equals: .action)
+                actionButton("Вернуть")
+            case .playCourseNow:
+                actionButton("Включить сейчас")
             case nil:
                 EmptyView()
             }
@@ -72,6 +66,19 @@ struct ToastView: View {
         .padding(.horizontal, CassetteSpacing.l)
         .transition(.move(edge: edge).combined(with: .opacity))
         .onChange(of: focus != nil) { _, focused in onFocus(focused) }
+    }
+
+    private func actionButton(_ title: String) -> some View {
+        Button(action: onAction) {
+            Text(verbatim: title)
+                .font(.cassetteCaption.weight(.semibold))
+                .foregroundStyle(Color.cassetteAccent)
+                .fixedSize()
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, CassetteSpacing.s)
+        .accessibilityFocused($focus, equals: .action)
     }
 
     /// Leading element: the cover thumbnail (Apple-Music pill) when the toast carries a `coverArtId`,
@@ -188,6 +195,8 @@ struct ToastOverlay: ViewModifier {
             PinActions.restore(snapshot, container: container)
         case .undoDislike:
             Task { await container?.waveModel.undoDislike() }
+        case let .playCourseNow(trackId):
+            Task { await container?.waveModel.playCourseNow(trackId: trackId) }
         }
     }
 }

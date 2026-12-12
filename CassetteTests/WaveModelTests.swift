@@ -208,6 +208,10 @@ final class WaveServerStub {
     private var isOffline = false
     /// Ответ на /ask ставит новую голову очереди (сервер собрал её под новый курс).
     var askHead: Int?
+    /// Ответ на /ask поворачивает курс (энергия y) и собирает хвост за играющей из этих песен;
+    /// queue[0] остаётся играющей, как у сервера. Следующее событие возвращает обычную очередь.
+    var askCourse: (y: Double, tail: [String])?
+    private var tailOverride: [String]?
     /// started трека, который сервер уже выкинул из очереди, возвращает его в голову (так сервер
     /// работает с починки «Назад»); false — прежний сервер, голова остаётся.
     var startedMovesBack = true
@@ -215,7 +219,8 @@ final class WaveServerStub {
     var songs: [String: (artist: String, title: String)] = [:]
 
     var events: [String] { lock.withLock { log } }
-    var queueIds: [String] { lock.withLock { Array(catalog[head..<(head + 10)]) } }
+    var queueIds: [String] { lock.withLock { ids } }
+    private var ids: [String] { tailOverride.map { [catalog[head]] + $0 } ?? Array(catalog[head..<(head + 10)]) }
 
     func gate(_ path: String) -> WaveGate {
         let gate = WaveGate()
@@ -251,9 +256,11 @@ final class WaveServerStub {
             case "ask":
                 answer = "Понял: \(body["text"] ?? "")"
                 if let askHead { head = askHead }
+                if let askCourse { courseY = askCourse.y; tailOverride = askCourse.tail }
             case "event":
                 let id = body["id"] ?? "", type = body["type"] ?? ""
                 log.append("\(type):\(id)")
+                tailOverride = nil
                 if type == "started", let index = catalog.firstIndex(of: id), startedMovesBack || index >= head {
                     head = index
                 } else if ["finished", "skipped", "disliked"].contains(type), catalog[head] == id {
@@ -261,7 +268,7 @@ final class WaveServerStub {
                 }
             default: break
             }
-            let base = WaveAPIFixtures.state(Array(catalog[head..<(head + 10)]), y: courseY, answer: answer)
+            let base = WaveAPIFixtures.state(ids, y: courseY, answer: answer)
             let queue = base.queue.map { t in
                 songs[t.id].map {
                     WaveTrack(id: t.id, title: $0.title, artist: $0.artist, album: t.album, albumId: t.albumId, coverArt: t.coverArt,
@@ -1234,6 +1241,102 @@ struct WaveModelTests {
         #expect(h.model.userQueued.isEmpty)
     }
 
+    // MARK: «Скажи словами» и «Включить сейчас»
+
+    /// Волна играет t1, за ней своя mine-a; /ask поворачивает курс и даёт хвост t20, t21, t22.
+    private func askTurnsCourse() async -> Harness {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.player.playNext(WaveAPIFixtures.track("mine-a").displayableSong)
+        await settle(h)
+        h.server.askCourse = (y: 0.9, tail: ["t20", "t21", "t22"])
+        #expect(await h.model.ask("что-то злое для зала"))
+        await settle(h)
+        return h
+    }
+
+    @Test("ask повернул курс: песня не обрывается, тост «Включить сейчас» на первую новую песню")
+    func askOffersCourseNow() async {
+        let h = await askTurnsCourse()
+
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.player.playCalls.count == 1)
+        #expect(h.toast.current?.action == .playCourseNow(trackId: "t20"))
+        #expect(h.player.upcomingIds == ["mine-a", "t20", "t21", "t22"])
+        #expect(h.server.events == ["started:t1"])
+    }
+
+    @Test("«Включить сейчас»: играет первая новая, без skipped и без новой волны; своя песня следом")
+    func playCourseNowKeepsUserQueue() async {
+        let h = await askTurnsCourse()
+        let suspends = h.player.suspendCalls
+
+        await h.model.playCourseNow(trackId: "t20")
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t20")
+        #expect(h.model.current?.id == "t20")
+        #expect(h.model.isPlayingWave)
+        // Голова очереди прежняя: это не playWave, своя очередь не стёрта.
+        #expect(h.player.playCalls.last?.first == "t1")
+        #expect(h.player.suspendCalls == suspends)
+        #expect(h.model.userQueued == ["mine-a"])
+        #expect(h.player.upcomingIds.first == "mine-a")
+        #expect(h.server.events == ["started:t1", "started:t20"])
+    }
+
+    @Test("ask «не понял»: курс тот же, тоста нет, песня та же")
+    func askNotUnderstoodOffersNothing() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+
+        #expect(await h.model.ask("бла-бла"))
+        await settle(h)
+
+        #expect(h.toast.current == nil)
+        #expect(h.player.state.currentTrack?.id == "t1")
+    }
+
+    @Test("ask с ошибкой: песня та же, тост с причиной без «Включить сейчас»")
+    func askErrorKeepsSong() async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.server.askCourse = (y: 0.9, tail: ["t20"])
+        h.server.setOffline(true)
+
+        #expect(await h.model.ask("что-то злое") == false)
+
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.toast.current?.message == WaveModel.unavailableMessage)
+        #expect(h.toast.current?.action == nil)
+    }
+
+    @Test("ask, пока волна не играет: тоста нет, ничего не включается само")
+    func askBeforeStartOffersNothing() async {
+        let h = makeHarness()
+        await h.model.prepare()
+        h.server.askCourse = (y: 0.9, tail: ["t20"])
+
+        #expect(await h.model.ask("что-то злое"))
+
+        #expect(h.toast.current == nil)
+        #expect(h.player.playCalls.isEmpty)
+    }
+
+    @Test("песня сменилась сама: тост «Включить сейчас» уходит")
+    func courseOfferLeavesWithTrack() async throws {
+        let h = await askTurnsCourse()
+        #expect(h.toast.current?.action != nil)
+
+        try await h.player.skipToNext()
+        await settle(h)
+
+        #expect(h.toast.current == nil)
+    }
+
     @Test("prepare shows map and state in idle without playing")
     func prepareDoesNotPlay() async {
         let h = makeHarness()
@@ -1382,27 +1485,3 @@ struct WaveModelTests {
         #expect(WaveModel.upNext(queue: [], after: nil).isEmpty)
     }
 }
-
-#if os(iOS)
-@Suite("Wave picks text")
-@MainActor
-struct WavePicksTextTests {
-    @Test("хвосты переизданий срезаются, остальное в названии остаётся")
-    func cleanTitle() {
-        #expect(WavePicksText.clean("The Very Last Day (1997 Remastered Version)") == "The Very Last Day")
-        #expect(WavePicksText.clean("Paint It Black - Remastered 2009") == "Paint It Black")
-        #expect(WavePicksText.clean("Strut (猫 シ Corp. Remix)") == "Strut (猫 シ Corp. Remix)")
-        #expect(WavePicksText.clean("(Remastered)") == "(Remastered)")
-    }
-
-    @Test("подзаголовок: день недели и время суток")
-    func moment() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        let monday19 = Date(timeIntervalSince1970: 1_796_670_000)
-        #expect(WavePicksText.moment(monday19, calendar: calendar) == "Понедельник, вечер")
-        #expect(WavePicksText.moment(monday19.addingTimeInterval(-12 * 3600), calendar: calendar) == "Понедельник, утро")
-        #expect(WavePicksText.moment(monday19.addingTimeInterval(5 * 3600), calendar: calendar) == "Вторник, ночь")
-    }
-}
-#endif

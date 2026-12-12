@@ -42,7 +42,7 @@ struct MiniPlayerAccessoryView: View {
     private func playerContent(_ playerState: PlayerState, isInline: Bool) -> some View {
         let isLiveStream = playerState.isLiveStream
         let coverArtId = isLiveStream ? (playerState.currentRadio?.coverArt ?? "") : (playerState.currentTrack?.coverArtId ?? playerState.currentTrack?.id ?? "")
-        let title = isLiveStream ? (playerState.currentRadio?.name ?? "") : (playerState.currentTrack?.title ?? "")
+        let title = isLiveStream ? (playerState.currentRadio?.name ?? "") : (playerState.currentTrack.map { WavePicksText.clean($0.title) } ?? "")
         let artist: String? = isLiveStream ? String(localized: "Live Radio") : playerState.currentTrack?.artist
         let audioFormat: String? = isLiveStream ? nil : playerState.currentTrack?.audioFormat
         let isPlaying = playerState.playbackState == .playing

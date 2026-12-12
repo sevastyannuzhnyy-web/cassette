@@ -14,6 +14,8 @@ enum ToastAction: Equatable, Sendable {
     case restorePin(PinSnapshot)
     /// «Вернуть» после «Не нравится» в волне: событие ещё не ушло, WaveModel.undoDislike его отменяет.
     case undoDislike(trackId: String)
+    /// «Включить сейчас» после «Скажи словами»: WaveModel.playCourseNow ставит первую песню нового курса.
+    case playCourseNow(trackId: String)
 }
 
 @MainActor

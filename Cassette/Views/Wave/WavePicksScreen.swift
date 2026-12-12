@@ -126,7 +126,7 @@ private struct WavePicksWired: View {
 
     private var subtitle: String {
         if model.isPlayingWave, let label = model.pendingCourse?.label ?? model.state?.course.label, !label.isEmpty {
-            return label.hasPrefix("от ") ? "Волна идёт \(label)" : "Волна · \(label)"
+            return label.hasPrefix("от ") ? "Волна идёт \(WavePicksText.course(label))" : "Волна · \(label)"
         }
         return "\(WavePicksText.moment(Date())) · волна пойдёт от трека"  // check-ru: ok (имена в подстановке)
     }
@@ -252,36 +252,6 @@ private struct WavePicksWired: View {
                 toasts.showError(SmartShuffleControl.errorMessage(from: error))
             }
         }
-    }
-}
-
-/// Тексты экрана подборки (отдельно, чтобы тесты их видели).
-enum WavePicksText {
-    /// «Понедельник, вечер».
-    static func moment(_ date: Date, calendar: Calendar = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ru_RU")
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "EEEE"
-        let day = formatter.string(from: date)
-        let part = switch calendar.component(.hour, from: date) {
-        case 5..<12: "утро"
-        case 12..<18: "день"
-        case 18..<23: "вечер"
-        default: "ночь"
-        }
-        return day.prefix(1).uppercased() + day.dropFirst() + ", " + part
-    }
-
-    /// Хвосты переизданий («(2011 Remaster)», « - Remastered 2009») в строке не нужны.
-    static func clean(_ title: String) -> String {
-        let cleaned = title
-            .replacingOccurrences(of: #"\s*[\(\[][^\)\]]*remaster[^\)\]]*[\)\]]"#, with: "",
-                                  options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: #"\s+-\s+[^-]*remaster.*$"#, with: "",
-                                  options: [.regularExpression, .caseInsensitive])
-        return cleaned.isEmpty ? title : cleaned
     }
 }
 #endif
