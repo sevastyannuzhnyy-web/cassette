@@ -14,7 +14,8 @@ struct PhonePlayerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
-    @State private var palette = WaveRoomPalette.neutral
+    /// nil до появления: первый кадр берёт комнату из кэша цвета (WaveRoomPalette.initial), без наплыва от серого.
+    @State private var palette: WaveRoomPalette?
     @State private var showingCourse = false
 
     var body: some View {
@@ -25,6 +26,7 @@ struct PhonePlayerView: View {
             let wiring = WaveWiring(container: container, model: model, toasts: toasts)
             let data = isWave ? wiring.data : playerData(player, model: model)
             let actions = isWave ? wiring.actions : playerActions(container, model: model, data: data)
+            let palette = self.palette ?? .initial(coverId: data.current?.coverId) { colorExtractor.cachedColor(for: $0) }
             let page = ZStack {
                 WaveRoomBackground(palette: palette)
                     .id(palette)
@@ -53,8 +55,11 @@ struct PhonePlayerView: View {
             .environment(\.openWaveCourse, { showingCourse = true })
             .sheet(isPresented: $showingCourse) { WaveCourseSheetHost() }
             .onDisappear { model.commitPendingDislike() }
+            // Дальше комната меняется только через follow: смена песни перетекает, а не прыгает.
+            .onAppear { if self.palette == nil { self.palette = palette } }
             .task(id: data.current?.coverId) {
-                await WaveRoomPalette.follow(data.current?.coverId, palette: $palette, colorExtractor: colorExtractor,
+                let binding = Binding { self.palette ?? palette } set: { self.palette = $0 }
+                await WaveRoomPalette.follow(data.current?.coverId, palette: binding, colorExtractor: colorExtractor,
                                              artworkCache: artworkCache, reduceMotion: reduceMotion)
             }
         }
@@ -127,6 +132,8 @@ struct WavePlayerTools: View {
     @Environment(\.openWaveCourse) private var openCourse
     @Environment(DominantColorExtractor.self) private var colorExtractor
     @State private var sheet: Sheet?
+    /// AVRoutePickerView встаёт кадром позже: его создание синхронно ходит в медиасервер и держало открытие плеера.
+    @State private var showsRoutePicker = false
 
     private enum Sheet: String, Identifiable {
         case lyrics, queue
@@ -149,9 +156,18 @@ struct WavePlayerTools: View {
                     }
                     Spacer()
                 }
-                AirPlayRouteButton(tintColor: WaveColors.label)
-                    .cassetteHitTarget()
-                    .accessibilityLabel(Text(verbatim: "AirPlay"))
+                Group {
+                    if showsRoutePicker {
+                        AirPlayRouteButton(tintColor: WaveColors.label)
+                    } else {
+                        Image(systemName: "airplay.audio")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(WaveColors.label)
+                            .frame(width: CassetteHitTarget.minimum, height: CassetteHitTarget.minimum)
+                    }
+                }
+                .cassetteHitTarget()
+                .accessibilityLabel(Text(verbatim: "AirPlay"))
                 Spacer()
                 tool("list.bullet", label: "Очередь") { sheet = .queue }
                 Spacer()
@@ -167,6 +183,7 @@ struct WavePlayerTools: View {
             }
             .padding(.horizontal, CassetteSpacing.s)
         }
+        .task { showsRoutePicker = true }
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
