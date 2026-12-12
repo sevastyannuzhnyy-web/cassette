@@ -28,6 +28,8 @@ struct WaveScreenData {
     /// Песни с «Не нравится» и повторы (WaveModel.hiddenOrRepeatIds): шапка, «С чего начну» и счётчик их не показывают,
     /// даже пока ответ сервера ещё со старой очередью.
     var hiddenIds: Set<String> = []
+    /// У ⊘ долгим нажатием меню «Не в волну»; нет у своей песни (WaveModel.canHideCurrent).
+    var canHideCurrent = false
     /// Ручки, ушедшие на сервер и ещё без ответа (WaveModel.pendingTune).
     var pendingTune: WaveTune?
 
@@ -112,6 +114,8 @@ struct WaveActions {
     var askDraft: Binding<String> = .constant("")
     var toggleLike: () -> Void = {}
     var dislike: () -> Void = {}
+    /// «Не в волну» для играющей песни.
+    var hide: (WaveHideKind) -> Void = { _ in }
     var skip: () -> Void = {}
     var previous: () -> Void = {}
     /// Свайп назад: всегда прошлый трек, без «после трёх секунд сначала» кнопки.
