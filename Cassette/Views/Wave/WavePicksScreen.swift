@@ -68,23 +68,23 @@ private struct WavePicksWired: View {
         }
         .task {
             async let prepared: Void = model.prepare()
-            // Подборка из телефона: возврат на экран снова спрашивает сервер.
-            if model.picks.isEmpty || model.picksFallback != nil { await reload() }
+            // Подборка из телефона: возврат на экран снова спрашивает сервер, свою не перемешивает.
+            if model.picks.isEmpty || model.picksFallback != nil { await reload(isAutoRetry: true) }
             await prepared
         }
         // Новый пароль сохранён: подборка, не загрузившаяся со старым, грузится заново.
-        .onChange(of: container.serverState.credentialsRevision) { Task { await reload() } }
+        .onChange(of: container.serverState.credentialsRevision) { Task { await reload(isAutoRetry: true) } }
         .onChange(of: container.serverState.isOnline) { _, online in
             guard online, model.picksFallback != nil else { return }
-            Task { await reload() }
+            Task { await reload(isAutoRetry: true) }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             // Устаревшую подборку с сервера не держим и при сбое: на её месте подборка из телефона.
             if model.picksAreStale {
-                Task { await reload(keepsShown: false) }
+                Task { await reload(keepsShown: false, isAutoRetry: true) }
             } else if model.picksFallback != nil {
-                Task { await reload() }
+                Task { await reload(isAutoRetry: true) }
             }
         }
         .sheet(item: $sheet) { sheet in
@@ -315,6 +315,10 @@ private struct WavePicksWired: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Подпись на самой кнопке: обёртка `accessibilityElement` давала второй элемент с другим текстом.
+        .accessibilityLabel(Text(verbatim: "\(WavePicksText.clean(pick.track.title)), \(pick.track.artist), \(pick.reason)"))
+        .accessibilityHint(Text(verbatim: isPlaying ? "Играет" : isCurrent ? "На паузе, включить" : "Включить, волна пойдёт от этого трека"))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
         // Долгое нажатие: пункты трека, как в остальных списках; «Слушать» включает волну от него, как тап.
         .contextMenu {
             SongMenuItems(song: pick.track.displayableSong,
@@ -322,17 +326,13 @@ private struct WavePicksWired: View {
                           onPlay: start, onAddToPlaylist: { songToAddToPlaylist = $0 })
         }
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(pick.track.title), \(pick.track.artist), \(pick.reason)"))
-        .accessibilityHint(Text(verbatim: isPlaying ? "Играет" : isCurrent ? "На паузе, включить" : "Включить, волна пойдёт от этого трека"))
-        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
     }
 
     // MARK: - Действия
 
     /// Новая подборка. Не пришла: старая с сервера остаётся (ошибка тостом), иначе подборка из телефона.
-    private func reload(keepsShown: Bool = true) async {
-        await model.loadPicks(device: { await deviceSongs() }, keepsShown: keepsShown)
+    private func reload(keepsShown: Bool = true, isAutoRetry: Bool = false) async {
+        await model.loadPicks(device: { await deviceSongs() }, keepsShown: keepsShown, isAutoRetry: isAutoRetry)
     }
 
     private func deviceSongs() async -> [WaveDeviceSong] {

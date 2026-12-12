@@ -87,4 +87,33 @@ struct WaveModelSongTests {
         #expect(h.model.phase == .ready)
         #expect(h.toast.current != nil)
     }
+
+    @Test("волны ещё нет и /seed упал: песня играет одна, волна вышла без ошибки, тост инфо")
+    func seedFailureWithoutWavePlaysAlone() async {
+        let h = makeHarness()
+        h.server.setOffline(true)
+
+        await h.model.play(song: found)
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t20")
+        #expect(h.player.state.playbackState == .playing)
+        #expect(h.player.playCalls == [["t20"]])
+        #expect(!h.model.isPlayingWave)
+        #expect(h.model.phase == .idle)
+        #expect(h.model.pendingCourse == nil)
+        #expect(h.player.suspendCalls.last == false)
+        #expect(h.toast.current?.message == "Волна не ответила · играет одна песня")
+        #expect(h.toast.current?.style == .info)
+    }
+
+    @Test("волны ещё нет и пароль отвергнут: путь пароля как был, волна в ошибке")
+    func seedUnauthorizedWithoutWaveFails() async {
+        let h = makeHarness()
+        h.server.setFailure(.init(status: 401))
+
+        await h.model.play(song: found)
+
+        #expect(h.model.phase == .failed(WaveModel.authFailedMessage))
+    }
 }

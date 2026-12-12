@@ -378,9 +378,10 @@ final class WaveModel {
     }
 
     /// Поворот курса с подписью сразу: держится до ответа (и до правки хвоста), новый поворот её сменяет.
-    private func steer(_ pending: PendingCourse, _ request: (WaveClient) async throws -> WaveState) async {
+    private func steer(_ pending: PendingCourse, alone: Bool = false,
+                       _ request: (WaveClient) async throws -> WaveState) async {
         pendingCourse = pending
-        await perform(request)
+        await perform(alone: alone, request)
         if pendingCourse == pending { pendingCourse = nil }
     }
 
@@ -629,8 +630,10 @@ final class WaveModel {
 
     /// Подборка под час суток: любимое вперемешку с другим, разных вайбов; каждый вызов новая.
     /// Сервер не ответил: подборка с сервера на экране остаётся с тостом (если `keepsShown`), иначе
-    /// собирается из `device` — того, что в телефоне.
-    func loadPicks(device: (@MainActor () async -> [WaveDeviceSong])? = nil, keepsShown: Bool = true) async {
+    /// собирается из `device` — того, что в телефоне. `isAutoRetry` (возврат на экран): показанная
+    /// подборка из телефона остаётся в том же порядке, новый только по «Другие треки».
+    func loadPicks(device: (@MainActor () async -> [WaveDeviceSong])? = nil, keepsShown: Bool = true,
+                   isAutoRetry: Bool = false) async {
         guard let client, picksPhase != .loading else { return }
         picksPhase = .loading
         let hour = Calendar.current.component(.hour, from: now())
@@ -645,10 +648,13 @@ final class WaveModel {
         } catch {
             Logger.wave.error("Wave picks failed: \(WaveLog.describe(error), privacy: .public)")
             let showsServerPicks = !picks.isEmpty && picksFallback == nil
-            if let device, !(showsServerPicks && keepsShown) {
+            let fallback: WavePicksFallback = if case WaveClientError.unauthorized = error { .authFailed } else { .unreachable }
+            if isAutoRetry, picksFallback != nil, !deviceSongs.isEmpty {
+                picksFallback = fallback
+                picksPhase = .ready
+            } else if let device, !(showsServerPicks && keepsShown) {
                 deviceSongs = await device()
                 var rng = SystemRandomNumberGenerator()
-                let fallback: WavePicksFallback = if case WaveClientError.unauthorized = error { .authFailed } else { .unreachable }
                 let last = picksStore.stringArray(forKey: Self.lastPicksKey) ?? []
                 showPicks(WaveDevicePicks.picks(from: deviceSongs, preferring: last, using: &rng), fallback: fallback)
             } else {
@@ -709,7 +715,9 @@ final class WaveModel {
         }
         phase = .ready
         // Подпись «от «…»» сразу, как у сервера: до ответа /seed висела бы подпись прошлого курса.
-        await steer(PendingCourse(label: "от «\(pick.track.title)»", nudge: nil)) { try await $0.seed(trackId: pick.id) }
+        await steer(PendingCourse(label: "от «\(pick.track.title)»", nudge: nil), alone: true) {
+            try await $0.seed(trackId: pick.id)
+        }
     }
 
     // MARK: - Loading
@@ -809,8 +817,9 @@ final class WaveModel {
     }
 
     /// True, если сервер ответил (даже если ответ уже перекрыт более новым действием).
+    /// `alone`: волны ещё нет и сервер не ответил, тогда песня доигрывает одна, без экрана ошибки.
     @discardableResult
-    private func perform(_ request: (WaveClient) async throws -> WaveState) async -> Bool {
+    private func perform(alone: Bool = false, _ request: (WaveClient) async throws -> WaveState) async -> Bool {
         guard let client else { return false }
         actionSeq += 1
         let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: true)
@@ -820,7 +829,7 @@ final class WaveModel {
             await apply(fresh)
             return true
         } catch {
-            handle(error, ticket: ticket)
+            handle(error, ticket: ticket, alone: alone)
             return false
         }
     }
@@ -872,11 +881,17 @@ final class WaveModel {
         await syncTail()
     }
 
-    private func handle(_ error: Error, ticket: Ticket) {
+    private func handle(_ error: Error, ticket: Ticket, alone: Bool = false) {
         guard !(error is CancellationError), ticket.epoch == epoch else { return }
         Logger.wave.error("Wave request failed: \(WaveLog.describe(error), privacy: .public)")
         if case WaveClientError.unauthorized = error {
             fail(Self.authFailedMessage)
+            return
+        }
+        if alone, state == nil {
+            leaveWave()
+            phase = .idle
+            toast?.show("Волна не ответила · играет одна песня", style: .info)
             return
         }
         if case WaveClientError.badRequest = error {

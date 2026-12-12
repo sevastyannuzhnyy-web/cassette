@@ -317,6 +317,36 @@ struct WavePicksTests {
         #expect(h.player.state.currentTrack?.id == pick.id)
     }
 
+    @Test("возврат на экран при упавшем /picks: подборка из телефона та же, в том же порядке, без прокрутки")
+    func autoRetryKeepsDevicePicksOrder() async {
+        let h = makeHarness()
+        h.server.setOffline(true)
+        await h.model.loadPicks(device: { Self.fixture })
+        let shown = h.model.picks.map(\.id)
+        let revision = h.model.picksRevision
+
+        await h.model.loadPicks(device: { Self.fixture }, isAutoRetry: true)
+        h.clock.now += 31 * 60
+        await h.model.loadPicks(device: { Self.fixture }, keepsShown: false, isAutoRetry: true)
+
+        #expect(requests(h, "picks") == 3)
+        #expect(h.model.picks.map(\.id) == shown)
+        #expect(h.model.picksRevision == revision)
+        #expect(h.model.picksPhase == .ready)
+        #expect(h.model.picksFallback == .unreachable)
+        #expect(h.toast.current == nil)
+
+        // «Другие треки»: новая подборка из телефона и снова сверху.
+        await h.model.loadPicks(device: { Self.fixture })
+        #expect(h.model.picksRevision == revision + 1)
+
+        // Сервер ответил при возврате: настоящий список.
+        h.server.setOffline(false)
+        await h.model.loadPicks(device: { Self.fixture }, isAutoRetry: true)
+        #expect(h.model.picksFallback == nil)
+        #expect(h.model.picks.map(\.id) == ["t20", "t25"])
+    }
+
     @Test("что в телефоне: скачанное и прослушанное с файлом в кэше, звёзды свои, чужой сервер не берётся")
     func loadsWhatIsOnDevice() async throws {
         let container = try ModelContainer.cassette(inMemory: true)
