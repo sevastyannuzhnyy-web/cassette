@@ -116,11 +116,11 @@ private struct WavePicksWired: View {
         return VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CassetteSpacing.s) {
-                    askButton
+                    askButton(inRow: true)
                     courseButton(fullWidth: false)
                 }
                 VStack(spacing: CassetteSpacing.s) {
-                    askButton
+                    askButton(inRow: false)
                     courseButton(fullWidth: true)
                 }
             }
@@ -137,10 +137,17 @@ private struct WavePicksWired: View {
         .listRowInsets(EdgeInsets(top: CassetteSpacing.xs, leading: 16, bottom: CassetteSpacing.s, trailing: 16))
     }
 
-    private var askButton: some View {
+    /// В строке подпись не переносится: иначе ViewThatFits принимает строку за влезшую,
+    /// и «Скажи словами» ломается по буквам. Стопкой переносится по словам.
+    private func askButton(inRow: Bool) -> some View {
         Button { sheet = .ask } label: {
             // Значок как у поля «Скажи словами» в листе курса: голоса там нет, только текст.
-            Label { Text(verbatim: "Скажи словами") } icon: { Image(systemName: "bubble.left") }
+            // Не Label: в строке List он сжимается, как у «Точнее».
+            HStack(spacing: 6) {
+                Image(systemName: "bubble.left")
+                Text(verbatim: "Скажи словами")
+                    .fixedSize(horizontal: inRow, vertical: false)
+            }
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
