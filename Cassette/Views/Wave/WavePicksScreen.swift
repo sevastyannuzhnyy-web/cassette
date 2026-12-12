@@ -19,6 +19,7 @@ private struct WavePicksWired: View {
 
     @Environment(ToastService.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var scaledCover: CGFloat = 52
     /// На крупном шрифте обложка растёт не дальше 72: иначе съедает треть строки и название режется до пары слов.
     private var coverSize: CGFloat { min(scaledCover, 72) }
@@ -297,18 +298,11 @@ private struct WavePicksWired: View {
                     Text(verbatim: WavePicksText.clean(pick.track.title))
                         .font(.body.weight(.semibold))
                         .foregroundStyle(isCurrent ? CassetteColors.accent : .primary)
-                    HStack(spacing: 4) {
-                        if pick.loved {
-                            Image(systemName: "star.fill")
-                                .font(.caption2)
-                                .accessibilityHidden(true)
-                        }
-                        Text(verbatim: "\(pick.track.artist) · \(pick.reason)")
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                        .lineLimit(isLargeType ? 3 : 2)
+                    pickSubtitle(pick)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                .lineLimit(1)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 7)
@@ -327,6 +321,40 @@ private struct WavePicksWired: View {
         }
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
     }
+
+    /// Звезда, артист и «· причина». В строку режется артист, причина целиком; на крупном шрифте
+    /// причина своей строкой, ничего не режется.
+    @ViewBuilder
+    private func pickSubtitle(_ pick: WavePick) -> some View {
+        let reason = WavePicksText.reason(pick.reason, loved: pick.loved)
+        let artist = HStack(spacing: 4) {
+            if pick.loved {
+                Image(systemName: "star.fill")
+                    .font(.caption2)
+                    .accessibilityHidden(true)
+            }
+            Text(verbatim: pick.track.artist)
+                .lineLimit(isLargeType ? 2 : 1)
+        }
+        if isLargeType {
+            VStack(alignment: .leading, spacing: 2) {
+                artist
+                if let reason { Text(verbatim: reason) }
+            }
+        } else {
+            HStack(spacing: 4) {
+                artist
+                if let reason {
+                    Text(verbatim: "· \(reason)")
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .layoutPriority(1)
+                }
+            }
+        }
+    }
+
+    private var isLargeType: Bool { dynamicTypeSize.isAccessibilitySize }
 
     // MARK: - Действия
 

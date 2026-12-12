@@ -41,7 +41,8 @@ struct WaveCourseSheet: View {
                                 }
                             }
                             .id(Self.mapId)
-                        WaveHugHeight(minHeight: 84) {
+                        // Тихой строке «Начну с …» запас под подсказки не нужен: поле сразу под ней.
+                        WaveHugHeight(minHeight: say.quiet ? 0 : 84) {
                             WaveSayView(say: say, actions: actions, lineHeight: 20,
                                         maxLines: dynamicTypeSize.isAccessibilitySize ? 5 : nil,
                                         scrollsSuggestions: true, actionsBelow: true,

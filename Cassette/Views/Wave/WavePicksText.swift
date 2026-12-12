@@ -31,6 +31,21 @@ nonisolated enum WavePicksText {
         return cleaned.isEmpty ? title : cleaned
     }
 
+    /// Причина в строке подборки после артиста. Длинное имя плейлиста режется внутри кавычек, чтобы причина
+    /// влезала целиком; nil у любимого с причиной «Любимое»: это уже говорит звезда.
+    static func reason(_ reason: String, loved: Bool) -> String? {
+        if reason.isEmpty || (loved && reason == "Любимое") { return nil }
+        let prefix = "Из «", suffix = "»"
+        guard reason.hasPrefix(prefix), reason.hasSuffix(suffix), reason.count > prefix.count + suffix.count else {
+            return reason
+        }
+        let name = reason.dropFirst(prefix.count).dropLast(suffix.count)
+        guard name.count > 12 else { return reason }
+        var cut = name.prefix(11)
+        while let last = cut.last, last.isWhitespace || ":,.;-".contains(last) { cut = cut.dropLast() }
+        return "\(prefix)\(cut)…\(suffix)"
+    }
+
     /// Подпись курса «от «название»» (с сервера целиком) с чистым названием внутри кавычек.
     static func course(_ label: String) -> String {
         guard let open = label.range(of: "«"), let close = label.range(of: "»", options: .backwards),
