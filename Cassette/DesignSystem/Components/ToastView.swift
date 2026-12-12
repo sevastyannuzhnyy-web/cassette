@@ -48,7 +48,7 @@ struct ToastView: View {
                     .font(.cassetteCaption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.leading, CassetteSpacing.s)
-            case .restorePin, .undoDislike:
+            case .restorePin, .undoDislike, .undoWaveHide:
                 actionButton("Вернуть")
             case .playCourseNow:
                 actionButton("Включить сейчас")
@@ -203,6 +203,8 @@ struct ToastOverlay: ViewModifier {
             PinActions.restore(snapshot, container: container)
         case .undoDislike:
             Task { await container?.waveModel.undoDislike() }
+        case let .undoWaveHide(target):
+            Task { await container?.waveModel.undoHide(target) }
         case let .playCourseNow(trackId):
             Task { await container?.waveModel.playCourseNow(trackId: trackId) }
         }

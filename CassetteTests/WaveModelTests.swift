@@ -217,6 +217,8 @@ final class WaveServerStub {
     var startedMovesBack = true
     /// Исполнитель и название по id: одна запись под двумя id (Apple и Яндекс).
     var songs: [String: (artist: String, title: String)] = [:]
+    /// Ответ GET /hidden.
+    var hiddenList = WaveHiddenList(songs: [], artists: [])
 
     var events: [String] { lock.withLock { log } }
     var queueIds: [String] { lock.withLock { ids } }
@@ -260,13 +262,18 @@ final class WaveServerStub {
                 if let askCourse { courseY = askCourse.y; tailOverride = askCourse.tail }
             case "event":
                 let id = body["id"] ?? "", type = body["type"] ?? ""
-                log.append("\(type):\(id)")
+                log.append("\(type):\(id)" + (body["days"].map { ":\($0)" } ?? ""))
                 tailOverride = nil
                 if type == "started", let index = catalog.firstIndex(of: id), startedMovesBack || index >= head {
                     head = index
                 } else if ["finished", "skipped", "disliked"].contains(type), catalog[head] == id {
                     head += 1
                 }
+            case "unhide":
+                log.append("unhide:\(body["id"] ?? body["artist"] ?? "")")
+            case "hidden":
+                log.append("hidden-list")
+                return WaveAPIFixtures.ok(hiddenList)
             default: break
             }
             let base = WaveAPIFixtures.state(ids, y: courseY, answer: answer)
@@ -966,6 +973,167 @@ struct WaveModelTests {
         #expect(h.server.events.dropFirst(before.count).allSatisfy { !$0.hasSuffix(":mine-a") })
     }
 
+    // MARK: - «Не в волну»
+
+    @Test("«Не в волну» на играющей: сразу дальше как пропуск, hidden уходит сразу, двойник скрыт, тост с «Вернуть»")
+    func hideSongSkipsAtOnce() async throws {
+        let h = makeHarness()
+        h.server.songs = ["t1": ("Кино", "Лето (Remastered)"), "t5": ("КИНО", "Лето")]
+        await h.model.start()
+        await settle(h)
+        let track = try #require(h.model.current)
+
+        await h.model.hide(.song, track: track)?.value
+        await settle(h)
+
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.server.events.contains("hidden:t1"))
+        #expect(h.server.events.contains("skipped:t1"))
+        #expect(!h.server.events.contains { $0.hasPrefix("disliked") })
+        #expect(h.model.waveHiddenIds == ["t1", "t5"])
+        #expect(!h.player.upcomingIds.contains("t1") && !h.player.upcomingIds.contains("t5"))
+        #expect(h.toast.current?.action == .undoWaveHide(.song(id: "t1")))
+        #expect(h.toast.current?.message == "Больше не поставлю «Лето»")
+        #expect(h.toast.current?.duration == 5)
+    }
+
+    @Test("«Вернуть» после «Не в волну»: unhide на сервер, песня снова играет с того же места")
+    func undoHideReturnsTrack() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        h.player.state.position = 42
+        await settle(h)
+        let track = try #require(h.model.current)
+        await h.model.hide(.song, track: track)?.value
+        await settle(h)
+
+        await h.model.undoHide(.song(id: "t1"))
+        await settle(h)
+
+        #expect(h.server.events.contains("unhide:t1"))
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.player.state.position == 42)
+        #expect(h.model.waveHiddenIds.isEmpty)
+        #expect(h.toast.current?.message == "Вернул в волну")
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("«Исполнителя на неделю»: days 7, все его песни уходят из очереди, тост с датой конца")
+    func hideArtistForWeek() async throws {
+        let h = makeHarness()
+        h.server.songs = ["t1": ("Кино", "Лето"), "t3": ("КИНО", "Группа крови"), "t4": ("Кино, Цой", "Кукушка")]
+        await h.model.start()
+        await settle(h)
+        let track = try #require(h.model.current)
+
+        await h.model.hide(.artistWeek, track: track)?.value
+        await settle(h)
+
+        #expect(h.server.events.contains("artist_hidden:t1:7"))
+        #expect(h.player.state.currentTrack?.id == "t2")
+        #expect(h.model.waveHiddenIds == ["t1", "t3", "t4"])
+        #expect(!h.player.upcomingIds.contains("t3") && !h.player.upcomingIds.contains("t4"))
+        #expect(h.toast.current?.message.hasPrefix("Не поставлю Кино до ") == true)
+        #expect(h.toast.current?.action == .undoWaveHide(.artist(name: "Кино")))
+    }
+
+    @Test("сервер не принял «Не в волну»: строка вернулась в подборку, тост об ошибке, волна не в ошибке")
+    func hideFailureRollsBack() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.loadPicks()
+        let pick = try #require(h.model.picks.first)
+        h.server.setFailure(.init(status: 500))
+
+        let task = h.model.hide(.song, track: pick.track)
+        #expect(h.model.picks.map(\.id) == ["t25"])
+        #expect(h.model.waveHiddenIds == ["t20"])
+        await task?.value
+        await settle(h)
+
+        #expect(h.model.picks.map(\.id) == ["t20", "t25"])
+        #expect(h.model.waveHiddenIds.isEmpty)
+        #expect(h.toast.current?.message == "Не удалось убрать из волны")
+        #expect(h.model.phase == .ready)
+        #expect(h.player.state.currentTrack?.id == "t1")
+    }
+
+    @Test("сервер не принял «Вернуть»: скрытие остаётся, тост об ошибке")
+    func undoHideFailureKeepsHidden() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.loadPicks()
+        let pick = try #require(h.model.picks.first)
+        await h.model.hide(.song, track: pick.track)?.value
+        await settle(h)
+        h.server.setFailure(.init(status: 500))
+
+        await h.model.undoHide(.song(id: "t20"))
+        await settle(h)
+
+        #expect(h.model.waveHiddenIds == ["t20"])
+        #expect(h.model.picks.map(\.id) == ["t25"])
+        #expect(h.toast.current?.message == "Не удалось вернуть в волну")
+    }
+
+    @Test("своя песня («Ты добавил»): «Не в волну» не предлагается и не срабатывает")
+    func hideOwnSongIsRefused() async throws {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.player.playNext(WaveAPIFixtures.track("mine-a").displayableSong)
+        await settle(h)
+        try await h.player.skipToNext()
+        await settle(h)
+        let mine = try #require(h.model.current)
+        #expect(mine.id == "mine-a")
+
+        #expect(!h.model.canHideCurrent)
+        #expect(h.model.hide(.song, track: mine) == nil)
+        await settle(h)
+        #expect(!h.server.events.contains { $0.hasPrefix("hidden") })
+        #expect(h.player.state.currentTrack?.id == "mine-a")
+    }
+
+    @Test("Настройки: список «Не ставлю в волну», «Вернуть» убирает строку сразу, ошибка сервера её возвращает")
+    func hiddenListUnhide() async {
+        let h = makeHarness()
+        h.server.hiddenList = WaveHiddenList(songs: [WaveAPIFixtures.track("t30")], artists: [.init(name: "Кино", until: nil)])
+        await h.model.loadHiddenList()
+        #expect(h.model.hiddenListPhase == .ready)
+        #expect(h.model.hiddenList?.count == 2)
+
+        let returned = await h.model.unhide(.song(id: "t30"))
+        #expect(returned)
+        #expect(h.model.hiddenList?.songs.isEmpty == true)
+        #expect(h.server.events.contains("unhide:t30"))
+
+        h.server.setFailure(.init(status: 500))
+        let failed = await h.model.unhide(.artist(name: "Кино"))
+        #expect(!failed)
+        #expect(h.model.hiddenList?.artists.map(\.name) == ["Кино"])
+
+        await h.model.loadHiddenList()
+        #expect(h.model.hiddenListPhase != .ready)
+        #expect(h.model.hiddenList?.count == 1)
+    }
+
+    @Test("hideIds: песня с двойником под другим id, исполнитель целиком, чужие не задеты")
+    func hideIdsTwinsAndArtist() {
+        func track(_ id: String, _ artist: String, _ title: String) -> WaveTrack {
+            WaveTrack(id: id, title: title, artist: artist, album: "", albumId: "", coverArt: nil, duration: 200,
+                      x: 0.5, y: 0.5, energySource: .audiomuse, isNew: false, why: "")
+        }
+        let tracks = [track("a", "Car-Man", "Чио-Чио-сан"), track("b", "Кар-Мэн", "Чио-Чио-сан"),
+                      track("c", "Car-Man", "Комарики"), track("d", "Кино", "Чио-Чио-сан")]
+        #expect(WaveModel.hideIds(.song, of: tracks[0], among: tracks) == ["a", "b"])
+        #expect(WaveModel.hideIds(.artist, of: tracks[0], among: tracks) == ["a", "b", "c"])
+        #expect(WaveModel.hideIds(.artistWeek, of: tracks[3], among: tracks) == ["d"])
+    }
+
     @Test("«Повторить» после ошибки, пока играет своя песня: она не обрывается")
     func retryKeepsUserSong() async throws {
         let h = makeHarness()
@@ -1502,5 +1670,34 @@ struct WaveModelTests {
         #expect(WaveModel.current(queue: queue, playing: back)?.id == "t1")
         #expect(WaveModel.upNext(queue: queue, after: back).map(\.id) == ["t2", "t3", "t4"])
         #expect(WaveModel.upNext(queue: [], after: nil).isEmpty)
+    }
+}
+
+@Suite("Wave hide text")
+struct WaveHideTextTests {
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    @Test("тосты «Не в волну»: название без хвоста, первый исполнитель, дата конца недели без точки")
+    func toasts() {
+        let now = Date(timeIntervalSince1970: 1_797_076_800)  // 12 дек 2026, 12:00 UTC
+        let track = WaveTrack(id: "a", title: "Mama Said Knock You Out (Remastered)", artist: "LL COOL J, Boyz II Men",
+                              album: "", albumId: "", coverArt: nil, duration: 200, x: 0, y: 0, energySource: .audiomuse,
+                              isNew: false, why: "")
+        #expect(WaveHideText.toast(.song, track: track, now: now, calendar: utc) == "Больше не поставлю «Mama Said Knock You Out»")
+        #expect(WaveHideText.toast(.artist, track: track, now: now, calendar: utc) == "Больше не поставлю LL COOL J")
+        #expect(WaveHideText.toast(.artistWeek, track: track, now: now, calendar: utc) == "Не поставлю LL COOL J до 19 дек")
+    }
+
+    @Test("срок в списке: «навсегда» или «до 3 янв», «до 9 мая»; первый исполнитель")
+    func untilText() {
+        #expect(WaveHideText.until(nil, calendar: utc) == "навсегда")
+        #expect(WaveHideText.until(1_798_934_400, calendar: utc) == "до 3 янв")
+        #expect(WaveHideText.until(1_778_284_800, calendar: utc) == "до 9 мая")
+        #expect(WaveHideText.artistName("Кино") == "Кино")
+        #expect(WaveHideText.artistName("Eminem feat. Rihanna") == "Eminem")
     }
 }

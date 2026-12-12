@@ -189,7 +189,7 @@ struct WaveTransportControls: View {
         let ready = data.isReady && data.current != nil
         HStack {
             if data.isWave {
-                iconButton("nosign", label: "Не нравится", enabled: ready, action: actions.dislike)
+                dislikeButton(enabled: ready)
             } else {
                 // Не волна: «Не нравится» некуда слать, место остаётся, чтобы play стоял по центру.
                 Color.clear.frame(width: WaveMetrics.buttonSize, height: WaveMetrics.buttonSize)
@@ -217,14 +217,64 @@ struct WaveTransportControls: View {
         data.isReady && data.current != nil && !data.isPlayingWave ? "Волна не играет" : nil
     }
 
+    /// ⊘: тап — «Не нравится», долгое нажатие (на Mac правый клик) — меню «Не в волну». У своей песни меню нет.
+    @ViewBuilder
+    private func dislikeButton(enabled: Bool) -> some View {
+        if enabled, data.canHideCurrent {
+            #if os(iOS)
+            Menu {
+                dislikeMenu
+            } label: {
+                iconLabel("nosign")
+            } primaryAction: {
+                actions.dislike()
+            }
+            .menuStyle(.button)
+            .buttonStyle(WaveRoundButtonStyle())
+            .menuIndicator(.hidden)
+            .menuOrder(.fixed)
+            .accessibilityLabel(Text(verbatim: "Не нравится"))
+            .help(Text(verbatim: "Не нравится"))
+            #else
+            iconButton("nosign", label: "Не нравится", enabled: true, action: actions.dislike)
+                .contextMenu { dislikeMenu }
+            #endif
+        } else {
+            iconButton("nosign", label: "Не нравится", enabled: enabled, action: actions.dislike)
+        }
+    }
+
+    @ViewBuilder
+    private var dislikeMenu: some View {
+        Section {
+            WaveHideMenuItems(hide: actions.hide)
+        } header: {
+            Text(verbatim: "Не в волну")
+        }
+        Section {
+            Button(action: actions.dislike) {
+                Label {
+                    Text(verbatim: "Не нравится")
+                    Text(verbatim: "Не нравится убирает файл с сервера")
+                } icon: {
+                    Image(systemName: "nosign")
+                }
+            }
+        }
+    }
+
+    private func iconLabel(_ symbol: String, size: CGFloat = 23) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: size, weight: .medium))
+            .foregroundStyle(WaveColors.label)
+            .frame(width: WaveMetrics.buttonSize, height: WaveMetrics.buttonSize)
+            .contentShape(Circle())
+    }
+
     private func iconButton(_ symbol: String, label: String, enabled: Bool, size: CGFloat = 23,
                             hint: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .medium))
-                .foregroundStyle(WaveColors.label)
-                .frame(width: WaveMetrics.buttonSize, height: WaveMetrics.buttonSize)
-                .contentShape(Circle())
+            iconLabel(symbol, size: size)
         }
         .buttonStyle(WaveRoundButtonStyle())
         .disabled(!enabled)
@@ -331,6 +381,19 @@ struct WavePhoneStartButton: View {
             button.buttonStyle(.glassProminent)
         } else {
             button.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+        }
+    }
+}
+
+/// Пункты «Не в волну»: меню ⊘ в плеере и подменю строки «Что включить?».
+struct WaveHideMenuItems: View {
+    let hide: (WaveHideKind) -> Void
+
+    var body: some View {
+        Button { hide(.song) } label: { Label { Text(verbatim: "Эту песню") } icon: { Image(systemName: "music.note") } }
+        Button { hide(.artist) } label: { Label { Text(verbatim: "Этого исполнителя") } icon: { Image(systemName: "person") } }
+        Button { hide(.artistWeek) } label: {
+            Label { Text(verbatim: "Исполнителя на неделю") } icon: { Image(systemName: "clock") }
         }
     }
 }
