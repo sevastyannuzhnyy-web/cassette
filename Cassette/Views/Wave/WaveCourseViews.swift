@@ -254,7 +254,10 @@ struct WaveCourseSheetHost: View {
             let data = wiring.data
             let palette = data.current.flatMap { colorExtractor.cachedColor(for: $0.coverId) }
                 .map { WaveRoomPalette(color: $0) } ?? .neutral
+            // Лист после «Скажи словами» остаётся открытым: тосты ответа (ошибка, «Включить сейчас») здесь, иначе они под листом.
             WaveCourseSheet(data: data, actions: wiring.actions, palette: palette, focusesAsk: focusesAsk)
+                .preference(key: ToastAtTopKey.self, value: true)
+                .toastOverlay()
         }
     }
 }
