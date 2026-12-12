@@ -31,6 +31,9 @@ private struct WavePicksWired: View {
         var id: Self { self }
     }
 
+    /// Идёт pull-to-refresh: у него свой системный спиннер, стрелка «Другие треки» не крутится вторым.
+    @State private var isPullRefreshing = false
+
     /// Первая строка списка: новый список открывается с неё.
     private static let topRowID = "picks-top"
 
@@ -48,7 +51,7 @@ private struct WavePicksWired: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await reload() } } label: {
-                    if model.picksPhase == .loading {
+                    if model.picksPhase == .loading, !isPullRefreshing {
                         ProgressView()
                     } else {
                         Image(systemName: "arrow.clockwise")
@@ -58,7 +61,11 @@ private struct WavePicksWired: View {
                 .accessibilityLabel(Text(verbatim: "Другие треки"))
             }
         }
-        .refreshable { await reload() }
+        .refreshable {
+            isPullRefreshing = true
+            await reload()
+            isPullRefreshing = false
+        }
         .task {
             async let prepared: Void = model.prepare()
             // Подборка из телефона: возврат на экран снова спрашивает сервер.

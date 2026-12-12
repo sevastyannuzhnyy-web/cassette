@@ -46,6 +46,9 @@ final class WaveModel {
     @ObservationIgnored private var deviceSongs: [WaveDeviceSong] = []
     /// Вернулся через столько: подборка уже про другое время.
     nonisolated static let picksStaleAfter: TimeInterval = 30 * 60
+    /// Где лежат id последней подборки сервера: без сервера её песни из телефона идут первыми.
+    @ObservationIgnored private let picksStore: UserDefaults
+    nonisolated static let lastPicksKey = "wave.lastPicks"
 
     /// Трек, на котором стоит плеер, пока волна у него. Меняется, как только плеер сдвинул индекс
     /// (до загрузки звука и до ответа сервера), поэтому экран меняется по нажатию и не откатывается.
@@ -225,6 +228,7 @@ final class WaveModel {
         libraryReachable = nil
         recoveryInterval = 0
         now = Date.init
+        picksStore = .standard
     }
 
     init(
@@ -235,7 +239,8 @@ final class WaveModel {
         dislikeUndoWindow: Duration = .seconds(5),
         libraryReachable: (@MainActor () async -> Bool)? = nil,
         recoveryInterval: TimeInterval = 10,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        picksStore: UserDefaults = .standard
     ) {
         self.client = client
         self.player = playerService
@@ -245,6 +250,7 @@ final class WaveModel {
         self.libraryReachable = libraryReachable
         self.recoveryInterval = recoveryInterval
         self.now = now
+        self.picksStore = picksStore
         // Постят с главного потока (FavoritesService через MainActor.run), object всегда nil.
         favoritesObserver = NotificationCenter.default.addObserver(
             forName: .cassetteFavoriteDidChange, object: nil, queue: nil
@@ -629,6 +635,7 @@ final class WaveModel {
             let fresh = try await client.picks(hour: hour)
             for pick in fresh { knownTracks[pick.id] = pick.track }
             deviceSongs = []
+            picksStore.set(fresh.map(\.id), forKey: Self.lastPicksKey)
             showPicks(fresh, fallback: nil)
         } catch is CancellationError {
             picksPhase = picks.isEmpty ? .idle : .ready
@@ -639,7 +646,8 @@ final class WaveModel {
                 deviceSongs = await device()
                 var rng = SystemRandomNumberGenerator()
                 let fallback: WavePicksFallback = if case WaveClientError.unauthorized = error { .authFailed } else { .unreachable }
-                showPicks(WaveDevicePicks.picks(from: deviceSongs, using: &rng), fallback: fallback)
+                let last = picksStore.stringArray(forKey: Self.lastPicksKey) ?? []
+                showPicks(WaveDevicePicks.picks(from: deviceSongs, preferring: last, using: &rng), fallback: fallback)
             } else {
                 let message = Self.message(for: error)
                 picksPhase = .failed(message)
@@ -664,8 +672,13 @@ final class WaveModel {
 
     /// Тап по песне подборки из телефона: играет она, дальше остальное из телефона вперемешку.
     /// Без курса и /seed, волне ничего не шлётся: у /event нет времени события, позже его не отправить.
+    /// Тап по уже играющей: не перезапускает, на паузе снимает с паузы.
     func playFromDevice(_ pick: WavePick) async {
         guard let player, let start = deviceSongs.first(where: { $0.song.id == pick.id }) else { return }
+        if !isPlayingWave, player.state.currentTrack?.id == pick.id {
+            if player.state.playbackState == .paused { await player.resume() }
+            return
+        }
         if isPlayingWave { leaveWave() }
         var rng = SystemRandomNumberGenerator()
         let queue = WaveDevicePicks.queue(startingWith: start.song, from: deviceSongs.map(\.song), using: &rng)

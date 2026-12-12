@@ -49,7 +49,12 @@ struct WavePicksTests {
         let clock: Clock
     }
 
-    private func makeHarness() -> Harness {
+    /// Своё хранилище на тест: последняя подборка не течёт между тестами и в настоящее приложение.
+    nonisolated private static func makeStore() -> UserDefaults {
+        UserDefaults(suiteName: "WavePicksTests-\(UUID().uuidString)")!
+    }
+
+    private func makeHarness(store: UserDefaults = makeStore()) -> Harness {
         let clock = Clock()
         let server = WaveServerStub()
         let transport = WaveStubTransport { try await server.handle($0) }
@@ -57,7 +62,8 @@ struct WavePicksTests {
         let player = WaveFakePlayer()
         let toast = ToastService()
         let model = WaveModel(client: client, playerService: player, favoritesService: WaveFakeFavorites(),
-                              toastService: toast, dislikeUndoWindow: .seconds(3600), now: { clock.now })
+                              toastService: toast, dislikeUndoWindow: .seconds(3600), now: { clock.now },
+                              picksStore: store)
         player.observer = model
         return Harness(model: model, player: player, server: server, transport: transport, toast: toast, clock: clock)
     }
@@ -259,6 +265,56 @@ struct WavePicksTests {
         #expect(h.player.playCalls.count == 2)
         #expect(requests(h, "event") == eventsBefore)
         #expect(!h.model.isPlayingWave)
+    }
+
+    @Test("без сервера первыми идут песни последней подборки сервера, что есть в телефоне, и после перезапуска")
+    func lastServerPicksComeFirst() async {
+        let store = Self.makeStore()
+        let online = makeHarness(store: store)
+        await online.model.loadPicks()
+        #expect(online.model.picks.map(\.id) == ["t20", "t25"])
+
+        // Перезапуск: новая модель, то же хранилище.
+        let h = makeHarness(store: store)
+        h.server.setOffline(true)
+        let songs = Self.fixture + [Self.device("t25", artist: "Vibe A", downloaded: false), Self.device("t20", artist: "Vibe B")]
+        await h.model.loadPicks(device: { songs })
+
+        #expect(h.model.picksFallback == .unreachable)
+        #expect(h.model.picks.prefix(2).map(\.id) == ["t20", "t25"])
+        #expect(h.model.picks.count == 20)
+    }
+
+    @Test("последняя подборка первой, но по одной песне на исполнителя и не больше лимита")
+    func preferredKeepsOneArtist() {
+        var rng = WaveSeededRandom(state: 3)
+        let songs = Self.fixture + [Self.device("v1", artist: "Vibe"), Self.device("v2", artist: "Vibe")]
+        let picks = WaveDevicePicks.picks(from: songs, preferring: ["missing", "v1", "v2"], using: &rng)
+
+        #expect(picks.first?.id == "v1")
+        #expect(!picks.contains { $0.id == "v2" })
+        #expect(picks.count == 20)
+        #expect(Set(picks.map(\.track.artist)).count == picks.count)
+    }
+
+    @Test("повторный тап по песне из телефона, которая уже играет: ничего не перезапускается")
+    func repeatTapOnPlayingDeviceSongKeepsPlaying() async throws {
+        let h = makeHarness()
+        h.server.setOffline(true)
+        await h.model.loadPicks(device: { Self.fixture })
+        let pick = try #require(h.model.picks.first)
+
+        await h.model.playFromDevice(pick)
+        #expect(h.player.playCalls.count == 1)
+        let queue = h.player.state.queue.map(\.id)
+
+        await h.model.playFromDevice(pick)
+        h.player.state.playbackState = .paused
+        await h.model.playFromDevice(pick)
+
+        #expect(h.player.playCalls.count == 1)
+        #expect(h.player.state.queue.map(\.id) == queue)
+        #expect(h.player.state.currentTrack?.id == pick.id)
     }
 
     @Test("что в телефоне: скачанное и прослушанное с файлом в кэше, звёзды свои, чужой сервер не берётся")
