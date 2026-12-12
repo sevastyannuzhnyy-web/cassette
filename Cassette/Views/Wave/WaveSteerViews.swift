@@ -21,6 +21,8 @@ struct WaveSay {
     var showsShuffle = false
     var steps: [String] = []
     var suggestions: [String] = []
+    /// Курс не трогали: одна тихая строка «Начну с …» без подписи сверху.
+    var quiet = false
 
     static let examples = ["что-то злое для зала", "спокойнее, под учёбу", "в духе Pete Rock, но новое"]
 
@@ -71,23 +73,13 @@ struct WaveSay {
                            animateWords: true, showsReset: showsReset, course: course)
         }
         if data.isIdle {
-            // Коротко (iPhone): один трек и куда поворачивать.
-            let short = maxLength != nil
-            let first = Array(data.queue.prefix(short ? 1 : 3))
-            if !first.isEmpty {
-                var text = short ? "Начну с " : "Начну с того, что подобрано под курс: "
-                var refs: [(range: Range<String.Index>, id: String)] = []
-                for (i, track) in first.enumerated() {
-                    if i > 0 { text += i == first.count - 1 ? " и " : ", " }
-                    let start = text.endIndex
-                    text += WaveText.nextLine(track)
-                    refs.append((start..<text.endIndex, track.id))
-                }
-                text += short ? ". Хочешь иначе: поверни курс." : ". Хочешь иначе: перетащи точку или скажи словами."
-                return WaveSay(label: "С чего начну", words: WaveText.words(text, refs: refs), key: "idle:\(first[0].id)")
+            if let first = data.queue.first {
+                let text = startLine(first)
+                let refs = [(range: text.startIndex..<text.endIndex, id: first.id)]
+                return WaveSay(label: "", words: WaveText.words(text, refs: refs), key: "idle:\(first.id)", quiet: true)
             }
             // На экране iPhone точки нет: она в листе курса, туда ведёт плашка «Курс».
-            let how = short ? "поверни курс." : "перетащи точку или скажи словами."
+            let how = maxLength != nil ? "поверни курс." : "перетащи точку или скажи словами."
             return WaveSay(label: "С чего начну",
                            words: WaveText.words("Включу то, что подходит под курс. Хочешь иначе: \(how)"),
                            key: "idle")
@@ -98,6 +90,13 @@ struct WaveSay {
         let why = maxLength.map { WaveText.trimToSentence(current.why, maxLength: $0) } ?? current.why
         return WaveSay(label: "Почему эта песня", words: WaveText.words(why), key: "why:\(current.id)",
                        showsReset: showsReset, course: course)
+    }
+
+    /// «Начну с «Название» · Артист»: курс не трогали, объяснять нечего.
+    static func startLine(_ track: WaveTrack) -> String {
+        let artist = track.artist.components(separatedBy: ", ").first ?? track.artist
+        let title = "«\(WavePicksText.clean(track.title))»"
+        return artist.isEmpty ? "Начну с \(title)" : "Начну с \(title) · \(artist)"
     }
 }
 
@@ -119,6 +118,7 @@ struct WaveSayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Шаг строки растёт с крупным шрифтом вместе с cassetteWaveBody, иначе строки наезжают друг на друга.
     @ScaledMetric(relativeTo: .subheadline) private var lineScale: CGFloat = 1
+    @ScaledMetric(relativeTo: .footnote) private var labelRowHeight: CGFloat = 16
     private var scaledLineHeight: CGFloat { lineHeight * lineScale }
 
     private var words: some View {
@@ -134,7 +134,34 @@ struct WaveSayView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    #if os(macOS)
+    private static let quietFont = Font.cassetteWaveMeta
+    #else
+    private static let quietFont = Font.cassetteWaveBody
+    #endif
+
     var body: some View {
+        if say.quiet {
+            quietLine
+        } else {
+            full
+        }
+    }
+
+    /// 15 pt без жирного; на крупном шрифте переносится, а не режется.
+    private var quietLine: some View {
+        let text = say.words.map { $0.map(\.text).joined() }.joined(separator: " ")
+        let ref = say.words.lazy.flatMap { $0 }.compactMap(\.ref).first
+        return Text(verbatim: text)
+            .font(Self.quietFont)
+            .foregroundStyle(WaveColors.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onHover { inside in if let ref { onHoverRef(inside ? ref : nil) } }
+            .id(say.key)
+    }
+
+    private var full: some View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
             HStack(spacing: CassetteSpacing.m) {
                 HStack(spacing: 7) {
@@ -198,7 +225,8 @@ struct WaveSayView: View {
                     .buttonStyle(WavePressStyle())
                 }
             }
-            .frame(height: 16)
+            // Растёт со шрифтом: на крупном подпись «Например» в 16 pt наезжала на подсказки под ней.
+            .frame(height: labelRowHeight)
 
             if !say.steps.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
@@ -262,7 +290,8 @@ struct WaveSayView: View {
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 14)
-                    .frame(height: 32)
+                    .padding(.vertical, 4)
+                    .frame(minHeight: 32)
                     .background(WaveColors.fill, in: Capsule())
                     .contentShape(Capsule())
             }
