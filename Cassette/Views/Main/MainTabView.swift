@@ -12,14 +12,23 @@ struct MainTabView: View {
     @State private var searchText = ""
     @State private var searchPath = NavigationPath()
     @State private var homePath = NavigationPath()
+    @State private var wavePath = NavigationPath()
+    @State private var discoverPath = NavigationPath()
+    @State private var lastPlayerLink: PlayerLink?
     @State private var selectedTab: AppTab = .wave
     @State private var showingFullPlayer = false
     @Namespace private var playerZoom
     private let fullPlayerZoomID = "full-player"
 
-    private enum AppTab: Hashable {
+    enum AppTab: Hashable {
         case wave, home, discover, search
         case playlists, albums, artists, songs, favorites, downloads
+    }
+
+    /// Экран, открытый из плеера, и стек сразу после него.
+    struct PlayerLink: Equatable {
+        let destination: HomeDestination
+        let pathAfter: NavigationPath
     }
 
     #if os(iOS)
@@ -109,8 +118,11 @@ struct MainTabView: View {
             WaveScreen()
         } else {
             // iPhone: «Что включить?», тап по треку включает волну от него; плеер в мини-плеере.
-            NavigationStack {
+            NavigationStack(path: $wavePath) {
                 WavePicksScreen()
+                    .navigationDestination(for: HomeDestination.self) { destination in
+                        HomeDestinationView(destination: destination)
+                    }
             }
         }
         #else
@@ -135,8 +147,15 @@ struct MainTabView: View {
             }
 
             Tab(value: AppTab.discover) {
-                NavigationStack {
+                NavigationStack(path: $discoverPath) {
+                    #if os(iOS)
                     DiscoverView()
+                        .navigationDestination(for: HomeDestination.self) { destination in
+                            HomeDestinationView(destination: destination)
+                        }
+                    #else
+                    DiscoverView()
+                    #endif
                 }
             } label: {
                 Label { Text(verbatim: "Обзор") } icon: { Image(systemName: "sparkles") }
@@ -206,27 +225,66 @@ struct MainTabView: View {
             guard let id   = note.userInfo?["artistId"]   as? String,
                   let name = note.userInfo?["artistName"] as? String else { return }
             let coverArtId = note.userInfo?["coverArtId"] as? String
-            showingFullPlayer = false
-            selectedTab = .home
-            homePath.append(HomeDestination.artistById(id: id, name: name, coverArtId: coverArtId))
+            openFromPlayer(HomeDestination.artistById(id: id, name: name, coverArtId: coverArtId))
         }
         .onReceive(NotificationCenter.default.publisher(for: .cassetteNavigateToAlbum)) { note in
             guard let id   = note.userInfo?["albumId"]   as? String,
                   let name = note.userInfo?["albumName"] as? String else { return }
             let coverArtId = note.userInfo?["coverArtId"] as? String
-            showingFullPlayer = false
-            selectedTab = .home
-            homePath.append(HomeDestination.albumById(id: id, name: name, subtitle: note.userInfo?["artist"] as? String ?? "",
-                                                      coverArtId: coverArtId, hasZoomSource: false))
+            openFromPlayer(HomeDestination.albumById(id: id, name: name, subtitle: note.userInfo?["artist"] as? String ?? "",
+                                                     coverArtId: coverArtId, hasZoomSource: false))
         }
         .onReceive(NotificationCenter.default.publisher(for: .cassetteNavigateToPlaylist)) { note in
             guard let id   = note.userInfo?["playlistId"] as? String,
                   let name = note.userInfo?["name"]       as? String else { return }
             let coverArtId = note.userInfo?["coverArtId"] as? String
-            showingFullPlayer = false
-            selectedTab = .home
-            homePath.append(HomeDestination.playlistById(id: id, name: name, coverArtId: coverArtId, hasZoomSource: false))
+            openFromPlayer(HomeDestination.playlistById(id: id, name: name, coverArtId: coverArtId, hasZoomSource: false))
         }
+    }
+
+    // MARK: - Переходы из плеера
+
+    private var waveHasStack: Bool {
+        #if os(iOS)
+        !Self.usesSidebarLayout
+        #else
+        false
+        #endif
+    }
+
+    /// Плеер закрывается, экран ложится в стек вкладки, на которой стоял человек.
+    private func openFromPlayer(_ destination: HomeDestination) {
+        showingFullPlayer = false
+        let tab = Self.linkTab(from: selectedTab, waveHasStack: waveHasStack)
+        selectedTab = tab
+        Self.push(destination, onto: &path(for: tab).wrappedValue, last: &lastPlayerLink)
+    }
+
+    private func path(for tab: AppTab) -> Binding<NavigationPath> {
+        switch tab {
+        case .wave: $wavePath
+        case .discover: $discoverPath
+        case .search: $searchPath
+        default: $homePath
+        }
+    }
+
+    /// Вкладка, в чей стек ложится экран из плеера: текущая; без своего стека (Волна на iPad и маке,
+    /// медиатека iPad) на Главную.
+    static func linkTab(from selected: AppTab, waveHasStack: Bool) -> AppTab {
+        switch selected {
+        case .home, .discover, .search: selected
+        case .wave: waveHasStack ? .wave : .home
+        default: .home
+        }
+    }
+
+    /// Второй тап, пока плеер закрывается, приходит вторым уведомлением: тот же экран уже наверху
+    /// нетронутого стека, второй такой же не кладётся.
+    static func push(_ destination: HomeDestination, onto path: inout NavigationPath, last: inout PlayerLink?) {
+        if let last, last.destination == destination, last.pathAfter == path { return }
+        path.append(destination)
+        last = PlayerLink(destination: destination, pathAfter: path)
     }
 }
 
