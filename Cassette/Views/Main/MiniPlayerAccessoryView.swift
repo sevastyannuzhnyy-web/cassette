@@ -17,8 +17,12 @@ struct MiniPlayerAccessoryView: View {
     @State private var isAnimatingSwipe = false
     /// The bar has left after a swipe and comes back once the player has switched tracks.
     @State private var awaitingTrack = false
-    /// How the next song enters: a short push after a skip or the song's end, a long slide after a swipe.
-    @State private var change: TrackChange = .step
+    /// From a swipe's exit until the bar is back: the song swaps off screen, without its own transition.
+    @State private var barIsAway = false
+    /// A swipe sends the bar a full width away, so no edge of the old song stays in the capsule.
+    @State private var barWidth: CGFloat = 400
+    /// The cover on the bar. Switched only once the new image is at hand, so the new cover never enters empty.
+    @State private var shownCover: (id: String, image: PlatformImage?)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let swipeThreshold: CGFloat = 100
@@ -46,43 +50,46 @@ struct MiniPlayerAccessoryView: View {
     @ViewBuilder
     private func playerContent(_ playerState: PlayerState, isInline: Bool) -> some View {
         let isLiveStream = playerState.isLiveStream
-        let coverArtId = isLiveStream ? (playerState.currentRadio?.coverArt ?? "") : (playerState.currentTrack?.coverArtId ?? playerState.currentTrack?.id ?? "")
+        let coverArtId = coverId(of: playerState)
         let title = isLiveStream ? (playerState.currentRadio?.name ?? "") : (playerState.currentTrack.map { WavePicksText.clean($0.title) } ?? "")
         let artist: String? = isLiveStream ? String(localized: "Live Radio") : playerState.currentTrack?.artist
         let audioFormat: String? = isLiveStream ? nil : playerState.currentTrack?.audioFormat
         let isPlaying = playerState.playbackState == .playing
         let isAvailable = playerState.isPlaybackAvailable
-        let song = TrackChange.Song(tag: isLiveStream ? "radio-\(playerState.currentRadio?.id ?? "")"
-                                         : "\(playerState.currentIndex)-\(playerState.currentTrack?.id ?? "")",
-                                    transition: change.transition(reduceMotion: reduceMotion),
-                                    animation: change.animation(reduceMotion: reduceMotion))
+        let song = TrackChange(tag: isLiveStream ? "radio-\(playerState.currentRadio?.id ?? "")" : playerState.currentTrack?.id ?? "",
+                               barIsAway: barIsAway, reduceMotion: reduceMotion)
+        let cover = shownCover ?? (coverArtId, nil)
 
         Group {
             if isInline {
-                inlineBar(song: song, coverArtId: coverArtId, title: title, artist: artist, audioFormat: audioFormat, isPlaying: isPlaying, isAvailable: isAvailable, isLiveStream: isLiveStream)
+                inlineBar(song: song, cover: cover, title: title, artist: artist, audioFormat: audioFormat, isPlaying: isPlaying, isAvailable: isAvailable, isLiveStream: isLiveStream)
             } else {
-                expandedBar(playerState: playerState, song: song, coverArtId: coverArtId, title: title, artist: artist, audioFormat: audioFormat, isPlaying: isPlaying, isAvailable: isAvailable, isLiveStream: isLiveStream)
+                expandedBar(playerState: playerState, song: song, cover: cover, title: title, artist: artist, audioFormat: audioFormat, isPlaying: isPlaying, isAvailable: isAvailable, isLiveStream: isLiveStream)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .offset(x: dragOffset)
         .opacity(1.0 - min(Double(abs(dragOffset)) / 200.0, 0.4))
         .contentShape(Rectangle())
         .onTapGesture { showingFullPlayer = true }
         .gesture(isAvailable && !isLiveStream ? swipeSkipGesture : nil)
-        .onChange(of: playerState.currentTrack?.id) { _, _ in enterAfterSwipe() }
+        .onChange(of: playerState.currentTrack?.id) { _, _ in enterAfterSwipe(switched: true) }
         // The full player opens in the cover's colour from its first frame (WaveRoomPalette.initial), so the
         // colour is worked out here, from the thumb this bar already holds in RAM — no extra request.
         .task(id: coverArtId) {
+            let loaded = await loadCover(coverArtId)
+            guard !Task.isCancelled else { return }
+            shownCover = loaded
             guard !coverArtId.isEmpty, !isLiveStream, let colorExtractor, let artworkCache else { return }
             _ = await colorExtractor.resolveColor(for: coverArtId, artworkCache: artworkCache, tier: .thumb)
         }
     }
 
-    private func inlineBar(song: TrackChange.Song, coverArtId: String, title: String, artist: String?, audioFormat: String?, isPlaying: Bool, isAvailable: Bool, isLiveStream: Bool) -> some View {
+    private func inlineBar(song: TrackChange, cover: (id: String, image: PlatformImage?), title: String, artist: String?, audioFormat: String?, isPlaying: Bool, isAvailable: Bool, isLiveStream: Bool) -> some View {
         HStack(spacing: CassetteSpacing.m) {
-            CoverArtCard(id: coverArtId, size: 36)
+            CoverArtCard(id: cover.id, size: 36, initialImage: cover.image)
                 .opacity(isAvailable ? 1.0 : 0.5)
-                .changing(with: song)
+                .changing(with: song.cover(cover.id))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -117,7 +124,7 @@ struct MiniPlayerAccessoryView: View {
         .padding(.vertical, CassetteSpacing.s)
     }
 
-    private func expandedBar(playerState: PlayerState, song: TrackChange.Song, coverArtId: String, title: String, artist: String?, audioFormat: String?, isPlaying: Bool, isAvailable: Bool, isLiveStream: Bool) -> some View {
+    private func expandedBar(playerState: PlayerState, song: TrackChange, cover: (id: String, image: PlatformImage?), title: String, artist: String?, audioFormat: String?, isPlaying: Bool, isAvailable: Bool, isLiveStream: Bool) -> some View {
         // While the full player covers the mini bar, skip reading position — that read is what drives the
         // capsule's per-tick (500ms) re-render, and the capsule is off-screen so its value can't be seen.
         // The `||` short-circuits before touching playerState.position when showingFullPlayer is true.
@@ -126,9 +133,9 @@ struct MiniPlayerAccessoryView: View {
             : playerState.position / playerState.duration
         return VStack(spacing: 0) {
             HStack(alignment: .center, spacing: CassetteSpacing.m) {
-                CoverArtCard(id: coverArtId, size: 36)
+                CoverArtCard(id: cover.id, size: 36, initialImage: cover.image)
                     .opacity(isAvailable ? 1.0 : 0.5)
-                    .changing(with: song)
+                    .changing(with: song.cover(cover.id))
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -271,22 +278,33 @@ struct MiniPlayerAccessoryView: View {
             }
     }
 
+    private func coverId(of playerState: PlayerState) -> String {
+        playerState.isLiveStream ? (playerState.currentRadio?.coverArt ?? "")
+            : (playerState.currentTrack?.coverArtId ?? playerState.currentTrack?.id ?? "")
+    }
+
+    private func loadCover(_ id: String) async -> (id: String, image: PlatformImage?) {
+        (id, id.isEmpty ? nil : await artworkCache?.load(coverArtId: id, tier: .thumb))
+    }
+
     private func commitSwipe(goNext: Bool) {
         isAnimatingSwipe = true
         HapticFeedback.medium.trigger()
 
-        let exitOffset: CGFloat = goNext ? -300 : 300
+        let exitOffset = (goNext ? -1 : 1) * (barWidth + 16)
         // The track switches once the bar has left, and the bar comes back as soon as the player has
         // switched (before its stream starts); switching mid-slide cut the slide short.
         withAnimation(.easeIn(duration: 0.18)) {
             dragOffset = exitOffset
         } completion: {
-            change = goNext ? .swipedNext : .swipedPrevious
+            barIsAway = true
             awaitingTrack = true
             Task {
+                let before = container?.playerState.currentIndex
                 await skip(next: goNext)
-                // Nothing to switch to (end of queue, error): the same title comes back.
-                enterAfterSwipe()
+                // Nothing to switch to (end of queue, error): the same title comes back the way it went.
+                // The same song again (twice in a row in the queue) still counts as a switch.
+                enterAfterSwipe(switched: container?.playerState.currentIndex != before)
             }
         }
     }
@@ -301,18 +319,34 @@ struct MiniPlayerAccessoryView: View {
         }
     }
 
-    private func enterAfterSwipe() {
+    /// The new song comes in from the edge opposite to where the old one left; nothing switched, the same
+    /// song comes back the way it went.
+    private func enterAfterSwipe(switched: Bool) {
         guard awaitingTrack else { return }
         awaitingTrack = false
-        // The bar itself comes back in place; the new song slides in by its own transition (TrackChange).
-        var instant = Transaction()
-        instant.disablesAnimations = true
-        withTransaction(instant) { dragOffset = 0 }
-        isAnimatingSwipe = false
         Task {
-            // The swipe's slide-in has been chosen for this change; the next one is an ordinary step again.
-            try? await Task.sleep(for: .milliseconds(600))
-            change = .step
+            // The new cover goes in while the bar is away: put in mid-slide, it stood still while the bar moved.
+            if switched, let playerState = container?.playerState {
+                shownCover = await loadCover(coverId(of: playerState))
+            }
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            if reduceMotion {
+                withTransaction(instant) { dragOffset = 0 }
+                barIsAway = false
+                isAnimatingSwipe = false
+                return
+            }
+            withTransaction(instant) { dragOffset = switched ? -dragOffset : dragOffset }
+            // Next turn of the main loop: the jump to the far edge is drawn first, or the slide runs from the old side.
+            DispatchQueue.main.async {
+                withAnimation(.spring(duration: 0.38, bounce: 0)) {
+                    dragOffset = 0
+                } completion: {
+                    barIsAway = false
+                    isAnimatingSwipe = false
+                }
+            }
         }
     }
 
@@ -323,40 +357,47 @@ struct MiniPlayerAccessoryView: View {
     }
 }
 
-/// How the bar's cover and text change with the song. Tagged by song, so a skip, the song's end and a swipe
-/// all animate, whoever switched the track.
-private enum TrackChange {
-    case step, swipedNext, swipedPrevious
+/// How the bar's cover and text follow the song, whoever switched it: a skip, the song's end, the wave.
+private struct TrackChange {
+    let tag: String
+    let transition: AnyTransition
+    let animation: Animation?
 
-    struct Song {
-        let tag: String
-        let transition: AnyTransition
-        let animation: Animation
-    }
-
-    func transition(reduceMotion: Bool) -> AnyTransition {
-        if reduceMotion { return .opacity }
-        switch self {
-        case .step:
-            // The old song fades faster than the new one comes in, so the two titles don't read over each other.
-            return .asymmetric(insertion: .offset(x: 28).combined(with: .opacity),
-                               removal: .offset(x: -28).combined(with: .opacity).animation(.easeOut(duration: 0.14)))
-        case .swipedNext, .swipedPrevious:
-            // The old song has already left with the bar; the new one arrives from the opposite edge.
-            let from: CGFloat = self == .swipedNext ? 120 : -120
-            return .asymmetric(insertion: .offset(x: from).combined(with: .opacity),
-                               removal: .opacity.animation(.linear(duration: 0.01)))
+    init(tag: String, barIsAway: Bool, reduceMotion: Bool) {
+        self.tag = tag
+        if barIsAway {
+            // Swapped off screen at once: an animated swap kept the old song alive in the returning bar.
+            animation = nil
+            transition = .identity
+            return
+        }
+        animation = reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.36, bounce: 0)
+        if reduceMotion {
+            transition = .opacity
+        } else {
+            // The old song is almost gone before the new one shows, so the two titles never read over each other.
+            transition = .asymmetric(
+                insertion: .offset(x: 24).combined(with: .opacity)
+                    .animation(.spring(duration: 0.34, bounce: 0).delay(0.08)),
+                removal: .offset(x: -24).combined(with: .opacity).animation(.easeOut(duration: 0.1)))
         }
     }
 
-    func animation(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.38, bounce: 0)
+    /// The cover changes with its own id: the next song of the same album keeps it still.
+    func cover(_ id: String) -> TrackChange {
+        TrackChange(tag: id, transition: transition, animation: animation)
+    }
+
+    private init(tag: String, transition: AnyTransition, animation: Animation?) {
+        self.tag = tag
+        self.transition = transition
+        self.animation = animation
     }
 }
 
 private extension View {
     /// Old and new song overlap in place while one leaves and the other arrives.
-    func changing(with song: TrackChange.Song) -> some View {
+    func changing(with song: TrackChange) -> some View {
         ZStack(alignment: .leading) {
             self.id(song.tag).transition(song.transition)
         }
