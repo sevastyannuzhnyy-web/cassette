@@ -41,7 +41,8 @@ struct MainTabView: View {
     #endif
 
     private var hasTrack: Bool {
-        container?.playerState.currentTrack != nil || container?.playerState.isLiveStream == true
+        // Not currentTrack: reading it here rebuilt the accessory on every song change and cut its transition.
+        container?.playerState.hasNowPlaying == true
     }
 
     #if os(iOS)
