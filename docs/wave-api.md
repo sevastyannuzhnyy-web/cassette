@@ -23,7 +23,8 @@ Track    { id, title, artist, album, albumId, coverArt, duration, x, y,
            why: string }         // 1-2 фразы, только правдивые факты из данных
 MapAlbum { albumId, coverArt, artist, album, x, y, trackCount }
 Course   { x, y, label }        // label: «как обычно», «энергичнее», «что-то злое для зала»…
-Step     { id, x, y, reaction: "played" | "liked" | "skipped" | "disliked" }
+Step     { id, x, y, reaction: "played" | "liked" | "skipped" | "disliked" }   // y всегда число: у трека без
+                                 // анализа энергии берётся прежняя из истории или курса (null ронял разбор всей волны)
 State    { course: Course, isDefault: bool,   // true = «Как обычно»
            queue: [Track],                    // 1-й = играет/играть сейчас, дальше очередь (≥ 10)
            history: [Step],                   // сессия, старые первыми, до 50
@@ -33,7 +34,8 @@ State    { course: Course, isDefault: bool,   // true = «Как обычно»
 Tune     { flow, novelty }   // 0…1. flow: 0 = следующий как сейчас (сосед по звуку AudioMuse, энергия плавно),
                              // 1 = разнообразно (только курс и вкус); по умолчанию 0.3.
                              // novelty: доля нового в очереди, по умолчанию 0.2; курс x ≥ 0.7 или ≤ 0.3 её перекрывает;
-                             // при flow < 1 новое не на языке предыдущего трека уступает место библиотеке
+                             // при flow < 1 новое не на языке предыдущего трека уступает место библиотеке;
+                             // цепочка соседей держится у «дома» (звук начала волны), чтобы волна не уплывала шаг за шагом
 ```
 `coverArt` годится для Subsonic `getCoverArt`. `id` = id песни Navidrome, играется Subsonic `stream`.
 
