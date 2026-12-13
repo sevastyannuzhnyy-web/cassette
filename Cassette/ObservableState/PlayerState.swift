@@ -13,7 +13,7 @@ import SwiftSonic
 @Observable
 @MainActor
 final class PlayerState {
-    var currentTrack: DisplayableSong?
+    var currentTrack: DisplayableSong? { didSet { syncHasNowPlaying() } }
     var queue: [DisplayableSong] = []
     var currentIndex: Int = 0
     var playbackState: PlaybackState = .idle
@@ -29,7 +29,11 @@ final class PlayerState {
     var isPlaybackAvailable: Bool = true
     /// Non-nil when the player is in live stream mode (radio playback).
     /// Mutually exclusive with active queue playback: starting play(tracks:) clears this to nil.
-    var currentRadio: InternetRadioStation?
+    var currentRadio: InternetRadioStation? { didSet { syncHasNowPlaying() } }
+    /// A song or radio is loaded. Stored apart from `currentTrack` and changed only on presence, so a
+    /// view that needs just that (the tab bar accessory host) isn't rebuilt on every song change.
+    private(set) var hasNowPlaying = false
+    private func syncHasNowPlaying() { hasNowPlaying = currentTrack != nil || currentRadio != nil }
     /// True when a radio is the current playback source. Equivalent to currentRadio != nil.
     var isLiveStream: Bool { currentRadio != nil }
     /// True when the current playback session was started via Smart Shuffle.
