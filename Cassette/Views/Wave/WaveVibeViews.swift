@@ -1,10 +1,10 @@
 import SwiftUI
 
 #if os(iOS)
-/// Как вайбы стоят на «Что включить?», пока Сева не выбрал один вид: полка обложек, капсулы или кнопка
-/// с листом. Аргумент запуска `-wave.vibeEntry chips|button` для снимков вариантов.
+/// Как вайбы стоят на «Что включить?», пока Сева не выбрал один вид: полка обложек или капсулы.
+/// Аргумент запуска `-wave.vibeEntry chips` для снимков варианта.
 enum WaveVibeEntry: String {
-    case shelf, chips, button
+    case shelf, chips
 
     static var current: WaveVibeEntry {
         UserDefaults.standard.string(forKey: "wave.vibeEntry").flatMap(WaveVibeEntry.init) ?? .shelf
@@ -74,11 +74,16 @@ struct WaveVibeCard: View {
                     Text(verbatim: vibe.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(isCurrent ? CassetteColors.accent : .primary)
-                        .lineLimit(1)
-                    Text(verbatim: vibe.artists.joined(separator: ", "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                    // Столько исполнителей, сколько влезает целиком: обрезанное имя ни о чём не говорит.
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(Array(stride(from: vibe.artists.count, through: 1, by: -1)), id: \.self) { n in
+                            Text(verbatim: vibe.artists.prefix(n).joined(separator: ", ")).fixedSize()
+                        }
+                        Text(verbatim: vibe.artists.first ?? "").lineLimit(2)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 .frame(width: size, alignment: .leading)
             }
@@ -138,7 +143,7 @@ struct WaveVibeChips: View {
                             Text(verbatim: vibe.title).lineLimit(1)
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isCurrent ? CassetteColors.accentForeground : .primary)
+                        .foregroundStyle(isCurrent ? Color.white : Color.primary)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 36)
                         .background(isCurrent ? AnyShapeStyle(CassetteColors.accent) : AnyShapeStyle(CassetteColors.backgroundSecondary),
@@ -156,16 +161,19 @@ struct WaveVibeChips: View {
     }
 }
 
-/// Лист «Вайб»: все вайбы сеткой. Из плеера и из кнопки варианта C; тап включает и закрывает лист.
+/// Лист «Вайб» из плеера: все вайбы сеткой; тап включает и закрывает лист.
 struct WaveVibeSheet: View {
     let model: WaveModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var scaledSize: CGFloat = 160
 
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
-                let size = min(scaledSize, (geo.size.width - 16 * 2 - 16) / 2)
+                // На крупном шрифте одна колонка: в две название и исполнители не помещаются.
+                let columns: CGFloat = typeSize.isAccessibilitySize ? 1 : 2
+                let size = min(scaledSize, (geo.size.width - 16 * 2 - 16 * (columns - 1)) / columns)
                 ScrollView {
                     if model.vibes.isEmpty {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 200)

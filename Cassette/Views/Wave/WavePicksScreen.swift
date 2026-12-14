@@ -28,7 +28,7 @@ private struct WavePicksWired: View {
     @Environment(ArtworkImageCache.self) private var artworkImageCache
 
     private enum Sheet: Identifiable {
-        case ask, course, vibe
+        case ask, course
         var id: Self { self }
     }
 
@@ -92,11 +92,7 @@ private struct WavePicksWired: View {
             }
         }
         .sheet(item: $sheet) { sheet in
-            if sheet == .vibe {
-                WaveVibeSheet(model: model)
-            } else {
-                WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
-            }
+            WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
         }
         .sheet(item: $songToAddToPlaylist) { song in
             AddToPlaylistSheet(song: song)
@@ -125,12 +121,10 @@ private struct WavePicksWired: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CassetteSpacing.s) {
                     askButton(inRow: true)
-                    if showsVibeButton { vibeButton(fullWidth: false) }
                     courseButton(fullWidth: false)
                 }
                 VStack(spacing: CassetteSpacing.s) {
                     askButton(inRow: false)
-                    if showsVibeButton { vibeButton(fullWidth: true) }
                     courseButton(fullWidth: true)
                 }
             }
@@ -174,39 +168,19 @@ private struct WavePicksWired: View {
     private var vibeEntry: WaveVibeEntry { WaveVibeEntry.current }
     /// Подборка из телефона: вайбы знает только сервер, их не показываем.
     private var showsVibes: Bool { model.picksFallback == nil && !model.vibes.isEmpty }
-    private var showsVibeButton: Bool { vibeEntry == .button && showsVibes }
 
     @ViewBuilder
     private var vibeRow: some View {
-        if showsVibes, vibeEntry != .button {
+        if showsVibes {
             Group {
                 switch vibeEntry {
                 case .shelf: WaveVibeShelf(model: model)
-                default: WaveVibeChips(model: model)
+                case .chips: WaveVibeChips(model: model)
                 }
             }
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: CassetteSpacing.xs, leading: 0, bottom: CassetteSpacing.m, trailing: 0))
         }
-    }
-
-    private func vibeButton(fullWidth: Bool) -> some View {
-        Button { sheet = .vibe } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "square.grid.2x2")
-                Text(verbatim: model.isPlayingWave ? (model.state?.vibe?.title ?? "Вайб") : "Вайб")
-            }
-                .fontWeight(.semibold)
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(maxWidth: fullWidth ? .infinity : nil, alignment: .leading)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(CassetteColors.backgroundSecondary, in: pillShape)
-                .contentShape(pillShape)
-        }
-        .accessibilityHint(Text(verbatim: "Металл, пабный рок, электроника и другие"))
     }
 
     private func courseButton(fullWidth: Bool) -> some View {
