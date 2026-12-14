@@ -219,6 +219,8 @@ final class WaveServerStub {
     var songs: [String: (artist: String, title: String)] = [:]
     /// Ответ GET /hidden.
     var hiddenList = WaveHiddenList(songs: [], artists: [])
+    /// Выбранный вайб (POST /vibe): голова очереди его первый трек t30.
+    private var vibe: WaveVibeRef?
 
     var events: [String] { lock.withLock { log } }
     var queueIds: [String] { lock.withLock { ids } }
@@ -250,6 +252,19 @@ final class WaveServerStub {
                 log.append("seed:\(id)")
                 if let index = catalog.firstIndex(of: id) { head = index }
                 tailOverride = nil
+                vibe = nil
+            case "vibes":
+                log.append("vibes")
+                return WaveAPIFixtures.ok(WaveVibes(vibes: [
+                    WaveVibe(id: "metal", title: "Металл", count: 448, artists: ["Metallica"], covers: ["c1"]),
+                    WaveVibe(id: "pubrock", title: "Пабный рок", count: 601, artists: ["Eagles"], covers: []),
+                ], current: vibe?.id))
+            case "vibe":
+                let id = body["id"] ?? ""
+                log.append("vibe:\(id)")
+                head = 29
+                tailOverride = nil
+                vibe = WaveVibeRef(id: id, title: id == "metal" ? "Металл" : id)
             case "nudge": courseY += 0.15
             case "course": courseY = Double(body["y"] ?? "") ?? courseY
             case "reset": courseY = 0.5
@@ -284,7 +299,7 @@ final class WaveServerStub {
                 } ?? t
             }
             let state = WaveState(course: base.course, isDefault: base.isDefault, queue: queue, history: base.history,
-                                  answer: base.answer, answerTrackIds: base.answerTrackIds, tune: tune)
+                                  answer: base.answer, answerTrackIds: base.answerTrackIds, tune: tune, vibe: vibe)
             return WaveAPIFixtures.ok(state)
         }
     }
@@ -405,6 +420,60 @@ struct WaveModelTests {
         gate.open()
         await play.value
         #expect(h.model.pendingCourse == nil)
+    }
+
+    @Test("вайб: тап включает его первый трек сразу, волна помнит вайб")
+    func playVibeFromIdle() async {
+        let h = makeHarness()
+        await h.model.loadVibes()
+        #expect(h.model.vibes.map(\.id) == ["metal", "pubrock"])
+
+        await h.model.play(vibe: h.model.vibes[0])
+        await settle(h)
+
+        #expect(h.player.playCalls.first?.first == "t30")
+        #expect(h.player.state.currentTrack?.id == "t30")
+        #expect(h.model.isPlayingWave)
+        #expect(h.model.phase == .ready)
+        #expect(h.model.state?.vibe?.id == "metal")
+        #expect(h.model.currentVibeId == "metal")
+        #expect(h.server.events.contains("vibe:metal"))
+        #expect(h.server.events.contains("started:t30"))
+        #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("вайб: до ответа подпись и ожидание на нём, второй тап не шлёт второй /vibe")
+    func playVibePendingUntilReply() async {
+        let h = makeHarness()
+        await h.model.loadVibes()
+        let gate = h.server.gate("vibe")
+
+        let play = Task { await h.model.play(vibe: h.model.vibes[0]) }
+        await gate.arrived()
+        #expect(h.model.pendingVibeId == "metal")
+        #expect(h.model.currentVibeId == "metal")
+        #expect(h.model.pendingCourse?.label == "Металл")
+        await h.model.play(vibe: h.model.vibes[1])
+
+        gate.open()
+        await play.value
+        #expect(h.model.pendingVibeId == nil)
+        #expect(h.model.pendingCourse == nil)
+        #expect(h.server.events.filter { $0.hasPrefix("vibe:") } == ["vibe:metal"])
+    }
+
+    @Test("вайб: сервер не включил — тост, плеер не трогаем, ожидание снято")
+    func playVibeFailure() async {
+        let h = makeHarness()
+        await h.model.loadVibes()
+        h.server.setFailure(.init(status: 400, body: Data(#"{"error": "id: в этом вайбе нечего играть"}"#.utf8)))
+
+        await h.model.play(vibe: h.model.vibes[0])
+
+        #expect(h.player.playCalls.isEmpty)
+        #expect(!h.model.isPlayingWave)
+        #expect(h.model.pendingVibeId == nil)
+        #expect(h.toast.current?.message == "Не удалось включить «Металл»")
     }
 
     @Test("тап по треку подборки посреди волны: волна не выключается, очередь от нового трека")

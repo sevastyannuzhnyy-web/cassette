@@ -42,6 +42,12 @@ final class WaveModel {
     /// Растёт с каждым новым списком: экран открывает его с первой строки.
     private(set) var picksRevision = 0
     @ObservationIgnored private var picksLoadedAt: Date?
+    /// Вайбы библиотеки (GET /vibes) для ряда на «Что включить?» и листа «Вайб»; пусто — ряда нет.
+    private(set) var vibes: [WaveVibe] = []
+    /// Вайб, который включается (ждём /vibe): его плитка показывает ожидание, повторный тап не шлёт второй.
+    private(set) var pendingVibeId: String?
+    /// Выбранный вайб волны: ждём ответа — тот, что включается, иначе из state.
+    var currentVibeId: String? { pendingVibeId ?? state?.vibe?.id }
     /// Всё, что играет без сервера, пока подборка из телефона: из него очередь после тапа.
     @ObservationIgnored private var deviceSongs: [WaveDeviceSong] = []
     /// Вернулся через столько: подборка уже про другое время.
@@ -900,6 +906,40 @@ final class WaveModel {
         // Подпись «от «…»» сразу, как у сервера: до ответа /seed висела бы подпись прошлого курса.
         await steer(PendingCourse(label: "от «\(pick.track.title)»", nudge: nil), alone: true) {
             try await $0.seed(trackId: pick.id)
+        }
+    }
+
+    /// Вайбы заново: после дизлайков заглушённый стиль пропадает. Ошибка не мешает подборке: ряд остаётся прежним.
+    func loadVibes() async {
+        guard let client else { return }
+        do {
+            vibes = try await client.vibes().vibes
+        } catch {
+            Logger.wave.error("Wave vibes failed: \(WaveLog.describe(error), privacy: .public)")
+        }
+    }
+
+    /// Тап по вайбу: волна уходит в него (POST /vibe), его первый трек играет сразу, дальше только этот вайб.
+    func play(vibe: WaveVibe) async {
+        guard let client, pendingVibeId == nil else { return }
+        commitPendingDislike()
+        epoch += 1
+        let startEpoch = epoch
+        pendingVibeId = vibe.id
+        pendingCourse = PendingCourse(label: vibe.title, nudge: nil)
+        defer {
+            pendingVibeId = nil
+            if pendingCourse?.label == vibe.title { pendingCourse = nil }
+        }
+        do {
+            let fresh = try await client.vibe(id: vibe.id)
+            guard startEpoch == epoch else { return }   // за это время включили другое
+            setState(fresh)
+            try await playWave(fresh.queue.filter { !hiddenOrRepeatIds.contains($0.id) })
+            phase = .ready
+        } catch {
+            Logger.wave.error("Wave vibe failed: \(WaveLog.describe(error), privacy: .public)")
+            if startEpoch == epoch { toast?.showError("Не удалось включить «\(vibe.title)»") }
         }
     }
 
