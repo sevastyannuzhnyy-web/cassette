@@ -70,7 +70,7 @@
     },
     {
       "rule": "offscreen",
-      "screen": "full-player-vibe-sheet*",
+      "screen": "full-player-vibe*",
       "a": "^Image ''$",
       "reason": "под листом «Вайб» размытая обложка-фон плеера, она нарочно больше экрана"
     },
@@ -114,6 +114,13 @@
       "a": "^Image 'dial.medium'$",
       "b": "^StaticText ",
       "reason": "значок курса по центру двух строк (вайб и «Дальше»), не первой"
+    },
+    {
+      "rule": "row",
+      "screen": "full-player-vibe*",
+      "a": "^Image ''$",
+      "b": "^StaticText ",
+      "reason": "лист «Вайб» на крупном шрифте строками: мозаика по центру блока «название + исполнители», не первой строки"
     }
   ],
   "truncation": {
