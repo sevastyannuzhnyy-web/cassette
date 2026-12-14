@@ -86,6 +86,7 @@ struct SearchView: View {
     @Binding var path: NavigationPath
     @Environment(\.appContainer) private var container
     @State private var viewModel: SearchViewModel?
+    @State private var fetchModel: SongFetchModel?
     @State private var songToAddToPlaylist: DisplayableSong?
 
     init(searchQuery: Binding<String>, path: Binding<NavigationPath>) {
@@ -107,12 +108,6 @@ struct SearchView: View {
                 SearchHistoryListView(
                     serverId: serverId,
                     path: $path
-                )
-            } else if let vm = viewModel, vm.display == .empty {
-                EmptyStateView(
-                    systemImage: "magnifyingglass",
-                    title: "No results",
-                    subtitle: "Try a different search term."
                 )
             } else {
                 List {
@@ -219,6 +214,9 @@ struct SearchView: View {
             if viewModel == nil, let state = container?.serverState {
                 viewModel = SearchViewModel(libraryService: svc, serverState: state)
             }
+            if fetchModel == nil, let container {
+                fetchModel = Self.makeFetchModel(container)
+            }
             Logger.ui.debug("[SEARCH-OPEN] SearchView.onAppear done — \(Int(Date().timeIntervalSince(t0) * 1000))ms — viewModel \(wasNil ? "created" : "already existed", privacy: .public)")
         }
         .task(id: SearchScopeKey(query: searchQuery, musicFolderId: container?.serverState.activeServer?.selectedMusicFolderId)) {
@@ -227,7 +225,9 @@ struct SearchView: View {
             // trigger a SwiftUI re-render while the search bar animation is in flight.
             let t0 = Date()
             Logger.ui.debug("[SEARCH-OPEN] task(id:searchQuery) fired — query='\(searchQuery, privacy: .public)'")
+            async let catalog: Void = fetchModel?.search(query: searchQuery) ?? ()
             await viewModel?.search(query: searchQuery)
+            await catalog
             Logger.ui.debug("[SEARCH-OPEN] task(id:searchQuery) done — \(Int(Date().timeIntervalSince(t0) * 1000))ms")
         }
         .sheet(item: $songToAddToPlaylist) { song in
@@ -274,9 +274,41 @@ struct SearchView: View {
             if let results = vm.searchResults {
                 resultsContent(results, refreshing: refreshing)
             }
-        case .idle, .empty:
+        case .empty:
+            catalogSection(libraryEmpty: true, hiddenSongIds: [])
+        case .idle:
             EmptyView()
         }
+    }
+
+    @ViewBuilder
+    private func catalogSection(libraryEmpty: Bool, hiddenSongIds: Set<String>) -> some View {
+        if let fetchModel {
+            CatalogSearchSection(model: fetchModel, libraryEmpty: libraryEmpty, hiddenSongIds: hiddenSongIds)
+        }
+    }
+
+    /// Новая песня играет одна: волна её ещё не знает (/seed ответил бы 400). Песня, что уже была в
+    /// библиотеке, играет как тап в результатах библиотеки: волна дальше идёт от неё.
+    private static func makeFetchModel(_ container: AppContainer) -> SongFetchModel {
+        let server = container.serverService
+        return SongFetchModel(
+            client: SongFetchClient(endpoint: { try await WaveEndpoint.live(server: server) }),
+            isOnline: { container.serverState.isOnline },
+            play: { song, inLibrary in
+                if inLibrary {
+                    await container.waveModel.play(song: song)
+                    return
+                }
+                do {
+                    try await container.playerService.play(tracks: [song], startIndex: 0)
+                } catch {
+                    Logger.player.error("[PLAYBACK] fetched song play failed: \(error, privacy: .public)")
+                    container.toastService.showError("Не удалось включить песню")
+                }
+            },
+            showError: { container.toastService.showError($0) }
+        )
     }
 
     /// While a newer query is in flight the previous results stay in place, dimmed, with a small
@@ -294,6 +326,7 @@ struct SearchView: View {
             dimmed: refreshing,
             spinner: refreshing && artists.isEmpty && albums.isEmpty
         )
+        catalogSection(libraryEmpty: false, hiddenSongIds: Set((results.song ?? []).map(\.id)))
     }
 
     @ViewBuilder
@@ -610,7 +643,7 @@ private struct SearchScopeKey: Hashable {
 
 /// A results section whose title scrolls away with its rows. A plain list pins section headers,
 /// and on iOS 26 the pinned header has no background, so it is drawn over the row under it.
-private struct SearchResultsSection<Content: View>: View {
+struct SearchResultsSection<Content: View>: View {
     let title: LocalizedStringKey
     /// The rows belong to an older query while a newer one is in flight.
     let dimmed: Bool
