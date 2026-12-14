@@ -165,21 +165,15 @@ private struct WavePicksWired: View {
 
     // MARK: - Вайбы
 
-    private var vibeEntry: WaveVibeEntry { WaveVibeEntry.current }
     /// Подборка из телефона: вайбы знает только сервер, их не показываем.
     private var showsVibes: Bool { model.picksFallback == nil && !model.vibes.isEmpty }
 
     @ViewBuilder
     private var vibeRow: some View {
         if showsVibes {
-            Group {
-                switch vibeEntry {
-                case .shelf: WaveVibeShelf(model: model)
-                case .chips: WaveVibeChips(model: model)
-                }
-            }
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: CassetteSpacing.m, leading: 0, bottom: CassetteSpacing.l, trailing: 0))
+            WaveVibeShelf(model: model)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: CassetteSpacing.m, leading: 0, bottom: CassetteSpacing.l, trailing: 0))
         }
     }
 

@@ -1,16 +1,6 @@
 import SwiftUI
 
 #if os(iOS)
-/// Как вайбы стоят на «Что включить?», пока Сева не выбрал один вид: полка обложек или капсулы.
-/// Аргумент запуска `-wave.vibeEntry chips` для снимков варианта.
-enum WaveVibeEntry: String {
-    case shelf, chips
-
-    static var current: WaveVibeEntry {
-        UserDefaults.standard.string(forKey: "wave.vibeEntry").flatMap(WaveVibeEntry.init) ?? .shelf
-    }
-}
-
 /// Обложки вайба 2×2: его настоящая музыка вместо цветной плашки. Меньше четырёх — повторяются по кругу.
 struct WaveVibeMosaic: View {
     let covers: [String]
@@ -87,7 +77,10 @@ struct WaveVibeCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: horizontal ? .infinity : size, alignment: .leading)
+                // Ширина точная, не maxWidth: полка в горизонтальном ScrollView берёт высоту по идеальному
+                // размеру, и перенесённое на крупном шрифте имя («Iron / Maiden») срезалось до первого слова.
+                .frame(width: horizontal ? nil : size, alignment: .leading)
+                .frame(maxWidth: horizontal ? .infinity : nil, alignment: .leading)
             }
             .contentShape(Rectangle())
         }
@@ -98,7 +91,7 @@ struct WaveVibeCard: View {
     }
 }
 
-/// Вариант A: полка карточек вайбов поперёк экрана, тап = волна сразу в вайбе.
+/// Полка карточек вайбов поперёк «Что включить?», тап = волна сразу в вайбе.
 struct WaveVibeShelf: View {
     let model: WaveModel
     @ScaledMetric(relativeTo: .body) private var scaledSize: CGFloat = 104
@@ -123,43 +116,6 @@ struct WaveVibeShelf: View {
         guard model.pendingVibeId == nil else { return }
         HapticFeedback.light.trigger()
         Task { await model.play(vibe: vibe) }
-    }
-}
-
-/// Вариант B: капсулы с названиями, выбранная залита акцентом.
-struct WaveVibeChips: View {
-    let model: WaveModel
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(model.vibes) { vibe in
-                    let isCurrent = model.isPlayingWave && model.currentVibeId == vibe.id
-                    Button {
-                        guard model.pendingVibeId == nil else { return }
-                        HapticFeedback.light.trigger()
-                        Task { await model.play(vibe: vibe) }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if model.pendingVibeId == vibe.id { ProgressView().controlSize(.mini) }
-                            Text(verbatim: vibe.title).lineLimit(1)
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        // Выбранная тонирована, как tinted-кнопка: на сплошном акценте белый текст в тёмной теме 2.8:1.
-                        .foregroundStyle(isCurrent ? CassetteColors.accentForeground : Color.primary)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 36)
-                        .background(isCurrent ? CassetteColors.accentBackground : CassetteColors.backgroundSecondary, in: Capsule())
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isCurrent ? .isSelected : [])
-                    .accessibilityHint(Text(verbatim: "Включить волну в этом вайбе"))
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-        .scrollIndicators(.hidden)
     }
 }
 
