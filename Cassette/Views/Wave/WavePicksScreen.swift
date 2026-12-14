@@ -179,7 +179,7 @@ private struct WavePicksWired: View {
                 }
             }
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: CassetteSpacing.xs, leading: 0, bottom: CassetteSpacing.m, trailing: 0))
+            .listRowInsets(EdgeInsets(top: CassetteSpacing.m, leading: 0, bottom: CassetteSpacing.l, trailing: 0))
         }
     }
 
