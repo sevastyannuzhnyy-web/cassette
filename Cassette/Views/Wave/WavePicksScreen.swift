@@ -28,7 +28,7 @@ private struct WavePicksWired: View {
     @Environment(ArtworkImageCache.self) private var artworkImageCache
 
     private enum Sheet: Identifiable {
-        case ask, course
+        case ask, course, vibe
         var id: Self { self }
     }
 
@@ -43,6 +43,7 @@ private struct WavePicksWired: View {
             List {
                 subtitleRow.id(Self.topRowID)
                 steerRow
+                vibeRow
                 content
             }
             .onChange(of: model.picksRevision) { proxy.scrollTo(Self.topRowID, anchor: .top) }
@@ -69,9 +70,11 @@ private struct WavePicksWired: View {
         }
         .task {
             async let prepared: Void = model.prepare()
+            async let vibes: Void = model.loadVibes()
             // Подборка из телефона: возврат на экран снова спрашивает сервер, свою не перемешивает.
             if model.picks.isEmpty || model.picksFallback != nil { await reload(isAutoRetry: true) }
             await prepared
+            await vibes
         }
         // Новый пароль сохранён: подборка, не загрузившаяся со старым, грузится заново.
         .onChange(of: container.serverState.credentialsRevision) { Task { await reload(isAutoRetry: true) } }
@@ -89,7 +92,11 @@ private struct WavePicksWired: View {
             }
         }
         .sheet(item: $sheet) { sheet in
-            WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
+            if sheet == .vibe {
+                WaveVibeSheet(model: model)
+            } else {
+                WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
+            }
         }
         .sheet(item: $songToAddToPlaylist) { song in
             AddToPlaylistSheet(song: song)
@@ -118,10 +125,12 @@ private struct WavePicksWired: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CassetteSpacing.s) {
                     askButton(inRow: true)
+                    if showsVibeButton { vibeButton(fullWidth: false) }
                     courseButton(fullWidth: false)
                 }
                 VStack(spacing: CassetteSpacing.s) {
                     askButton(inRow: false)
+                    if showsVibeButton { vibeButton(fullWidth: true) }
                     courseButton(fullWidth: true)
                 }
             }
@@ -158,6 +167,46 @@ private struct WavePicksWired: View {
                 .contentShape(pillShape)
         }
         .accessibilityHint(Text(verbatim: "Описать, что хочется послушать"))
+    }
+
+    // MARK: - Вайбы
+
+    private var vibeEntry: WaveVibeEntry { WaveVibeEntry.current }
+    /// Подборка из телефона: вайбы знает только сервер, их не показываем.
+    private var showsVibes: Bool { model.picksFallback == nil && !model.vibes.isEmpty }
+    private var showsVibeButton: Bool { vibeEntry == .button && showsVibes }
+
+    @ViewBuilder
+    private var vibeRow: some View {
+        if showsVibes, vibeEntry != .button {
+            Group {
+                switch vibeEntry {
+                case .shelf: WaveVibeShelf(model: model)
+                default: WaveVibeChips(model: model)
+                }
+            }
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: CassetteSpacing.xs, leading: 0, bottom: CassetteSpacing.m, trailing: 0))
+        }
+    }
+
+    private func vibeButton(fullWidth: Bool) -> some View {
+        Button { sheet = .vibe } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "square.grid.2x2")
+                Text(verbatim: model.isPlayingWave ? (model.state?.vibe?.title ?? "Вайб") : "Вайб")
+            }
+                .fontWeight(.semibold)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(maxWidth: fullWidth ? .infinity : nil, alignment: .leading)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(CassetteColors.backgroundSecondary, in: pillShape)
+                .contentShape(pillShape)
+        }
+        .accessibilityHint(Text(verbatim: "Металл, пабный рок, электроника и другие"))
     }
 
     private func courseButton(fullWidth: Bool) -> some View {
@@ -377,7 +426,9 @@ private struct WavePicksWired: View {
 
     /// Новая подборка. Не пришла: старая с сервера остаётся (ошибка тостом), иначе подборка из телефона.
     private func reload(keepsShown: Bool = true, isAutoRetry: Bool = false) async {
+        async let vibes: Void = model.loadVibes()
         await model.loadPicks(device: { await deviceSongs() }, keepsShown: keepsShown, isAutoRetry: isAutoRetry)
+        await vibes
     }
 
     private func deviceSongs() async -> [WaveDeviceSong] {

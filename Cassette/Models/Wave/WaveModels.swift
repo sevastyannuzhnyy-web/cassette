@@ -55,6 +55,28 @@ struct WavePicks: Codable, Hashable, Sendable {
     let picks: [WavePick]
 }
 
+/// Вайб библиотеки (GET /vibes): «Металл», «Пабный рок»… Вайб трека = вайб его исполнителя.
+struct WaveVibe: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    let count: Int
+    /// Три главных исполнителя по любимому.
+    let artists: [String]
+    /// До 4 обложек разных исполнителей (Subsonic getCoverArt).
+    let covers: [String]
+}
+
+struct WaveVibes: Codable, Hashable, Sendable {
+    let vibes: [WaveVibe]
+    let current: String?
+}
+
+/// Выбранный вайб в `State`: волна держится в нём до другого вайба, трека или «Как обычно».
+struct WaveVibeRef: Codable, Hashable, Sendable {
+    let id: String
+    let title: String
+}
+
 struct WaveMapAlbum: Codable, Hashable, Identifiable, Sendable {
     var id: String { albumId }
     let albumId: String
@@ -109,6 +131,8 @@ struct WaveState: Codable, Hashable, Sendable {
     let answerTrackIds: [String]
     /// nil: сервер без ручек (до /tune), ползунков нет.
     var tune: WaveTune? = nil
+    /// nil: без вайба (или сервер до /vibe).
+    var vibe: WaveVibeRef? = nil
 }
 
 enum WaveNudge: String, Codable, Sendable { case up, down, left, right }

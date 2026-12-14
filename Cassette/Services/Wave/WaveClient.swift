@@ -161,6 +161,7 @@ final class WaveClient {
     private struct AskBody: Encodable { let text: String }
     private struct EventBody: Encodable { let id: String; let type: WaveEvent; var days: Int? }
     private struct SeedBody: Encodable { let id: String }
+    private struct VibeBody: Encodable { let id: String }
     private struct UnhideBody: Encodable { var id: String?; var artist: String? }
     private struct ErrorBody: Decodable { let error: String }
 
@@ -266,6 +267,18 @@ final class WaveClient {
     /// POST /seed: волна от выбранного трека, он первый в очереди.
     func seed(trackId: String) async throws -> WaveState {
         try await call("seed", body: SeedBody(id: trackId))
+    }
+
+    /// GET /vibes: вайбы библиотеки без заглушённых дизлайками.
+    func vibes() async throws -> WaveVibes {
+        let endpoint = try await resolveEndpoint()
+        let (data, _) = try await perform(try makeRequest(endpoint, "vibes", method: "GET"))
+        return try decode(WaveVibes.self, from: data)
+    }
+
+    /// POST /vibe: волна в вайб, его трек первый в очереди.
+    func vibe(id: String) async throws -> WaveState {
+        try await call("vibe", body: VibeBody(id: id))
     }
 
     // MARK: - Plumbing

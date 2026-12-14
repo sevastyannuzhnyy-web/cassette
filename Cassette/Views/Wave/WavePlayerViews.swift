@@ -136,7 +136,7 @@ struct WavePlayerTools: View {
     @State private var showsRoutePicker = false
 
     private enum Sheet: String, Identifiable {
-        case lyrics, queue
+        case lyrics, queue, vibe
         var id: String { rawValue }
     }
 
@@ -146,6 +146,11 @@ struct WavePlayerTools: View {
             HStack {
                 tool("quote.bubble", label: "Текст песни") { sheet = .lyrics }
                 Spacer()
+                // Смена вайба из плеера: металл, пабный рок… сразу, без возврата на «Что включить?».
+                if data.isWave, container != nil {
+                    tool("square.grid.2x2", label: "Вайб") { sheet = .vibe }
+                    Spacer()
+                }
                 if WaveBlockVariant.current == .b, data.isWave {
                     WaveCourseMenu(data: data, actions: actions, onOpen: openCourse) {
                         Image(systemName: "dial.medium")
@@ -190,6 +195,7 @@ struct WavePlayerTools: View {
                 case .lyrics: WaveLyricsSheet(player: player)
                 // Порядок волны задаёт сервер, у радио очереди нет: перемешивание и повтор только у остальных.
                 case .queue: WaveQueueSheet(player: player, showsModes: !data.isWave && !player.isLiveStream)
+                case .vibe: if let container { WaveVibeSheet(model: container.waveModel) }
                 }
             }
             // Текст песни белый, как в FullPlayerView: лист тёмный, в цвет комнаты, как «Курс волны».
