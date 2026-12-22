@@ -11,7 +11,7 @@ struct ServerFormView: View {
     var body: some View {
         Form {
             Section("Server") {
-                TextField("https://music.example.com", text: $viewModel.serverURL)
+                TextField("Server URL", text: $viewModel.serverURL, prompt: Text(verbatim: "https://music.example.com"))
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)

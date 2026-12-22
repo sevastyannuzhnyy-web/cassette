@@ -5898,26 +5898,6 @@
         }
       }
     },
-    "https://example.com/search?q=%s" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://example.com/search?q=%s"
-          }
-        }
-      }
-    },
-    "https://music.example.com" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://music.example.com"
-          }
-        }
-      }
-    },
     "iOS blocked the connection — use HTTPS or add an ATS exception in the app configuration." : {
       "localizations" : {
         "ru" : {

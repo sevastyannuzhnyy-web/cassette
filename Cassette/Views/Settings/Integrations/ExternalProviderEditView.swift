@@ -90,7 +90,7 @@ struct ExternalProviderEditView: View {
             }
 
             Section {
-                TextField("https://example.com/search?q=%s", text: $urlTemplate, axis: .vertical)
+                TextField("URL Template", text: $urlTemplate, prompt: Text(verbatim: "https://example.com/search?q=%s"), axis: .vertical)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
