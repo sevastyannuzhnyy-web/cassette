@@ -18,6 +18,7 @@ enum AddToPlaylistResult {
 final class AddToPlaylistViewModel {
     private(set) var playlists: [Playlist] = []
     private(set) var isLoading = false
+    private(set) var loadFailed = false
     private(set) var addingToPlaylistIds: Set<String> = []
 
     private let song: DisplayableSong
@@ -32,13 +33,16 @@ final class AddToPlaylistViewModel {
 
     func load() async {
         isLoading = true
+        loadFailed = false
         defer {
             isLoading = false
         }
+        if playlists.isEmpty { playlists = await playlistService.cachedPlaylists ?? [] }
         do {
             playlists = try await playlistService.listPlaylists()
         } catch {
             Logger.playlist.error("AddToPlaylistViewModel: failed to load playlists: \(error)")
+            loadFailed = true
         }
     }
 

@@ -44,6 +44,7 @@ final class WaveModel {
     @ObservationIgnored private var picksLoadedAt: Date?
     /// Вайбы библиотеки (GET /vibes) для ряда на «Что включить?» и листа «Вайб»; пусто — ряда нет.
     private(set) var vibes: [WaveVibe] = []
+    private(set) var vibesFailed = false
     /// Вайб, который включается (ждём /vibe): его плитка показывает ожидание, повторный тап не шлёт второй.
     private(set) var pendingVibeId: String?
     /// Выбранный вайб волны: ждём ответа — тот, что включается, иначе из state.
@@ -914,7 +915,9 @@ final class WaveModel {
         guard let client else { return }
         do {
             vibes = try await client.vibes().vibes
+            vibesFailed = false
         } catch {
+            vibesFailed = true
             Logger.wave.error("Wave vibes failed: \(WaveLog.describe(error), privacy: .public)")
         }
     }
@@ -1012,6 +1015,8 @@ final class WaveModel {
             await player.setAutoExtendSuspended(false)
             throw error
         }
+        // Повтор из альбома гонял бы волну по кругу, а выключить его в листе волны нечем.
+        await player.setRepeatMode(.off)
         seenQueue = player.state.queue.map(\.id)
         isPlayingWave = true
         let ps = player.state

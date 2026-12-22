@@ -61,4 +61,34 @@ nonisolated struct SharedPinnedItem: Codable, Hashable, Sendable {
     let subtitle: String?
     /// Filename relative to SharedStorage.coverArtCacheDirectory, nil if not cached yet.
     let coverArtFilename: String?
+
+    /// Ссылка плитки виджета: `cassette://open/<kind>?id=&title=&subtitle=&cover=`.
+    var link: URL? {
+        var c = URLComponents()
+        c.scheme = "cassette"
+        c.host = "open"
+        c.path = "/\(kind.rawValue)"
+        c.queryItems = [URLQueryItem(name: "id", value: id), URLQueryItem(name: "title", value: title)]
+            + (subtitle.map { [URLQueryItem(name: "subtitle", value: $0)] } ?? [])
+            + (coverArtFilename.map { [URLQueryItem(name: "cover", value: $0)] } ?? [])
+        return c.url
+    }
+
+    init(id: String, kind: Kind, title: String, subtitle: String?, coverArtFilename: String?) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+        self.coverArtFilename = coverArtFilename
+    }
+
+    /// nil для любой другой ссылки.
+    init?(link: URL) {
+        guard link.scheme == "cassette", link.host() == "open", let kind = Kind(rawValue: link.lastPathComponent),
+              let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        guard let id = value("id"), !id.isEmpty else { return nil }
+        self.init(id: id, kind: kind, title: value("title") ?? "", subtitle: value("subtitle"),
+                  coverArtFilename: value("cover"))
+    }
 }

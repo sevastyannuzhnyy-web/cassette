@@ -47,7 +47,7 @@ nonisolated enum BulkDownload {
             // Refill as each finishes, keeping at most `maxConcurrent` requests in flight.
             for await didSucceed in group {
                 if didSucceed { succeeded += 1 }
-                if let song = iterator.next() {
+                if !Task.isCancelled, let song = iterator.next() {
                     group.addTask { await attempt(song, serverId: serverId, using: service) }
                 }
             }

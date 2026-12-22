@@ -120,8 +120,12 @@ struct LyricsView: View {
                     : "arrow.up.arrow.down.circle")
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.8))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "Прокрутка за песней"))
+            .accessibilityValue(Text(verbatim: viewModel.autoScrollEnabled ? "Включена" : "Выключена"))
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 12)
@@ -168,6 +172,9 @@ struct LyricsView: View {
             Text(message)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button { Task { await viewModel.load() } } label: { Text(verbatim: "Повторить") }
+                .buttonStyle(.bordered)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)

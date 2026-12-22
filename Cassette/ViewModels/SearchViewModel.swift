@@ -39,10 +39,28 @@ final class SearchViewModel {
     var display: Display {
         if isOffline { return .offline }
         if searchError != nil { return .failed }
-        if let searchResults, Self.hasAnyResults(searchResults) { return .results(refreshing: isSearching) }
+        if let layout, !layout.isEmpty { return .results(refreshing: isSearching) }
         if isSearching { return .loading }
         return searchResults == nil ? .idle : .empty
     }
+
+    /// What the results on screen look like. Built from the query they answered, not the one being typed.
+    var layout: SearchLayout? {
+        searchResults.map {
+            SearchLayout(
+                query: resultsQuery,
+                songs: $0.song ?? [],
+                albums: $0.album ?? [],
+                artists: Self.visibleArtists(in: $0),
+                playlists: SearchLayout.matching(playlists, query: resultsQuery)
+            )
+        }
+    }
+
+    private(set) var resultsQuery = ""
+    /// The server has no playlist search: the whole list is fetched once per search and matched here.
+    private var playlists: [Playlist] = []
+    private(set) var playlistsTask: Task<Void, Never>?
 
     private let libraryService: any LibraryServiceProtocol
     private let serverState: ServerState
@@ -62,6 +80,7 @@ final class SearchViewModel {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else {
             // Cleared query: drop stale state immediately — no request, no debounce wait.
+            playlistsTask = nil
             searchResults = nil
             searchError = nil
             isSearching = false
@@ -83,11 +102,13 @@ final class SearchViewModel {
             // Spinner reflects the actual in-flight request, not the debounce wait.
             isSearching = true
             searchError = nil
+            if playlistsTask == nil { loadPlaylists() }
             defer { if call == generation { isSearching = false } }
             let results = try await libraryService.search(trimmed)
             // Superseded between response and assignment — let the newer query win.
             try Task.checkCancellation()
             guard call == generation else { return }
+            resultsQuery = trimmed
             searchResults = results
         } catch where Self.isCancellation(error) {
             // Superseded by a newer query — not a user-facing error.
@@ -99,13 +120,17 @@ final class SearchViewModel {
         }
     }
 
+    /// Never holds up the results: a late or failed answer only adds or leaves out the playlists section.
+    func loadPlaylists() {
+        playlistsTask = Task {
+            guard let loaded = try? await libraryService.playlists() else { return }
+            playlists = loaded
+        }
+    }
+
     /// Artists without albums are hidden: nothing to open.
     static func visibleArtists(in results: SearchResult3) -> [ArtistID3] {
         (results.artist ?? []).filter { ($0.albumCount ?? 0) > 0 }
-    }
-
-    static func hasAnyResults(_ results: SearchResult3) -> Bool {
-        !visibleArtists(in: results).isEmpty || !(results.album?.isEmpty ?? true) || !(results.song?.isEmpty ?? true)
     }
 
     /// True for task cancellation or a cancelled in-flight request — whether the

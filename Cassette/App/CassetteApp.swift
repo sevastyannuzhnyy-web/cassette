@@ -38,6 +38,13 @@ struct CassetteApp: App {
         #if os(iOS)
         // Marks each process start in the opt-in audio-session log, so a relaunch between two events is visible.
         AudioSessionLog.log("[APP] process start \(AudioSessionLog.environmentSummary())")
+        // Play on the widget can start the process with no window: then nobody builds the player but this.
+        // The container replaces this bridge with its own as soon as it exists.
+        NowPlayingBridge.performTogglePlayPause = {
+            guard let container = await AppContainer.launched() else { return }
+            await AppContainer.sessionRestored()
+            await container.playerService.togglePlayPause()
+        }
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: "app.cassette.wrapped.monthly-update",
             using: nil
@@ -116,9 +123,10 @@ struct CassetteApp: App {
             .tint(CassetteColors.accent)
             #if os(iOS)
             // Hidden switches for the opt-in audio-session log (cassette://diagnostics/audio-session/…).
-            // Any other URL is left alone, exactly as before this handler existed.
+            // Плитка виджета «Закреплённое» открывает свой альбом или плейлист. Any other URL is left alone.
             .onOpenURL { url in
-                AudioSessionDiagnosticsLinkHandler.handle(url)
+                if AudioSessionDiagnosticsLinkHandler.handle(url) { return }
+                if let item = SharedPinnedItem(link: url) { WidgetLink.open(item) }
             }
             #endif
             .onAppear {

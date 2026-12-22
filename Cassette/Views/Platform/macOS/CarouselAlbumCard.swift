@@ -40,7 +40,7 @@ struct CarouselAlbumCard: View {
                         if let loaded = try? await c.libraryService.album(id: album.id),
                            let songs = loaded.song, !songs.isEmpty {
                             let tracks = songs.map { DisplayableSong(from: $0, isDownloaded: false) }
-                            try? await c.playerService.play(tracks: tracks, startIndex: 0)
+                            await c.play(tracks)
                         }
                     }
                 } label: {

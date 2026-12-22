@@ -88,6 +88,7 @@ struct SearchView: View {
     @State private var viewModel: SearchViewModel?
     @State private var fetchModel: SongFetchModel?
     @State private var songToAddToPlaylist: DisplayableSong?
+    @State private var connectionChanges = 0
 
     init(searchQuery: Binding<String>, path: Binding<NavigationPath>) {
         self._searchQuery = searchQuery
@@ -177,6 +178,10 @@ struct SearchView: View {
                 #endif
             case .artistBestOf(let id, let name, let coverArtId):
                 ArtistBestOfView(artistId: id, artistName: name, coverArtId: coverArtId)
+            #if os(macOS)
+            case .playlist(let playlist):
+                PlaylistDetailMacOS(playlistId: playlist.id, name: playlist.name, coverArtId: playlist.coverArt)
+            #endif
             default:
                 // «К плейлисту» из плеера ложится и в стек поиска.
                 #if os(iOS)
@@ -185,6 +190,9 @@ struct SearchView: View {
                 EmptyView()
                 #endif
             }
+        }
+        .navigationDestination(for: SearchMoreTarget.self) { target in
+            SearchMoreView(target: target)
         }
         .navigationDestination(for: SearchHistoryNavTarget.self) { entry in
             switch entry.itemType {
@@ -219,7 +227,10 @@ struct SearchView: View {
             }
             Logger.ui.debug("[SEARCH-OPEN] SearchView.onAppear done — \(Int(Date().timeIntervalSince(t0) * 1000))ms — viewModel \(wasNil ? "created" : "already existed", privacy: .public)")
         }
-        .task(id: SearchScopeKey(query: searchQuery, musicFolderId: container?.serverState.activeServer?.selectedMusicFolderId)) {
+        // Сеть слушает дочерний вью: наблюдение isOnline прямо в этом body ломало навигацию.
+        .background { ConnectionProbe { connectionChanges += 1 } }
+        .task(id: SearchScopeKey(query: searchQuery, musicFolderId: container?.serverState.activeServer?.selectedMusicFolderId,
+                                 connectionChanges: connectionChanges)) {
             // [DIAG] Fires on every searchQuery change including the initial empty-string open.
             // search("") synchronously sets searchResults = nil on MainActor, which can
             // trigger a SwiftUI re-render while the search bar animation is in flight.
@@ -267,12 +278,13 @@ struct SearchView: View {
                 // downloads are the only thing we can still answer with.
                 LocalSearchResultsSection(
                     query: searchQuery.trimmingCharacters(in: .whitespaces),
+                    showsEmptyState: false,
                     onAddToPlaylist: { s in songToAddToPlaylist = s }
                 )
             }
         case .results(let refreshing):
-            if let results = vm.searchResults {
-                resultsContent(results, refreshing: refreshing)
+            if let layout = vm.layout {
+                resultsContent(layout, vm: vm, refreshing: refreshing)
             }
         case .empty:
             catalogSection(libraryEmpty: true, hiddenSongIds: [])
@@ -314,20 +326,57 @@ struct SearchView: View {
     /// While a newer query is in flight the previous results stay in place, dimmed, with a small
     /// spinner in the first section's title row: the list never blanks out between keystrokes.
     @ViewBuilder
-    private func resultsContent(_ results: SearchResult3, refreshing: Bool) -> some View {
-        let artists = SearchViewModel.visibleArtists(in: results)
-        let albums = results.album ?? []
-        artistResultsSection(artists, refreshing: refreshing, spinner: refreshing)
-        albumResultsSection(albums, refreshing: refreshing, spinner: refreshing && artists.isEmpty)
+    private func resultsContent(_ layout: SearchLayout, vm: SearchViewModel, refreshing: Bool) -> some View {
+        bestMatchSection(layout.best, refreshing: refreshing)
         SearchSongResultsSection(
-            songs: (results.song ?? []).map { DisplayableSong(from: $0) },
+            songs: layout.topSongs.map { DisplayableSong(from: $0) },
             onAddToPlaylist: { s in songToAddToPlaylist = s },
             playsWave: true,
             dimmed: refreshing,
-            spinner: refreshing && artists.isEmpty && albums.isEmpty
+            spinner: refreshing && layout.best == nil,
+            more: layout.hasMoreSongs ? SearchMoreTarget(query: vm.resultsQuery, kind: .songs) : nil
         )
-        catalogSection(libraryEmpty: false, hiddenSongIds: Set((results.song ?? []).map(\.id)))
+        albumResultsSection(
+            layout.topAlbums,
+            refreshing: refreshing,
+            spinner: refreshing && layout.best == nil && layout.songs.isEmpty,
+            more: layout.hasMoreAlbums ? SearchMoreTarget(query: vm.resultsQuery, kind: .albums) : nil
+        )
+        artistResultsSection(
+            layout.artists,
+            refreshing: refreshing,
+            spinner: refreshing && layout.best == nil && layout.songs.isEmpty && layout.albums.isEmpty
+        )
+        playlistResultsSection(layout.playlists, vm: vm, refreshing: refreshing)
+        catalogSection(libraryEmpty: false, hiddenSongIds: Set((vm.searchResults?.song ?? []).map(\.id)))
     }
+
+    @ViewBuilder
+    private func bestMatchSection(_ best: SearchLayout.Best?, refreshing: Bool) -> some View {
+        switch best {
+        case .artist(let artist):
+            SearchResultsSection(Self.bestMatchTitle, dimmed: refreshing, spinner: refreshing) {
+                NavigationLink(value: artist) { ArtistRow(artist: artist) }
+            }
+        case .album(let album):
+            SearchResultsSection(Self.bestMatchTitle, dimmed: refreshing, spinner: refreshing) {
+                NavigationLink(value: album) { SearchAlbumRow(album: album) }
+            }
+        case .song(let song):
+            SearchSongResultsSection(
+                title: Self.bestMatchTitle,
+                songs: [DisplayableSong(from: song)],
+                onAddToPlaylist: { s in songToAddToPlaylist = s },
+                playsWave: true,
+                dimmed: refreshing,
+                spinner: refreshing
+            )
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private static let bestMatchTitle: LocalizedStringKey = "Лучшее совпадение"
 
     @ViewBuilder
     private func artistResultsSection(_ artists: [ArtistID3], refreshing: Bool, spinner: Bool) -> some View {
@@ -343,20 +392,53 @@ struct SearchView: View {
     }
 
     @ViewBuilder
-    private func albumResultsSection(_ albums: [AlbumID3], refreshing: Bool, spinner: Bool) -> some View {
+    private func albumResultsSection(_ albums: [AlbumID3], refreshing: Bool, spinner: Bool, more: SearchMoreTarget?) -> some View {
         if !albums.isEmpty {
             SearchResultsSection("Albums", dimmed: refreshing, spinner: spinner) {
                 ForEach(albums) { album in
-                    NavigationLink(value: album) {
-                        AlbumRow(
-                            albumId: album.id,
-                            name: album.name,
-                            artist: album.artist,
-                            year: album.year,
-                            coverArtId: album.coverArt
-                        )
+                    NavigationLink(value: album) { SearchAlbumRow(album: album) }
+                }
+                if let more { SearchMoreLink(target: more) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func playlistResultsSection(_ playlists: [Playlist], vm: SearchViewModel, refreshing: Bool) -> some View {
+        if !playlists.isEmpty {
+            SearchResultsSection("Playlists", dimmed: refreshing) {
+                ForEach(playlists) { playlist in
+                    NavigationLink(value: HomeDestination.playlist(playlist)) {
+                        OnlinePlaylistRow(playlist: playlist, onActionCompleted: { vm.loadPlaylists() })
                     }
                 }
+            }
+        }
+    }
+
+    private struct SearchAlbumRow: View {
+        let album: AlbumID3
+
+        var body: some View {
+            AlbumRow(
+                albumId: album.id,
+                name: album.name,
+                artist: album.artist,
+                year: album.year,
+                coverArtId: album.coverArt
+            )
+        }
+    }
+
+    private struct SearchMoreLink: View {
+        let target: SearchMoreTarget
+
+        var body: some View {
+            NavigationLink(value: target) {
+                Text(target.kind == .songs ? "Все песни" : "Все альбомы")
+                    .font(.cassetteBody)
+                    .foregroundStyle(Color.cassetteAccent)
+                    .frame(minHeight: 44)
             }
         }
     }
@@ -368,6 +450,8 @@ struct SearchView: View {
 
     private struct LocalSearchResultsSection: View {
         let query: String
+        /// False under the "server unreachable" message: two empty states in a row say nothing more.
+        var showsEmptyState = true
         let onAddToPlaylist: (DisplayableSong) -> Void
 
         @Environment(\.appContainer) private var container
@@ -428,12 +512,14 @@ struct SearchView: View {
                 .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
                 .map { DisplayableSong(from: $0) }
             if songs.isEmpty && artists.isEmpty && albums.isEmpty {
-                EmptyStateView(
-                    systemImage: "wifi.slash",
-                    title: "No Downloaded Matches",
-                    subtitle: "Only downloaded music can be searched while offline."
-                )
-                .listRowSeparator(.hidden)
+                if showsEmptyState {
+                    EmptyStateView(
+                        systemImage: "wifi.slash",
+                        title: "No Downloaded Matches",
+                        subtitle: "Only downloaded music can be searched while offline."
+                    )
+                    .listRowSeparator(.hidden)
+                }
             } else {
                 if !artists.isEmpty {
                     SearchResultsSection("Artists") {
@@ -466,12 +552,15 @@ struct SearchView: View {
     // MARK: - Song results section (isolated to prevent @Query re-renders in SearchView body)
 
     private struct SearchSongResultsSection: View {
+        var title: LocalizedStringKey = "Songs"
         let songs: [DisplayableSong]
         let onAddToPlaylist: (DisplayableSong) -> Void
         /// Online: a tap plays that song alone and the wave continues from it, like a tap in «Что включить?».
         let playsWave: Bool
         var dimmed = false
         var spinner = false
+        /// «Все песни» under the rows, when the server has more than is shown.
+        var more: SearchMoreTarget?
 
         @Environment(\.appContainer) private var container
         @Query private var allFavorites: [FavoriteRecord]
@@ -482,7 +571,7 @@ struct SearchView: View {
 
         var body: some View {
             if !songs.isEmpty {
-                SearchResultsSection("Songs", dimmed: dimmed, spinner: spinner) {
+                SearchResultsSection(title, dimmed: dimmed, spinner: spinner) {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                         SongRow(
                             song: song,
@@ -498,14 +587,11 @@ struct SearchView: View {
                                     await container?.waveModel.play(song: song)
                                     return
                                 }
-                                do {
-                                    try await container?.playerService.play(tracks: songs, startIndex: index)
-                                } catch {
-                                    Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                                }
+                                await container?.play(songs, at: index)
                             }
                         }
                     }
+                    if let more { SearchMoreLink(target: more) }
                 }
             }
         }
@@ -639,6 +725,17 @@ struct SearchView: View {
 private struct SearchScopeKey: Hashable {
     let query: String
     let musicFolderId: String?
+    /// Сеть пропала или вернулась: тот же запрос ищется заново.
+    let connectionChanges: Int
+}
+
+private struct ConnectionProbe: View {
+    @Environment(\.appContainer) private var container
+    let onChange: () -> Void
+
+    var body: some View {
+        Color.clear.onChange(of: container?.serverState.isOnline) { onChange() }
+    }
 }
 
 /// A results section whose title scrolls away with its rows. A plain list pins section headers,

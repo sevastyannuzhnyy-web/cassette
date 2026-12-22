@@ -84,6 +84,8 @@ private final class ADDownloadStub: DownloadServiceProtocol {
     func isDownloadingAlbum(_ albumId: String) async -> Bool { false }
     func isDownloadingPlaylist(_ playlistId: String) async -> Bool { false }
     func cancelDownload(songId: String, serverId: UUID) async {}
+    func cancelAlbumDownload(_ albumId: String) async {}
+    func cancelPlaylistDownload(_ playlistId: String) async {}
     func remove(songId: String, serverId: UUID) async throws { throw URLError(.unknown) }
     func remove(albumId: String, serverId: UUID) async throws { throw URLError(.unknown) }
     func remove(playlistId: String, serverId: UUID) async throws { throw URLError(.unknown) }

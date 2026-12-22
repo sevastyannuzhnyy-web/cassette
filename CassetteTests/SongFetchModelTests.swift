@@ -176,6 +176,60 @@ private func track() throws -> CatalogTrack {
         #expect(cancelled.isSet)
     }
 
+    @Test("отмена до ответа сервера: загрузка отменяется на нём, когда приходит номер")
+    func cancelBeforeServerReplies() async throws {
+        let gate = WaveGate()
+        let cancelled = Flag()
+        let transport = WaveStubTransport { req in
+            if req.url?.path.hasSuffix("/cancel") == true { cancelled.set(); return json(job("cancelled")) }
+            if req.httpMethod == "POST" { await gate.pass(); return json(job("queued")) }
+            return json(job("ready", song: true))
+        }
+        let played = Played()
+        let model = makeModel(transport, played: played)
+        let t = try track()
+        model.tap(t)
+        await gate.arrived()
+        await model.cancel(t)
+        #expect(model.rows[t.id] == nil)
+
+        gate.open()
+        await model.pollTasks[t.id]?.value
+        #expect(cancelled.isSet)
+        #expect(model.rows[t.id] == nil)
+        #expect(played.songs.isEmpty)
+    }
+
+    @Test("отменил и сразу нажал снова: прежний опрос не стирает новую загрузку")
+    func tapAgainAfterCancel() async throws {
+        let gate = WaveGate()
+        let polls = Counter()
+        let checked = Flag()   // после проверки сервер отпускает и сломанную отмену
+        let transport = WaveStubTransport { req in
+            if req.url?.path.hasSuffix("/cancel") == true { return json(job("cancelled")) }
+            if req.httpMethod == "POST" { return json(job("queued")) }
+            let isOld = polls.next() == 0
+            await gate.pass()   // держит только первый опрос
+            return json(job(isOld || checked.isSet ? "cancelled" : "downloading"))
+        }
+        let model = makeModel(transport, played: Played())
+        let t = try track()
+        model.tap(t)
+        let old = model.pollTasks[t.id]
+        await gate.arrived()
+        await model.cancel(t)
+        model.tap(t)
+        while model.rows[t.id] != .downloading { await Task.yield() }
+
+        gate.open()
+        await old?.value
+
+        #expect(model.rows[t.id] == .downloading)
+        checked.set()
+        await model.cancel(t)
+        await model.pollTasks[t.id]?.value
+    }
+
     @Test func onlyLastTapPlays() async throws {
         let other = try JSONDecoder().decode(CatalogTrack.self, from: Data(trackJSON.replacingOccurrences(of: #""id":"42""#, with: #""id":"43""#).utf8))
         let transport = WaveStubTransport { req in

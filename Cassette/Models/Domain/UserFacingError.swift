@@ -111,6 +111,12 @@ nonisolated enum UserFacingError: LocalizedError, Identifiable, Sendable {
         }
     }
 
+    /// What to say when a song did not start.
+    static func playbackMessage(_ error: any Error) -> String {
+        if case CassetteError.offlineUnavailable = error { return "Нет сети, а эта песня не скачана." }
+        return from(error).displayMessage
+    }
+
     static func from(_ error: any Error) -> UserFacingError {
         if error is CancellationError { return .unexpected }
         if let sonic = error as? SwiftSonicError { return from(sonic) }
@@ -123,6 +129,8 @@ nonisolated enum UserFacingError: LocalizedError, Identifiable, Sendable {
                 return .downloadFailed
             case .connectionFailed, .serverNotConfigured, .serverNotFound:
                 return .serverUnreachable
+            case .credentialsRejected:
+                return .authenticationFailed
             default:
                 return .unexpected
             }

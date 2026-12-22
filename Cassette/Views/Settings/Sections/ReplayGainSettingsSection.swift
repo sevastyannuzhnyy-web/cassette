@@ -17,7 +17,7 @@ struct ReplayGainSettingsSection: View {
                 Label {
                     Text("Continue Across Devices")
                 } icon: {
-                    SettingsIcon(systemImage: "iphone.and.arrow.forward", color: .blue)
+                    SettingsIcon(systemImage: "iphone.and.arrow.forward")
                 }
             }
 
@@ -37,7 +37,7 @@ struct ReplayGainSettingsSection: View {
                             .foregroundStyle(.secondary)
                     }
                 } icon: {
-                    SettingsIcon(systemImage: "speaker.wave.3", color: .purple)
+                    SettingsIcon(systemImage: "speaker.wave.3")
                 }
             }
 
@@ -55,7 +55,7 @@ struct ReplayGainSettingsSection: View {
                     Label {
                         Text("Mode")
                     } icon: {
-                        SettingsIcon(systemImage: "music.note", color: .purple)
+                        SettingsIcon(systemImage: "music.note")
                     }
                 }
                 .pickerStyle(.menu)
@@ -75,7 +75,7 @@ struct ReplayGainSettingsSection: View {
                         Label {
                             Text("Pre-amp")
                         } icon: {
-                            SettingsIcon(systemImage: "slider.horizontal.3", color: .purple)
+                            SettingsIcon(systemImage: "slider.horizontal.3")
                         }
                         Spacer()
                         Text(preAmpLabel(rg?.preAmp ?? 0))
@@ -95,7 +95,7 @@ struct ReplayGainSettingsSection: View {
                     Label {
                         Text("Prevent clipping")
                     } icon: {
-                        SettingsIcon(systemImage: "waveform.path.ecg", color: .purple)
+                        SettingsIcon(systemImage: "waveform.path.ecg")
                     }
                 }
             }

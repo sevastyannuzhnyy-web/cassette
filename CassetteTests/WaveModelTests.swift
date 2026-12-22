@@ -93,7 +93,7 @@ final class WaveFakePlayer: PlayerServiceProtocol {
         }
     }
     func seek(to position: TimeInterval) async { state.position = position }
-    func setRepeatMode(_ mode: RepeatMode) async {}
+    func setRepeatMode(_ mode: RepeatMode) async { state.repeatMode = mode }
     func toggleShuffle() async {}
     /// Как PlayerService: «Включить следующим» сразу за играющей, «Добавить в очередь» в конец.
     func playNext(_ song: DisplayableSong) async { await playNext([song]) }
@@ -145,7 +145,7 @@ final class WaveFakeFavorites: FavoritesServiceProtocol {
 }
 
 /// Задерживает первый ответ до open(); arrived() ждёт, пока запрос дошёл до заглушки.
-final class WaveGate: @unchecked Sendable {
+nonisolated final class WaveGate: @unchecked Sendable {
     private let lock = NSLock()
     private var isOpen = false
     private var hasArrived = false
@@ -366,6 +366,16 @@ struct WaveModelTests {
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
     }
 
+    @Test("старт волны снимает повтор: со «одной песней» волна стояла бы на первой")
+    func startTurnsRepeatOff() async {
+        let h = makeHarness()
+        h.player.state.repeatMode = .one
+        await h.model.start()
+        await settle(h)
+
+        #expect(h.player.state.repeatMode == .off)
+    }
+
     @Test("одна песня под двумя id (Car-Man и Кар-Мэн) не играет следом и не стоит в «Дальше»")
     func sameSongUnderTwoIdsIsNotQueued() async throws {
         let h = makeHarness()
@@ -440,6 +450,20 @@ struct WaveModelTests {
         #expect(h.server.events.contains("vibe:metal"))
         #expect(h.server.events.contains("started:t30"))
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("вайбы не пришли: лист узнаёт об ошибке, повтор её снимает")
+    func vibesFailureIsShownAndCleared() async {
+        let h = makeHarness()
+        h.server.setFailure(.init(status: 502))
+        await h.model.loadVibes()
+        #expect(h.model.vibesFailed)
+        #expect(h.model.vibes.isEmpty)
+
+        h.server.setFailure(nil)
+        await h.model.loadVibes()
+        #expect(!h.model.vibesFailed)
+        #expect(!h.model.vibes.isEmpty)
     }
 
     @Test("вайб: до ответа подпись и ожидание на нём, второй тап не шлёт второй /vibe")

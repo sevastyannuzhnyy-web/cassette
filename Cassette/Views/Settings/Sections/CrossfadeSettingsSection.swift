@@ -35,7 +35,7 @@ struct CrossfadeSettingsSection: View {
                             .font(.body.weight(.medium))
                     }
                 } icon: {
-                    SettingsIcon(systemImage: "waveform.and.magnifyingglass", color: .teal)
+                    SettingsIcon(systemImage: "waveform.and.magnifyingglass")
                 }
             }
 
@@ -50,7 +50,7 @@ struct CrossfadeSettingsSection: View {
                     Label {
                         Text("Disable for gapless albums")
                     } icon: {
-                        SettingsIcon(systemImage: "music.note.list", color: .teal)
+                        SettingsIcon(systemImage: "music.note.list")
                     }
                 }
             }

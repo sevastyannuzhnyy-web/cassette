@@ -92,6 +92,16 @@ struct ArtworkFallbackTests {
         #expect(fixture.cache.cachedImage(for: "album") === hero)
     }
 
+    @Test("скачанный альбом без сети: цвет шапки берётся из файла загрузки, иначе обложки в шапке нет")
+    func offlineColorUsesDownloadedFile() async throws {
+        let fixture = try makeFixture()
+        defer { removeFixture(fixture) }
+        let id = "album-\(UUID().uuidString)"
+        await fixture.downloads.persistCover(imageData, forId: id)
+
+        #expect(await DominantColorExtractor().resolveColor(for: id, artworkCache: fixture.cache, tier: .thumb) != nil)
+    }
+
     @Test("a hero can use the grid file offline with an empty memory cache")
     func offlineHeroUsesGridFile() async throws {
         let fixture = try makeFixture()

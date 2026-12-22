@@ -249,6 +249,13 @@ final class CarPlayLibrary {
             showNowPlaying()
         } catch {
             log(error, what: "playback")
+            let ok = CPAlertAction(title: "Понятно", style: .cancel) { [interfaceController] _ in
+                interfaceController.dismissTemplate(animated: true, completion: nil)
+            }
+            interfaceController.presentTemplate(
+                CPAlertTemplate(titleVariants: [UserFacingError.playbackMessage(error)], actions: [ok]),
+                animated: true, completion: nil
+            )
         }
     }
 

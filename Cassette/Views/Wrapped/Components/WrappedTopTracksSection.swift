@@ -56,11 +56,7 @@ struct WrappedTopTracksSection: View {
                     replayGainBaseGain: nil,
                     replayGainFallbackGain: nil
                 )
-                do {
-                    try await container.playerService.play(tracks: [song], startIndex: 0)
-                } catch {
-                    Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                }
+                await container.play([song])
             }
         } label: {
             HStack(spacing: CassetteSpacing.m) {

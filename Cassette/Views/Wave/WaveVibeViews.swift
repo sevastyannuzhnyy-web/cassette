@@ -134,7 +134,15 @@ struct WaveVibeSheet: View {
                 let rows = typeSize.isAccessibilitySize
                 let size = rows ? 96 : min(scaledSize, (geo.size.width - 16 * 3) / 2)
                 ScrollView {
-                    if model.vibes.isEmpty {
+                    if model.vibes.isEmpty, model.vibesFailed {
+                        EmptyStateView(
+                            systemImage: "exclamationmark.triangle",
+                            title: "Вайбы не загрузились",
+                            subtitle: "Сервер не ответил.",
+                            action: .init(label: "Повторить") { Task { await model.loadVibes() } }
+                        )
+                        .frame(minHeight: 200)
+                    } else if model.vibes.isEmpty {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 200)
                     } else {
                         LazyVGrid(columns: rows ? [GridItem(.flexible(), alignment: .leading)]

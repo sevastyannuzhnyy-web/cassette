@@ -33,7 +33,7 @@ struct WaveSettingsSection: View {
             Label {
                 Text(verbatim: title(model))
             } icon: {
-                SettingsIcon(systemImage: "eye.slash", color: .gray)
+                SettingsIcon(systemImage: "eye.slash")
             }
         }
         #else

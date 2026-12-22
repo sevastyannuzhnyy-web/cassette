@@ -18,8 +18,15 @@ actor DownloadService: DownloadServiceProtocol {
     private var progressContinuation: AsyncStream<[DownloadProgress]>.Continuation?
     /// Keyed by "songId::serverId" to allow per-track cancellation.
     private var inFlightTasks: [String: Task<Void, Error>] = [:]
-    private var activeAlbumDownloads: Set<String> = []
-    private var activePlaylistDownloads: Set<String> = []
+    /// A running album or playlist download. Cancelling the task stops it from starting further songs.
+    private struct Batch {
+        let task: Task<Int, Never>
+        let songIds: [String]
+        let serverId: UUID
+    }
+
+    private var albumBatches: [String: Batch] = [:]
+    private var playlistBatches: [String: Batch] = [:]
     private let toastService: ToastService
     private let downloadSession: URLSession
     private let cacheSettings: CacheSettings
@@ -397,11 +404,14 @@ actor DownloadService: DownloadServiceProtocol {
         let key = taskKey(songId: song.id, serverId: serverId)
         // If already in-flight, do nothing — caller can observe progressStream.
         guard inFlightTasks[key] == nil else { return }
+        // A cancelled batch has already cancelled what was in flight; nothing may slip in after that.
+        try Task.checkCancellation()
 
         let task = Task<Void, Error> {
-            try await self._downloadSong(song, serverId: serverId, key: key)
+            try await self._downloadSong(song, serverId: serverId)
         }
         inFlightTasks[key] = task
+        defer { if inFlightTasks[key] == task { inFlightTasks[key] = nil } }
         do {
             try await task.value
         } catch {
@@ -413,9 +423,7 @@ actor DownloadService: DownloadServiceProtocol {
         }
     }
 
-    private func _downloadSong(_ song: Song, serverId: UUID, key: String) async throws {
-        defer { inFlightTasks.removeValue(forKey: key) }
-
+    private func _downloadSong(_ song: Song, serverId: UUID) async throws {
         let creds = try await serverService.activeCredentials()
         let authRevision = AuthGate.shared.revision
         let client = try await serverService.makeSwiftSonicClient()
@@ -558,44 +566,17 @@ actor DownloadService: DownloadServiceProtocol {
     // MARK: - Album download
 
     func download(album: AlbumID3, serverId: UUID) async throws {
-        guard let songs = album.song else { return }
-        activeAlbumDownloads.insert(album.id)
-        defer { activeAlbumDownloads.remove(album.id) }
+        guard let songs = album.song, albumBatches[album.id] == nil else { return }
+        let batch = startBatch(songs, serverId: serverId)
+        albumBatches[album.id] = batch
+        // Cancelled and asked for again: the entry belongs to the newer batch.
+        defer { if albumBatches[album.id]?.task == batch.task { albumBatches[album.id] = nil } }
         let total = songs.count
-        var succeeded = 0
-        let aid = album.id
-
-        let maxConcurrent = 3
-        await withTaskGroup(of: Bool.self) { group in
-            var iterator = songs.makeIterator()
-
-            for _ in 0..<maxConcurrent {
-                guard let song = iterator.next() else { break }
-                group.addTask {
-                    do {
-                        try await self.download(song: song, serverId: serverId)
-                        return true
-                    } catch {
-                        Logger.download.error("Failed song '\(song.id, privacy: .public)' in album '\(aid, privacy: .public)': \(error, privacy: .public)")
-                        return false
-                    }
-                }
-            }
-
-            for await didSucceed in group {
-                if didSucceed { succeeded += 1 }
-                if let song = iterator.next() {
-                    group.addTask {
-                        do {
-                            try await self.download(song: song, serverId: serverId)
-                            return true
-                        } catch {
-                            Logger.download.error("Failed song '\(song.id, privacy: .public)' in album '\(aid, privacy: .public)': \(error, privacy: .public)")
-                            return false
-                        }
-                    }
-                }
-            }
+        var succeeded = await batch.task.value
+        let isCancelled = batch.task.isCancelled
+        if isCancelled {
+            let onDisk = await downloadedSongIds(serverId: serverId)
+            succeeded = songs.count { onDisk.contains($0.id) }
         }
 
         var localCoverPath: String? = nil
@@ -626,7 +607,7 @@ actor DownloadService: DownloadServiceProtocol {
                 existing.totalTracksCount = totalTracks
                 existing.downloadedAt = Date()
                 if let coverPath { existing.localCoverArtPath = coverPath }
-            } else {
+            } else if !isCancelled || tracksSucceeded > 0 {
                 let record = DownloadedAlbum(
                     albumId: albumId,
                     serverId: serverId,
@@ -646,6 +627,7 @@ actor DownloadService: DownloadServiceProtocol {
             }
         }
         Logger.download.info("Album '\(album.id, privacy: .public)': \(succeeded)/\(total) tracks downloaded.")
+        if isCancelled { return }
         if succeeded == total {
             await toastService.showSuccess(String(localized: "\(album.name) downloaded"))
         } else {
@@ -658,37 +640,12 @@ actor DownloadService: DownloadServiceProtocol {
     func download(playlist: PlaylistWithSongs, serverId: UUID) async throws {
         let songs = playlist.entry ?? []
         let total = songs.count
-        let pid = playlist.id
-        activePlaylistDownloads.insert(playlist.id)
-        defer { activePlaylistDownloads.remove(playlist.id) }
-
-        let maxConcurrent = 3
-        await withTaskGroup(of: Void.self) { group in
-            var iterator = songs.makeIterator()
-
-            for _ in 0..<maxConcurrent {
-                guard let song = iterator.next() else { break }
-                group.addTask {
-                    do {
-                        try await self.download(song: song, serverId: serverId)
-                    } catch {
-                        Logger.download.error("Failed song '\(song.id, privacy: .public)' in playlist '\(pid, privacy: .public)': \(error, privacy: .public)")
-                    }
-                }
-            }
-
-            for await _ in group {
-                if let song = iterator.next() {
-                    group.addTask {
-                        do {
-                            try await self.download(song: song, serverId: serverId)
-                        } catch {
-                            Logger.download.error("Failed song '\(song.id, privacy: .public)' in playlist '\(pid, privacy: .public)': \(error, privacy: .public)")
-                        }
-                    }
-                }
-            }
-        }
+        guard playlistBatches[playlist.id] == nil else { return }
+        let batch = startBatch(songs, serverId: serverId)
+        playlistBatches[playlist.id] = batch
+        defer { if playlistBatches[playlist.id]?.task == batch.task { playlistBatches[playlist.id] = nil } }
+        _ = await batch.task.value
+        let isCancelled = batch.task.isCancelled
 
         let downloadedIds = await downloadedSongIds(serverId: serverId)
         let succeededIds = songs.filter { downloadedIds.contains($0.id) }.map(\.id)
@@ -723,7 +680,7 @@ actor DownloadService: DownloadServiceProtocol {
                 existing.downloadedAt = Date()
                 existing.songIds = ids
                 if let coverPath { existing.localCoverArtPath = coverPath }
-            } else {
+            } else if !isCancelled || tracksSucceeded > 0 {
                 let record = DownloadedPlaylist(
                     playlistId: playlistId,
                     serverId: serverId,
@@ -744,6 +701,7 @@ actor DownloadService: DownloadServiceProtocol {
             }
         }
         Logger.download.info("Playlist '\(playlist.id, privacy: .public)': \(tracksSucceeded)/\(total) tracks downloaded.")
+        if isCancelled { return }
         if tracksSucceeded == totalTracks {
             await toastService.showSuccess(String(localized: "\(playlist.name) downloaded"))
         } else {
@@ -756,11 +714,11 @@ actor DownloadService: DownloadServiceProtocol {
     }
 
     func isDownloadingAlbum(_ albumId: String) async -> Bool {
-        activeAlbumDownloads.contains(albumId)
+        albumBatches[albumId] != nil
     }
 
     func isDownloadingPlaylist(_ playlistId: String) async -> Bool {
-        activePlaylistDownloads.contains(playlistId)
+        playlistBatches[playlistId] != nil
     }
 
     // MARK: - Cancel
@@ -769,6 +727,25 @@ actor DownloadService: DownloadServiceProtocol {
         let key = taskKey(songId: songId, serverId: serverId)
         inFlightTasks[key]?.cancel()
         inFlightTasks.removeValue(forKey: key)
+    }
+
+    func cancelAlbumDownload(_ albumId: String) async {
+        await cancel(albumBatches.removeValue(forKey: albumId))
+    }
+
+    func cancelPlaylistDownload(_ playlistId: String) async {
+        await cancel(playlistBatches.removeValue(forKey: playlistId))
+    }
+
+    private func cancel(_ batch: Batch?) async {
+        guard let batch else { return }
+        batch.task.cancel()
+        for songId in batch.songIds { await cancelDownload(songId: songId, serverId: batch.serverId) }
+    }
+
+    private func startBatch(_ songs: [Song], serverId: UUID) -> Batch {
+        Batch(task: Task { await BulkDownload.run(songs, serverId: serverId, using: self) },
+              songIds: songs.map(\.id), serverId: serverId)
     }
 
     // MARK: - Remove

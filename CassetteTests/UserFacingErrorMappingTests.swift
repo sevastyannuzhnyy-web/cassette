@@ -70,6 +70,11 @@ struct UserFacingErrorMappingTests {
         #expect(try await mapped(subsonicCode: 40) == .authenticationFailed)
     }
 
+    @Test("пароль уже отвергнут, запрос не уходил: тоже «неверный пароль», а не «что-то не так»")
+    func rejectedCredentials() {
+        #expect(UserFacingError.from(CassetteError.credentialsRejected) == .authenticationFailed)
+    }
+
     @Test("code 60 — trial expired")
     func trialExpired() async throws {
         #expect(try await mapped(subsonicCode: 60) == .trialExpired)

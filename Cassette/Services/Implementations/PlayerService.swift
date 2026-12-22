@@ -33,6 +33,7 @@ actor PlayerService: PlayerServiceProtocol {
     private var crossfadeConfig = CrossfadeConfig(duration: 0, disableForGapless: true)
     private var nowPlayingService: (any NowPlayingServiceProtocol)?
     private var widgetSyncService: WidgetSyncService?
+    private(set) var widgetTask: Task<Void, Never>?
     private var replayGainService: ReplayGainService?
     private let toastService: ToastService
     private let statsService: StatsService
@@ -48,6 +49,8 @@ actor PlayerService: PlayerServiceProtocol {
     /// Pending seek + optional pause applied once the player first reaches `.playing`.
     /// Used for session restoration and end-of-queue rewind.
     private var pendingRestoreInfo: (seekTime: Double, pause: Bool)?
+    /// Where the song that has not started yet will start. Readable by tests.
+    var pendingStartPosition: Double? { pendingRestoreInfo?.seekTime }
     /// Source of the currently playing track; kept for repeat-one replay.
     private var currentSource: MediaSource?
     /// The queue Smart Shuffle replaced, kept so leaving the mode can put it back.
@@ -71,12 +74,14 @@ actor PlayerService: PlayerServiceProtocol {
     /// waiting for its `.ended`. Nothing reads either to decide playback behavior.
     private var diagnosticObservers: [NSObjectProtocol] = []
     private var diagnosticInterruptionOpen = false
+    /// The interruption stopped our sound, so its end may bring it back. A music already on pause stays there.
+    private var interruptedWhilePlaying = false
     #endif
 
     private var isHandlingEndOfTrack = false
-    /// True when playback stopped cleanly at the END of the queue (repeat off). `resume()` reads this to restart
-    /// from track 0 instead of replaying the last track (which would hit EOF and re-stop — the mini-loop).
-    /// Cleared by any real playback start (`play`).
+    /// True when playback stopped cleanly at the END of the queue (repeat off). `resume()` reads this to go to the
+    /// next track, or restart from track 0 when there is none, instead of replaying the last track (which would hit EOF and re-stop — the mini-loop).
+    /// Cleared by any real playback start (`play`) and by a seek.
     private var stoppedAtEndOfQueue = false
     /// True during the URL-resolution phase of session restore (prepareCurrentTrackForRestoration).
     /// Blocks handleEndOfTrack() and handleNetworkRestored() during that window.
@@ -90,9 +95,14 @@ actor PlayerService: PlayerServiceProtocol {
     /// Last saved volume from UserDefaults, defaulting to 0.7 when the key was never written.
     /// setVolume() never persists 0, so a missing key and an intentional-0 are indistinguishable
     /// here — using 0.7 as the initial default is correct.
+    /// iOS has no volume slider of its own: the hardware buttons rule, so the player stays at full.
     nonisolated static func persistedVolume() -> Float {
+        #if os(iOS)
+        return 1
+        #else
         guard UserDefaults.standard.object(forKey: "cassette.lastVolume") != nil else { return 0.7 }
         return Float(UserDefaults.standard.double(forKey: "cassette.lastVolume"))
+        #endif
     }
     nonisolated var restoredVolume: Float { Self.persistedVolume() }
     private var positionSaveTask: Task<Void, Never>?
@@ -133,7 +143,8 @@ actor PlayerService: PlayerServiceProtocol {
     /// Set while the Wave owns the queue tail: the wave server refills it, library extensions must not.
     /// Runtime only, the user's endless preference is untouched.
     private var isAutoExtendSuspended = false
-    private nonisolated static let autoExtendUserDefaultsKey = "cassette.player.autoExtendEnabled"
+    /// Endless mode was switched on by an Instant Mix, not by the listener: it ends with that mix.
+    private var isAutoExtendFromMix = false
 
     /// Wall-clock time when the current track first started (used as event timestamp). Nil before first track.
     private var trackPlayStartDate: Date?
@@ -154,6 +165,13 @@ actor PlayerService: PlayerServiceProtocol {
     private(set) var bufferingTask: Task<Void, Never>?
     /// Number of the newest engine state the wait has followed (see `handleAudioStateChanged`).
     private var lastEngineChange = 0
+    /// The song started last has been heard. Until then a pause and play start it over.
+    private var hasSounded = false
+    /// How long a song's start may stay silent before each new attempt; after the last one it stops.
+    /// The engine swallows a failed first request, so without this a start in a dead zone waits forever.
+    private let startRetryDelays: [Duration]
+    /// Watches the start of a song until its sound. Readable by tests.
+    private(set) var startWatchdogTask: Task<Void, Never>?
 
     init(
         state: PlayerState,
@@ -170,9 +188,11 @@ actor PlayerService: PlayerServiceProtocol {
         toastService: ToastService,
         statsService: StatsService,
         listenBrainzService: ListenBrainzService,
-        bufferingIndicatorDelay: Duration = .milliseconds(300)
+        bufferingIndicatorDelay: Duration = .milliseconds(300),
+        startRetryDelays: [Duration] = [.seconds(15), .seconds(15), .seconds(20)]
     ) {
         self.state = state
+        self.startRetryDelays = startRetryDelays
         self.bufferingIndicatorDelay = bufferingIndicatorDelay
         self.mediaResolver = mediaResolver
         self.serverService = serverService
@@ -263,7 +283,10 @@ actor PlayerService: PlayerServiceProtocol {
         originalQueueOrder = tracks
     }
 
-    private func play(tracks: [DisplayableSong], startIndex: Int, markShuffled: Bool) async throws {
+    /// `position`: where the song starts, for a song that is started over in the middle.
+    private func play(
+        tracks: [DisplayableSong], startIndex: Int, markShuffled: Bool, from position: TimeInterval = 0
+    ) async throws {
         guard tracks.indices.contains(startIndex) else { return }
         // Newest play wins: a request overtaken by a later one (fast taps on next/previous) stops
         // before it starts audio, so the sound always matches the last tap.
@@ -277,32 +300,15 @@ actor PlayerService: PlayerServiceProtocol {
             throw CassetteError.serverNotConfigured
         }
 
-        stoppedAtEndOfQueue = false
-
-        // Reset shuffle only when starting a genuinely new queue, not on internal skips
-        // (skipToNext/skipToPrevious pass state.queue unchanged, so IDs match). markShuffled makes
-        // this the shuffle entry point: the new queue is already shuffled, so adopt isShuffled=true
-        // in the same MainActor block as the reset (playShuffled records the original order after).
-        let currentQueueIds = await MainActor.run { state.queue.map(\.id) }
-        if tracks.map(\.id) != currentQueueIds {
-            originalQueueOrder = nil
-            await MainActor.run {
-                state.isShuffled = markShuffled
-                state.originalQueueEndIndex = nil
-                if state.isSmartShuffleActive {
-                    state.isSmartShuffleActive = false
-                    Logger.player.debug("Ending Smart Shuffle session — starting new explicit queue")
-                }
-            }
+        let before = await MainActor.run {
+            (queue: state.queue, index: state.currentIndex, hasRadio: state.currentRadio != nil, playback: state.playbackState)
         }
-
+        let isNewQueue = tracks.map(\.id) != before.queue.map(\.id)
         await MainActor.run {
-            if state.currentRadio != nil {
-                Logger.player.debug("Ending live stream session — switching to queue playback")
+            if !isNewQueue {
+                state.queue = tracks
+                state.currentIndex = startIndex
             }
-            state.queue = tracks
-            state.currentIndex = startIndex
-            state.currentRadio = nil
             state.playbackState = .loading
         }
         beginAwaitingSound()
@@ -311,13 +317,21 @@ actor PlayerService: PlayerServiceProtocol {
         let source: MediaSource
         do {
             source = try await mediaResolver.resolve(songId: song.id, serverId: serverId)
-        } catch let e as CassetteError {
-            _ = await endAwaitingSound()
-            await MainActor.run { state.playbackState = .error(e) }
-            throw e
         } catch {
+            // Overtaken by a newer play: its song must not be stopped by this one's failure.
+            guard request == playRequest else { return }
             _ = await endAwaitingSound()
-            await MainActor.run { state.playbackState = .idle }
+            let hadSession = before.hasRadio || before.queue.indices.contains(before.index)
+            let isAudible = hadSession && (before.playback == .playing || before.playback == .paused)
+            await MainActor.run {
+                // A skip has already claimed its index and rolls it back itself.
+                if isAudible, isNewQueue || before.index != startIndex {
+                    if !isNewQueue { state.currentIndex = before.index }
+                    state.playbackState = before.playback
+                } else {
+                    state.playbackState = (error as? CassetteError).map(PlaybackState.error) ?? .idle
+                }
+            }
             throw error
         }
 
@@ -325,11 +339,40 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.info("[TRANSITION] play of '\(song.id, privacy: .public)' superseded before start")
             return
         }
-        await startPlayback(song: song, source: source, serverId: serverId, request: request)
+        stoppedAtEndOfQueue = false
+        // A new queue takes the place of the one that sounds only once its song can start: whoever watches
+        // the queue (the wave) must not lose it to a song that is not in the phone.
+        // Reset shuffle only here, not on internal skips (skipToNext/skipToPrevious pass state.queue
+        // unchanged, so IDs match). markShuffled makes this the shuffle entry point: the new queue is
+        // already shuffled, so adopt isShuffled=true (playShuffled records the original order after).
+        let endsMix = isNewQueue && isAutoExtendFromMix
+        if isNewQueue {
+            originalQueueOrder = nil
+            isAutoExtendFromMix = false
+        }
+        await MainActor.run {
+            if state.currentRadio != nil {
+                Logger.player.debug("Ending live stream session — switching to queue playback")
+            }
+            state.currentRadio = nil
+            guard isNewQueue else { return }
+            state.queue = tracks
+            state.currentIndex = startIndex
+            state.isShuffled = markShuffled
+            state.originalQueueEndIndex = nil
+            if endsMix { state.isAutoExtendEnabled = PlayerState.savedAutoExtend }
+            if state.isSmartShuffleActive {
+                state.isSmartShuffleActive = false
+                Logger.player.debug("Ending Smart Shuffle session — starting new explicit queue")
+            }
+        }
+        await startPlayback(song: song, source: source, serverId: serverId, request: request, from: position)
     }
 
     /// `request`: the play() call this start belongs to; nil for starts that are not play() requests.
-    private func startPlayback(song: DisplayableSong, source: MediaSource, serverId: UUID, request: Int? = nil) async {
+    private func startPlayback(
+        song: DisplayableSong, source: MediaSource, serverId: UUID, request: Int? = nil, from position: TimeInterval = 0
+    ) async {
         // Record the previous track before transitioning (state.currentTrack still holds it here).
         await recordCurrentTrackPlayback(trigger: wasTrackCompletedNaturally ? "track_completed" : "user_skipped")
         wasTrackCompletedNaturally = false
@@ -415,9 +458,9 @@ actor PlayerService: PlayerServiceProtocol {
         stopProgressTimer()
         liveStreamStallTask?.cancel()
         liveStreamStallTask = nil
-        let startingPosition = pendingRestoreInfo?.seekTime ?? 0
+        let startingPosition = position > 1 ? position : 0
         currentSource = source
-        pendingRestoreInfo = nil
+        pendingRestoreInfo = startingPosition > 0 ? (seekTime: startingPosition, pause: false) : nil
         // Starting a new track can interrupt a muted parking play (end-of-queue rewind)
         // without going through resume()/stop() — cancel the deferred pause and unmute,
         // otherwise the new track would start silent or get paused 150 ms in.
@@ -454,9 +497,7 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
         enqueuePlaybackReport(.starting, track: song, position: startingPosition)
-        // Before play(): the engine's .playing must find the wait already open, or it would never close.
-        beginAwaitingSound()
-        audioPlayer.play(url: source.url, headers: source.customHeaders)
+        startEngine(source)
         if fadingInAllowed {
             performFadeIn(duration: crossfadeConfig.duration)
         }
@@ -465,7 +506,7 @@ actor PlayerService: PlayerServiceProtocol {
         await MainActor.run {
             state.currentTrack = song
             state.duration = duration
-            state.position = 0
+            state.position = startingPosition
             state.playbackState = .playing
             state.isPlaybackAvailable = true
         }
@@ -490,7 +531,7 @@ actor PlayerService: PlayerServiceProtocol {
             artist: song.artist,
             album: song.albumName,
             duration: duration,
-            position: 0,
+            position: startingPosition,
             playbackRate: startRate,
             artworkURL: artworkURL,
             artworkHeaders: artworkHeaders,
@@ -507,14 +548,23 @@ actor PlayerService: PlayerServiceProtocol {
         if let ws = widgetSyncService {
             Task { await ws.onTrackStarted(song) }
         }
-        if let ws = widgetSyncService {
-            Task { [weak ws] in await ws?.onPlayStateChanged(isPlaying: true, currentSong: song) }
+        await syncWidget()
+    }
+
+    /// Что играет, для виджета «Сейчас играет»: песня или радио.
+    private func syncWidget() async {
+        guard let ws = widgetSyncService else { return }
+        let (isPlaying, track) = await MainActor.run {
+            (state.playbackState == .playing,
+             state.currentRadio.map { SharedTrackInfo(station: $0) } ?? state.currentTrack.map { SharedTrackInfo(song: $0) })
         }
+        widgetTask = Task { await ws.onPlayStateChanged(isPlaying: isPlaying, track: track) }
     }
 
     // MARK: - Live Stream
 
     func playRadio(_ station: InternetRadioStation) async throws {
+        stopWatchingStart()
         cancelPendingScrobble()
         cancelPendingCacheDownload()
         cancelFadeTasks()
@@ -596,6 +646,7 @@ actor PlayerService: PlayerServiceProtocol {
         ))
 
         startPositionSaveTimer()
+        await syncWidget()
         Logger.player.info("Started live stream radio '\(station.name, privacy: .public)'")
     }
 
@@ -664,6 +715,7 @@ actor PlayerService: PlayerServiceProtocol {
                 duration: 5.0
             )
         }
+        await syncWidget()
     }
 
     // MARK: - Smart Shuffle
@@ -868,7 +920,7 @@ actor PlayerService: PlayerServiceProtocol {
                 // re-evaluation to backfill the otherwise-lone seed.
                 isBuildingInstantMix = false
                 Logger.player.info("[INSTANT-MIX] no similarity data for seed — continuing with the library-based endless queue")
-                await setAutoExtendEnabled(true)
+                await setAutoExtendEnabled(true, fromMix: true)
                 await MainActor.run {
                     toastService.show(String(localized: "No Instant Mix data for this track — continuing from your library."), style: .info, duration: 4.0)
                 }
@@ -879,7 +931,7 @@ actor PlayerService: PlayerServiceProtocol {
             // tracks queued, the immediate re-evaluation sees plenty remaining and will not fetch —
             // the library backfill only fires later, once the mix is nearly spent.
             isBuildingInstantMix = false
-            await setAutoExtendEnabled(true)
+            await setAutoExtendEnabled(true, fromMix: true)
             Logger.player.info("[INSTANT-MIX] appended \(fresh.count, privacy: .public) tracks behind the seed (auto-extend on)")
         } catch {
             Logger.player.error("[INSTANT-MIX] background build failed: \(error, privacy: .public)")
@@ -904,7 +956,7 @@ actor PlayerService: PlayerServiceProtocol {
         Logger.player.info("[MIX-TIMING] end-to-end=\(Int(Date().timeIntervalSince(tStart) * 1000), privacy: .public)ms (build=\(buildMs, privacy: .public)ms, start=\(Int(Date().timeIntervalSince(tPlay) * 1000), privacy: .public)ms)")
         // An Instant Mix is meant to be endless — turn on auto-extend so the queue keeps growing with
         // similar tracks (same mechanism as the automix) instead of running in circles on a short seed set.
-        await setAutoExtendEnabled(true)
+        await setAutoExtendEnabled(true, fromMix: true)
         Logger.player.info("Started Instant Mix with \(tracks.count) tracks (auto-extend on)")
     }
 
@@ -927,6 +979,10 @@ actor PlayerService: PlayerServiceProtocol {
     }
 
     func setAutoExtendEnabled(_ enabled: Bool) async {
+        await setAutoExtendEnabled(enabled, fromMix: false)
+    }
+
+    private func setAutoExtendEnabled(_ enabled: Bool, fromMix: Bool) async {
         if enabled {
             // Endless play owns the queue order, so loop and shuffle are turned off rather than left
             // to conflict with it. Repeat especially: evaluateAutoExtend refuses to run while a loop
@@ -941,8 +997,12 @@ actor PlayerService: PlayerServiceProtocol {
                 await toggleShuffle()
             }
         }
-        await MainActor.run { state.isAutoExtendEnabled = enabled }
-        UserDefaults.standard.set(enabled, forKey: Self.autoExtendUserDefaultsKey)
+        isAutoExtendFromMix = fromMix
+        await MainActor.run {
+            state.isAutoExtendEnabled = enabled
+            // The iPhone has no switch for endless play: saved by a mix, it would never let an album end again.
+            if !fromMix { PlayerState.savedAutoExtend = enabled }
+        }
         if enabled {
             // State is updated before re-evaluation so the guards inside read fresh values.
             await evaluateAutoExtend()
@@ -1097,6 +1157,10 @@ actor PlayerService: PlayerServiceProtocol {
 
     func pause() async {
         logPlaybackCommand("pause")
+        #if os(iOS)
+        interruptedWhilePlaying = false
+        #endif
+        stopWatchingStart()
         cancelFadeTasks()
         finalizePlaySegment()
         audioPlayer.pause()
@@ -1117,13 +1181,14 @@ actor PlayerService: PlayerServiceProtocol {
         if let pauseTrack {
             enqueuePlaybackReport(.paused, track: pauseTrack, position: pausePosition)
         }
-        if let ws = widgetSyncService {
-            Task { [weak ws] in await ws?.onPlayStateChanged(isPlaying: false, currentSong: pauseTrack) }
-        }
+        await syncWidget()
     }
 
     func resume() async {
         logPlaybackCommand("resume")
+        #if os(iOS)
+        interruptedWhilePlaying = false
+        #endif
         let restoredPosition = pendingRestoreInfo?.seekTime
         // User explicitly pressed play — cancel any pending restore auto-pause and lift eof guard.
         restorePauseTask?.cancel()
@@ -1133,43 +1198,21 @@ actor PlayerService: PlayerServiceProtocol {
             isMutedForRestore = false
         }
         isRestoringSession = false
-        // After a stream error the engine has stopped and its resume() does nothing: start the song again.
-        let broken = await MainActor.run { () -> (queue: [DisplayableSong], index: Int)? in
-            guard case .error = state.playbackState, !state.isLiveStream,
-                  state.queue.indices.contains(state.currentIndex) else { return nil }
-            return (state.queue, state.currentIndex)
-        }
-        if let broken {
-            AudioSessionLog.log("[CMD] resume path=after-error → play(tracks:) origin=\(PlaybackCommandOrigin.current.rawValue)")
-            try? await play(tracks: broken.queue, startIndex: broken.index)
-            return
-        }
+        if stoppedAtEndOfQueue, await resumeAfterEndOfQueue() { return }
+        stoppedAtEndOfQueue = false
+        if await startOverIfEngineIsEmpty() { return }
         // Пароль отвергнут, а на холодном старте играть нечем, кроме адреса со старым паролем: кнопка
         // не переключается на «играет», сессия не забирает звук у других приложений.
-        if !stoppedAtEndOfQueue, audioPlayer.state == .ready, AuthGate.shared.isClosed,
+        if audioPlayer.state == .ready, AuthGate.shared.isClosed,
            let source = currentSource, await replayableSource(source) == nil { return }
-        // The button flips before setActive(true), which blocks; the end-of-queue path below sets loading itself.
-        if !stoppedAtEndOfQueue { await MainActor.run { state.playbackState = .playing } }
+        // The button flips before setActive(true), which blocks.
+        await MainActor.run { state.playbackState = .playing }
         #if os(iOS)
         configureAudioSessionIfNeeded()
         #endif
         // Lazily start the accumulator for session-restored tracks that resume for the first time.
         if trackPlayStartDate == nil { trackPlayStartDate = Date() }
         if currentPlaySegmentStart == nil { currentPlaySegmentStart = Date() }
-
-        // Resuming after the queue ended (stopped cleanly at the end, repeat off): restart from track 0, NOT
-        // the last track — replaying it would hit EOF immediately and re-stop (the mini-loop). A normal mid-track
-        // pause leaves this flag false and falls through to the regular resume below.
-        if stoppedAtEndOfQueue {
-            stoppedAtEndOfQueue = false
-            pendingRestoreInfo = nil
-            let queue = await MainActor.run { state.queue }
-            if !queue.isEmpty {
-                AudioSessionLog.log("[CMD] resume path=end-of-queue → play(tracks:) from track 0 origin=\(PlaybackCommandOrigin.current.rawValue)")
-                try? await play(tracks: queue, startIndex: 0)
-                return
-            }
-        }
 
         // Cold-restore path: session activation was deferred at launch, so the player was never
         // started. Start fresh now that the user has explicitly triggered playback.
@@ -1183,8 +1226,7 @@ actor PlayerService: PlayerServiceProtocol {
             guard let freshSource = await replayableSource(source) else { return }
             currentSource = freshSource
             AudioSessionLog.log("[CMD] resume path=cold-start → play(url:) origin=\(PlaybackCommandOrigin.current.rawValue)")
-            beginAwaitingSound()
-            audioPlayer.play(url: freshSource.url, headers: freshSource.customHeaders)
+            startEngine(freshSource)
         } else {
             // AudioStreaming's resume() only acts from its paused state; any other state makes it a silent no-op.
             AudioSessionLog.log("[CMD] resume path=engine-resume engine=\(audioPlayer.state) origin=\(PlaybackCommandOrigin.current.rawValue)")
@@ -1199,9 +1241,58 @@ actor PlayerService: PlayerServiceProtocol {
         if let resumeTrack {
             enqueuePlaybackReport(.playing, track: resumeTrack, position: restoredPosition ?? resumePosition)
         }
-        if let ws = widgetSyncService {
-            Task { [weak ws] in await ws?.onPlayStateChanged(isPlaying: true, currentSong: resumeTrack) }
+        await syncWidget()
+    }
+
+    /// Play after the queue ended: what was added behind the last song, or the queue from its start.
+    /// Never the last song itself: replaying it would hit EOF at once and stop again.
+    /// False when there is nothing to play.
+    private func resumeAfterEndOfQueue() async -> Bool {
+        let (queue, index, position) = await MainActor.run { (state.queue, state.currentIndex, state.position) }
+        guard !queue.isEmpty else { return false }
+        pendingRestoreInfo = nil
+        let next = index + 1 < queue.count ? index + 1 : 0
+        AudioSessionLog.log("[CMD] resume path=end-of-queue → play(tracks:) from track \(next) origin=\(PlaybackCommandOrigin.current.rawValue)")
+        do {
+            await MainActor.run { state.currentIndex = next }
+            try await play(tracks: queue, startIndex: next)
+        } catch {
+            await rollBackSkip(to: index, position: position, state: .paused, claimed: next)
+            await showPlaybackError(error)
         }
+        return true
+    }
+
+    /// The engine's resume() only acts from its paused state. Stopped, broken, never started or never heard,
+    /// it stays silent under a button that says "playing": start the song over from where it stood.
+    /// False when the engine can go on by itself.
+    private func startOverIfEngineIsEmpty() async -> Bool {
+        let now = await MainActor.run { () -> (queue: [DisplayableSong], index: Int, position: TimeInterval, playback: PlaybackState)? in
+            guard !state.isLiveStream, state.queue.indices.contains(state.currentIndex) else { return nil }
+            return (state.queue, state.currentIndex, state.position, state.playbackState)
+        }
+        guard let now else { return false }
+        let isEmpty: Bool = switch (now.playback, audioPlayer.state) {
+        case (.error, _): true
+        case (.loading, _): false
+        case (_, .stopped), (_, .error), (_, .disposed): true
+        case (_, .ready): currentSource == nil
+        default: !hasSounded
+        }
+        guard isEmpty else { return false }
+        AudioSessionLog.log("[CMD] resume path=start-over engine=\(audioPlayer.state) → play(tracks:) origin=\(PlaybackCommandOrigin.current.rawValue)")
+        do {
+            try await play(tracks: now.queue, startIndex: now.index, markShuffled: false,
+                           from: pendingRestoreInfo?.seekTime ?? now.position)
+        } catch {
+            await showPlaybackError(error)
+        }
+        return true
+    }
+
+    private func showPlaybackError(_ error: any Error) async {
+        let message = UserFacingError.playbackMessage(error)
+        await MainActor.run { toastService.showError(message) }
     }
 
     /// Fresh download > cache > stream resolution for the cold-start resume path.
@@ -1249,6 +1340,7 @@ actor PlayerService: PlayerServiceProtocol {
     // MARK: - Stop
 
     func stop() async {
+        stopWatchingStart()
         cancelPendingScrobble()
         cancelPendingCacheDownload()
         cancelPendingPrefetch()
@@ -1291,6 +1383,7 @@ actor PlayerService: PlayerServiceProtocol {
             state.position = 0
             state.duration = 0
         }
+        await syncWidget()
     }
 
     // MARK: - Seek
@@ -1316,7 +1409,14 @@ actor PlayerService: PlayerServiceProtocol {
             finalizePlaySegment()
             currentPlaySegmentStart = Date()
         }
-        audioPlayer.seek(to: position)
+        // Nothing is loaded after the end of the queue: play goes on from here, not from the first song.
+        stoppedAtEndOfQueue = false
+        if let info = pendingRestoreInfo {
+            // The song has not started yet: the engine has nothing to seek in, the start will.
+            pendingRestoreInfo = (seekTime: position, pause: info.pause)
+        } else {
+            audioPlayer.seek(to: position)
+        }
         await MainActor.run { state.position = position }
         await pushPositionSnapshot()
         await saveSession()
@@ -1345,16 +1445,16 @@ actor PlayerService: PlayerServiceProtocol {
     func skipToNext() async throws {
         // Read and claim the target index in one MainActor hop: a second tap arriving while this one
         // is still resolving then steps on from the claimed index instead of replaying the same one.
-        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep, from: Int, was: PlaybackState)? in
+        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep, from: Int, position: TimeInterval, was: PlaybackState)? in
             guard !state.isLiveStream else { return nil }
-            let from = state.currentIndex, was = state.playbackState
+            let from = state.currentIndex, position = state.position, was = state.playbackState
             let step = Self.nextStep(index: state.currentIndex, count: state.queue.count,
                                      repeatAll: state.repeatMode == .all)
             if case .play(let index) = step {
                 state.currentIndex = index
                 state.position = 0
             }
-            return (state.queue, step, from, was)
+            return (state.queue, step, from, position, was)
         }
         guard let claim else {
             Logger.player.debug("skipToNext ignored — live stream mode")
@@ -1367,7 +1467,7 @@ actor PlayerService: PlayerServiceProtocol {
             do {
                 try await play(tracks: claim.queue, startIndex: index)
             } catch {
-                await rollBackSkip(to: claim.from, state: claim.was, claimed: index)
+                await rollBackSkip(to: claim.from, position: claim.position, state: claim.was, claimed: index)
                 throw error
             }
         case .restart, .endOfQueue:
@@ -1382,15 +1482,15 @@ actor PlayerService: PlayerServiceProtocol {
     private func skipBack(alwaysTrack: Bool) async throws {
         // Claimed like skipToNext; the position resets with the index so a quick second tap goes back
         // one more track instead of reading the old track's position and restarting.
-        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep, from: Int, was: PlaybackState)? in
+        let claim = await MainActor.run { () -> (queue: [DisplayableSong], step: SkipStep, from: Int, position: TimeInterval, was: PlaybackState)? in
             guard !state.isLiveStream else { return nil }
-            let from = state.currentIndex, was = state.playbackState
+            let from = state.currentIndex, position = state.position, was = state.playbackState
             let step = Self.previousStep(index: state.currentIndex, position: state.position, alwaysTrack: alwaysTrack)
             if case .play(let index) = step {
                 state.currentIndex = index
                 state.position = 0
             }
-            return (state.queue, step, from, was)
+            return (state.queue, step, from, position, was)
         }
         guard let claim else {
             Logger.player.debug("skipToPrevious ignored — live stream mode")
@@ -1400,7 +1500,7 @@ actor PlayerService: PlayerServiceProtocol {
             do {
                 try await play(tracks: claim.queue, startIndex: index)
             } catch {
-                await rollBackSkip(to: claim.from, state: claim.was, claimed: index)
+                await rollBackSkip(to: claim.from, position: claim.position, state: claim.was, claimed: index)
                 throw error
             }
         } else {
@@ -1410,10 +1510,11 @@ actor PlayerService: PlayerServiceProtocol {
 
     /// A skip that could not start (offline, server gone) leaves the song that still plays on screen,
     /// unless a newer tap has already moved on from the claimed index.
-    private func rollBackSkip(to index: Int, state previous: PlaybackState, claimed: Int) async {
+    private func rollBackSkip(to index: Int, position: TimeInterval, state previous: PlaybackState, claimed: Int) async {
         await MainActor.run {
             guard state.currentIndex == claimed else { return }
             state.currentIndex = index
+            state.position = position
             state.playbackState = previous
         }
     }
@@ -1481,6 +1582,7 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.debug("appendToQueue ignored — live stream mode")
             return
         }
+        originalQueueOrder?.append(contentsOf: tracks)
         await MainActor.run { state.queue.append(contentsOf: tracks) }
         await saveSession()
     }
@@ -1499,7 +1601,15 @@ actor PlayerService: PlayerServiceProtocol {
             }
         } else {
             let insertAt = min(currentIndex + 1, queue.count)
-            await MainActor.run { state.queue.insert(contentsOf: songs, at: insertAt) }
+            if let original = originalQueueOrder {
+                // After the current song in the unshuffled order too, or turning shuffle off would drop them.
+                let current = original.firstIndex { $0.id == queue[currentIndex].id } ?? original.count - 1
+                originalQueueOrder?.insert(contentsOf: songs, at: current + 1)
+            }
+            await MainActor.run {
+                state.queue.insert(contentsOf: songs, at: insertAt)
+                if let end = state.originalQueueEndIndex, insertAt <= end { state.originalQueueEndIndex = end + songs.count }
+            }
             Logger.player.info("Inserted \(songs.count) song(s) at queue position \(insertAt)")
             await saveSession()
             if !songs.isEmpty {
@@ -1553,19 +1663,20 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.debug("removeFromQueue ignored — live stream mode")
             return
         }
-        let (queueCount, currentIndex, isShuffled) = await MainActor.run {
-            (state.queue.count, state.currentIndex, state.isShuffled)
-        }
+        let (queueCount, currentIndex) = await MainActor.run { (state.queue.count, state.currentIndex) }
         guard index >= 0, index < queueCount else { return }
         guard index != currentIndex else {
             Logger.player.warning("removeFromQueue: index \(index) is current track — ignored")
             return
         }
-        await MainActor.run {
-            state.queue.remove(at: index)
+        let removed = await MainActor.run {
             if index < state.currentIndex { state.currentIndex -= 1 }
+            if let end = state.originalQueueEndIndex, index < end { state.originalQueueEndIndex = end - 1 }
+            return state.queue.remove(at: index)
         }
-        if isShuffled { originalQueueOrder = nil }
+        if let place = originalQueueOrder?.lastIndex(where: { $0.id == removed.id }) {
+            originalQueueOrder?.remove(at: place)
+        }
         let newIdx = await MainActor.run { state.currentIndex }
         Logger.player.info("Removed track at \(index), currentIndex now \(newIdx)")
         await saveSession()
@@ -1576,9 +1687,7 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.debug("moveInQueue ignored — live stream mode")
             return
         }
-        let (queueCount, currentIndex, isShuffled) = await MainActor.run {
-            (state.queue.count, state.currentIndex, state.isShuffled)
-        }
+        let (queueCount, currentIndex) = await MainActor.run { (state.queue.count, state.currentIndex) }
         guard fromIndex >= 0, fromIndex < queueCount else { return }
         guard toIndex >= 0, toIndex <= queueCount else { return }
         guard fromIndex != toIndex else { return }
@@ -1596,7 +1705,6 @@ actor PlayerService: PlayerServiceProtocol {
                 state.currentIndex += 1
             }
         }
-        if isShuffled { originalQueueOrder = nil }
         let newIdx = await MainActor.run { state.currentIndex }
         Logger.player.info("Moved track \(fromIndex)→\(toIndex), currentIndex now \(newIdx)")
         await saveSession()
@@ -1757,16 +1865,15 @@ actor PlayerService: PlayerServiceProtocol {
             state.playbackState = .paused
         }
 
-        // If the saved session was parked at the END of the last track (the queue had finished, repeat off),
-        // mark it so resume() restarts from track 0 instead of replaying the last track's tail and immediately
+        // If the saved session was parked at the END of a track (the queue had finished, or the next song could
+        // not start), mark it so resume() moves on instead of replaying the track's tail and immediately
         // hitting EOF — a phantom transition at cold start. pauseAtEndOfQueue parks position exactly at duration,
         // and a mid-track pause leaves position < duration, so the tight epsilon distinguishes the two.
         if data.repeatMode == .off,
-           data.currentIndex == data.queue.count - 1,
            data.currentTrackDuration > 0,
            data.currentPosition >= data.currentTrackDuration - 0.1 {
             stoppedAtEndOfQueue = true
-            Logger.player.info("[RESTORE] session was parked at end of queue — resume will restart from track 0")
+            Logger.player.info("[RESTORE] session was parked at the end of a track — resume will move on")
         }
 
         await prepareCurrentTrackForRestoration(track: track, position: data.currentPosition)
@@ -1851,6 +1958,11 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.info("Network restored — session restore already in progress, skipping re-prepare")
             return
         }
+        if startWatchdogTask != nil, await MainActor.run(body: { state.isBuffering }) {
+            Logger.player.info("Network restored — starting the silent song again")
+            await retryStart()
+            return
+        }
         let (isAvailable, track, position) = await MainActor.run {
             (state.isPlaybackAvailable, state.currentTrack, state.position)
         }
@@ -1895,6 +2007,8 @@ actor PlayerService: PlayerServiceProtocol {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled, let self else { break }
+                // Not at its place yet: the engine still says 0:00.
+                guard await self.pendingRestoreInfo == nil else { continue }
                 let progress = self.audioPlayer.progress
                 let audioDuration = self.audioPlayer.duration
                 await MainActor.run {
@@ -2371,7 +2485,7 @@ actor PlayerService: PlayerServiceProtocol {
                 fadeInTask?.cancel(); fadeInTask = nil
                 isFadingOut = false
                 audioPlayer.volume = restoredVolume
-                audioPlayer.play(url: source.url, headers: source.customHeaders)
+                startEngine(source)
             }
         } else {
             // Signal natural completion — recordCurrentTrackPlayback() reads this in startPlayback().
@@ -2380,14 +2494,21 @@ actor PlayerService: PlayerServiceProtocol {
                 try await skipToNext()
             } catch {
                 Logger.player.error("[TRANSITION] handleEndOfTrack: skipToNext() failed: \(error, privacy: .public)")
+                // The song is over and the next one cannot start: silence must not claim to play.
+                await pauseAtEndOfQueue()
+                if case CassetteError.offlineUnavailable = error {
+                    await MainActor.run { toastService.showError("Нет сети, а следующая песня не скачана.") }
+                } else {
+                    await showPlaybackError(error)
+                }
             }
         }
     }
 
-    /// The last track of the queue ended naturally with repeat off. Stop cleanly AT THE END — no wrap, and no
+    /// The last track of the queue ended naturally with repeat off, or the next one could not start. Stop cleanly AT THE END — no wrap, and no
     /// muted "parking" play of track 1 (that muted play, plus its mute→pause race, was the phantom: a leaked
     /// audio fragment / RCC churn). The queue + current index/track are kept and the position is parked at the
-    /// end; `stoppedAtEndOfQueue` makes `resume()` restart the queue from track 0 (option a).
+    /// end; `stoppedAtEndOfQueue` makes `resume()` go to the next track, or restart the queue from track 0.
     private func pauseAtEndOfQueue() async {
         // Record the last track's completion (it ended naturally), then reset the accumulators.
         await recordCurrentTrackPlayback(trigger: "end_of_queue")
@@ -2396,6 +2517,8 @@ actor PlayerService: PlayerServiceProtocol {
         currentPlaySegmentStart = nil
         trackPlayStartDate = nil
 
+        stopWatchingStart()
+        _ = await endAwaitingSound()
         cancelFadeTasks()
         stopProgressTimer()
         stopPositionSaveTimer()
@@ -2409,7 +2532,7 @@ actor PlayerService: PlayerServiceProtocol {
         pendingRestoreInfo = nil
         stoppedAtEndOfQueue = true
 
-        Logger.player.info("[PLAYBACK] End of queue (repeat off) — stopped cleanly at end; resume restarts from track 0")
+        Logger.player.info("[PLAYBACK] End of queue (repeat off) — stopped cleanly at end; resume moves on")
 
         let duration = await MainActor.run { state.duration }
         await MainActor.run {
@@ -2423,9 +2546,7 @@ actor PlayerService: PlayerServiceProtocol {
         if let endTrack {
             enqueuePlaybackReport(.stopped, track: endTrack, position: duration)
         }
-        if let ws = widgetSyncService {
-            Task { [weak ws] in await ws?.onPlayStateChanged(isPlaying: false, currentSong: endTrack) }
-        }
+        await syncWidget()
     }
 
     // MARK: - Delegate callbacks
@@ -2489,15 +2610,71 @@ actor PlayerService: PlayerServiceProtocol {
     /// Called by AudioStreamingDelegate on unexpected errors.
     func handleAudioError(_ error: AudioPlayerError) async {
         Logger.player.error("[PLAYER] AudioStreaming unexpected error: \(error.localizedDescription, privacy: .public)")
+        stopWatchingStart()
         _ = await endAwaitingSound()
         let isLive = await MainActor.run { state.isLiveStream }
         if isLive {
             let name = await MainActor.run { state.currentRadio?.name ?? "" }
             await handleLiveStreamFailure(stationName: name, error: nil)
         } else {
-            await MainActor.run { state.playbackState = .error(.timeout) }
+            finalizePlaySegment()
+            stopProgressTimer()
+            await MainActor.run {
+                state.playbackState = .error(.timeout)
+                toastService.showError(UserFacingError.playbackFailed.displayMessage)
+            }
             await pushPositionSnapshot(rate: 0.0)
+            await syncWidget()
         }
+    }
+
+    // MARK: - Starting the engine
+
+    /// Every start of a song: opens the wait for its sound and watches that it comes.
+    private func startEngine(_ source: MediaSource) {
+        hasSounded = false
+        // Before play(): the engine's .playing must find the wait already open, or it would never close.
+        beginAwaitingSound()
+        audioPlayer.play(url: source.url, headers: source.customHeaders)
+        startWatchdogTask?.cancel()
+        startWatchdogTask = Task { [weak self, startRetryDelays] in
+            for (attempt, delay) in startRetryDelays.enumerated() {
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self else { return }
+                if attempt + 1 < startRetryDelays.count {
+                    await self.retryStart()
+                } else {
+                    await self.giveUpStart()
+                }
+            }
+        }
+    }
+
+    private func stopWatchingStart() {
+        startWatchdogTask?.cancel()
+        startWatchdogTask = nil
+    }
+
+    /// Asks for the same song again; the watchdog goes on counting.
+    private func retryStart() async {
+        guard !hasSounded, let stored = currentSource else { return }
+        let request = playRequest
+        guard let source = await replayableSource(stored),
+              !hasSounded, startWatchdogTask != nil, request == playRequest else { return }
+        Logger.player.info("[START] still silent — asking for the song again")
+        currentSource = source
+        audioPlayer.play(url: source.url, headers: source.customHeaders)
+    }
+
+    /// Out of attempts: an honest pause instead of an endless spinner. Play starts the song over.
+    private func giveUpStart() async {
+        guard !hasSounded, startWatchdogTask != nil else { return }
+        Logger.player.error("[START] no sound after every attempt — paused")
+        // Not cancelled by pause(): this runs inside the task, and a cancelled task saves nothing.
+        startWatchdogTask = nil
+        await pause()
+        audioPlayer.stop()
+        await MainActor.run { toastService.showError("Песня не загрузилась: нет связи с сервером.") }
     }
 
     // MARK: - Waiting for sound
@@ -2509,10 +2686,17 @@ actor PlayerService: PlayerServiceProtocol {
         case .bufferring:
             // The muted seek of a restore that ends paused is not a wait the listener hears.
             guard pendingRestoreInfo?.pause != true else { return }
+            // Silence is not listening: it must not count towards the scrobble.
+            finalizePlaySegment()
             beginAwaitingSound()
         case .running:
             break
         default:
+            if engineState == .playing {
+                hasSounded = true
+                stopWatchingStart()
+                if currentPlaySegmentStart == nil, trackPlayStartDate != nil { currentPlaySegmentStart = Date() }
+            }
             // Sound is back after a visible wait: the lock screen clock runs again.
             if await endAwaitingSound(), engineState == .playing {
                 await pushPositionSnapshot()
@@ -2838,6 +3022,10 @@ extension PlayerService {
             let isPlaying = playbackState == .playing
             AudioSessionLog.log("[INTERRUPTION #\(seq)] began reason=\(AudioSessionLog.describe(interruptionReason: notification.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt)) routeDisconnectFlag=\(interruptionWasRouteDisconnect) playbackState=\(playbackState) track=\(hasTrack) radio=\(hasRadio) engine=\(audioPlayer.state) engineRunning=\(audioPlayer.isEngineRunning) \(AudioSessionLog.activitySummary()) → \(isPlaying ? "pausing" : "early return: not playing, nothing paused")")
             guard isPlaying else { return }
+            interruptedWhilePlaying = true
+            // A silent start must not ask for its song again in the middle of a call.
+            stopWatchingStart()
+            finalizePlaySegment()
             // Cancel any active crossfade before the OS steals audio focus.
             cancelFadeTasks()
             audioPlayer.pause()
@@ -2847,10 +3035,7 @@ extension PlayerService {
             // "playing", and the first press on play is spent sending a pause.
             await pushPositionSnapshot(rate: 0.0)
             await saveSession()
-            let pauseTrack = await MainActor.run { state.currentTrack }
-            if let ws = widgetSyncService {
-                Task { [weak ws] in await ws?.onPlayStateChanged(isPlaying: false, currentSong: pauseTrack) }
-            }
+            await syncWidget()
             Logger.player.info("[INTERRUPTION] began — paused playback")
             AudioSessionLog.log("[INTERRUPTION #\(seq)] began — paused engine=\(audioPlayer.state) engineRunning=\(audioPlayer.isEngineRunning) now-playing rate=0 pushed")
 
@@ -2863,8 +3048,10 @@ extension PlayerService {
             let beganSeen = diagnosticInterruptionOpen
             diagnosticInterruptionOpen = false
             Logger.player.info("[INTERRUPTION] ended — shouldResume=\(shouldResume, privacy: .public) routeDisconnect=\(wasRouteDisconnect, privacy: .public)")
-            AudioSessionLog.log("[INTERRUPTION #\(seq)] ended options=\(AudioSessionLog.describe(interruptionOptions: notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)) shouldResume=\(shouldResume) routeDisconnectFlag=\(wasRouteDisconnect) beganSeen=\(beganSeen) engine=\(audioPlayer.state) engineRunning=\(audioPlayer.isEngineRunning) \(AudioSessionLog.activitySummary()) → \(shouldResume && !wasRouteDisconnect ? "resume()" : shouldResume ? "stay paused: route-disconnect flag" : "stay paused: no shouldResume")")
-            if shouldResume && !wasRouteDisconnect {
+            AudioSessionLog.log("[INTERRUPTION #\(seq)] ended options=\(AudioSessionLog.describe(interruptionOptions: notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)) shouldResume=\(shouldResume) routeDisconnectFlag=\(wasRouteDisconnect) beganSeen=\(beganSeen) engine=\(audioPlayer.state) engineRunning=\(audioPlayer.isEngineRunning) \(AudioSessionLog.activitySummary()) → wasPlaying=\(interruptedWhilePlaying) \(shouldResume && interruptedWhilePlaying && !wasRouteDisconnect ? "resume()" : shouldResume ? "stay paused: route-disconnect flag or nothing was playing" : "stay paused: no shouldResume")")
+            let wasPlaying = interruptedWhilePlaying
+            interruptedWhilePlaying = false
+            if shouldResume && wasPlaying && !wasRouteDisconnect {
                 await PlaybackCommandOrigin.$current.withValue(.interruption) {
                     await resume()
                 }
@@ -2914,6 +3101,11 @@ extension PlayerService {
             }
 
         case .newDeviceAvailable, .routeConfigurationChange:
+            // On pause the session is not ours to take: activating it cuts off another app's podcast.
+            guard await MainActor.run(body: { state.playbackState == .playing }) else {
+                AudioSessionLog.log("[ROUTE #\(seq)] → session left alone: nothing plays")
+                break
+            }
             // do/catch instead of try? only to log the outcome; the error is still ignored.
             do {
                 try AVAudioSession.sharedInstance().setActive(true)

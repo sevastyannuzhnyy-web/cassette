@@ -69,12 +69,12 @@ struct PlaylistDetailMacOS: View {
                 AddMusicSheet(
                     playlistName: vm.name.isEmpty ? name : vm.name,
                     existingTrackIds: vm.playlistOrderedIds
-                ) { added in
+                ) { songs in
                     // The commit is an atomic full-list replace, so this MUST be the playlist's
                     // own order. Sending the displayed order would persist a display sort as the
                     // playlist's order for everyone.
-                    await AddMusicCommitter.commit(
-                        addedSongs: added,
+                    let added = await AddMusicCommitter.commit(
+                        addedSongs: songs,
                         playlistId: playlistId,
                         serverId: serverId,
                         existingTrackIds: vm.playlistOrderedIds,
@@ -82,7 +82,8 @@ struct PlaylistDetailMacOS: View {
                         container: c,
                         colorExtractor: colorExtractor
                     )
-                    await vm.load()
+                    if added { await vm.load() }
+                    return added
                 }
                 .environment(colorExtractor)
                 .environment(c.artworkImageCache)
@@ -115,11 +116,11 @@ struct PlaylistDetailMacOS: View {
                 primaryLine: vm.owner,
                 secondaryLine: songs.isEmpty ? nil : String(localized: "\(songs.count) tracks"),
                 primaryAction: {
-                    Task { try? await container?.playerService.play(tracks: songs, startIndex: 0) }
+                    Task { await container?.play(songs) }
                 },
                 secondaryAction: {
                     Task {
-                        try? await container?.playerService.playShuffled(tracks: songs)
+                        await container?.playShuffled(songs)
                     }
                 }
             )
@@ -147,7 +148,7 @@ struct PlaylistDetailMacOS: View {
                         serverId: serverId,
                         downloadingIds: vm.downloadingIds,
                         onTap: { index in
-                            Task { try? await container?.playerService.play(tracks: songs, startIndex: index) }
+                            Task { await container?.play(songs, at: index) }
                         },
                         onDownload: (vm.isOffline || vm.isDownloadingPlaylist) ? nil : { songId in
                             Task { await vm.downloadSong(id: songId) }
@@ -338,7 +339,7 @@ struct PlaylistDetailMacOS: View {
                 // Some tracks are here and some are not: the only useful action is to fetch the rest.
                 // Before this state existed, one downloaded track turned the button into "remove".
                 Button {
-                    Task { await vm?.downloadMissingTracks() }
+                    Task { await vm?.downloadPlaylist() }
                 } label: {
                     Image(systemName: "arrow.down.circle.dotted")
                         .font(.system(size: 13, weight: .semibold))

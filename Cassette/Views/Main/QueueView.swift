@@ -88,16 +88,16 @@ struct QueueView: View {
                 Section("Up Next") {
                     ForEach(Array(upNext.enumerated()), id: \.offset) { offset, song in
                         let absoluteIndex = currentIndex + 1 + offset
-                        QueueRow(song: song, isCurrent: false)
+                        QueueRow(song: song, isCurrent: false,
+                                 onPlay: { Task { await container?.play(queue, at: absoluteIndex) } },
+                                 onPlayNext: offset == 0 ? nil : {
+                                     Task { await container?.playerService.moveInQueue(fromIndex: absoluteIndex, toIndex: currentIndex + 1) }
+                                 })
                             .contentShape(Rectangle())
                             .onTapGesture {
                                 HapticFeedback.medium.trigger()
                                 Task {
-                                    do {
-                                        try await container?.playerService.play(tracks: queue, startIndex: absoluteIndex)
-                                    } catch {
-                                        Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                                    }
+                                    await container?.play(queue, at: absoluteIndex)
                                 }
                             }
                             #if os(macOS)
@@ -217,6 +217,10 @@ private struct QueueRow: View {
     let song: DisplayableSong
     let isCurrent: Bool
     let onRemove: (() -> Void)?
+    /// Plays the row in place, like a tap; nil on the current song.
+    let onPlay: (() -> Void)?
+    /// Moves the row up behind the current song; nil where there is nowhere to move.
+    let onPlayNext: (() -> Void)?
     /// Пометка перед исполнителем («Ты добавил» у своей песни посреди волны).
     var note: String? = nil
     // Default to the system label colors (macOS popover, which has its own background); the inline iOS
@@ -231,11 +235,14 @@ private struct QueueRow: View {
     @State private var showAddToPlaylist = false
     @Query private var favoriteMatches: [FavoriteRecord]
 
-    init(song: DisplayableSong, isCurrent: Bool, onRemove: (() -> Void)? = nil, note: String? = nil,
+    init(song: DisplayableSong, isCurrent: Bool, onRemove: (() -> Void)? = nil,
+         onPlay: (() -> Void)? = nil, onPlayNext: (() -> Void)? = nil, note: String? = nil,
          contentColor: Color = .primary, secondaryContentColor: Color = .secondary, loadArtwork: Bool = true) {
         self.song = song
         self.isCurrent = isCurrent
         self.onRemove = onRemove
+        self.onPlay = onPlay
+        self.onPlayNext = onPlayNext
         self.note = note
         self.contentColor = contentColor
         self.secondaryContentColor = secondaryContentColor
@@ -282,22 +289,16 @@ private struct QueueRow: View {
         }
         .padding(.vertical, CassetteSpacing.xs)
         .contextMenu {
-            Button {
-                Task {
-                    do {
-                        try await container?.playerService.play(tracks: [song], startIndex: 0)
-                    } catch {
-                        Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                    }
+            if let onPlay {
+                Button(action: onPlay) {
+                    Label("Play", systemImage: "play.fill")
                 }
-            } label: {
-                Label("Play", systemImage: "play.fill")
             }
 
-            Button {
-                Task { await container?.playerService.playNext(song) }
-            } label: {
-                Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
+            if let onPlayNext {
+                Button(action: onPlayNext) {
+                    Label("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
             }
 
             Button {
@@ -388,7 +389,12 @@ struct InlineQueueList: View {
                 ForEach(Array(upNext.enumerated()), id: \.offset) { offset, song in
                     let absoluteIndex = currentIndex + 1 + offset
                     let isWaveRow = mine.map { !$0.contains(song.id) } ?? false
+                    let onPlayNext = offset == 0 || isWaveRow ? nil : {
+                        moveToNext(from: absoluteIndex, currentIndex: currentIndex)
+                    }
                     QueueRow(song: song, isCurrent: false, onRemove: { removeFromQueue(at: absoluteIndex) },
+                             onPlay: { Task { await container?.play(queue, at: absoluteIndex) } },
+                             onPlayNext: onPlayNext,
                              note: mine?.contains(song.id) == true ? "Ты добавил" : nil,
                              contentColor: contentColor, secondaryContentColor: secondaryContentColor,
                              loadArtwork: loadArtwork)
@@ -396,9 +402,7 @@ struct InlineQueueList: View {
                         // copy — and is left out on the row that is already next.
                         .songSwipeActions(
                             song: song,
-                            queueActions: .moveToNext(offset == 0 || isWaveRow ? nil : {
-                                moveToNext(from: absoluteIndex, currentIndex: currentIndex)
-                            }),
+                            queueActions: .moveToNext(onPlayNext),
                             removal: SongSwipeRemoval(title: "Remove from Queue", systemImage: "minus.circle") {
                                 removeFromQueue(at: absoluteIndex)
                             }
@@ -410,11 +414,7 @@ struct InlineQueueList: View {
                         .onTapGesture {
                             HapticFeedback.medium.trigger()
                             Task {
-                                do {
-                                    try await container?.playerService.play(tracks: queue, startIndex: absoluteIndex)
-                                } catch {
-                                    Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                                }
+                                await container?.play(queue, at: absoluteIndex)
                             }
                         }
                 }

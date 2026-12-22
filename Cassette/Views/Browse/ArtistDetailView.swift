@@ -374,7 +374,7 @@ struct ArtistDetailView: View {
     }
 
     private func loadDominantColor(coverArtId: String) async {
-        guard let image = await container?.artworkImageCache.load(coverArtId: coverArtId) else { return }
+        guard let image = await container?.artworkImageCache.loadOrLocal(coverArtId: coverArtId) else { return }
         let color = colorExtractor.bottomStripColor(for: coverArtId, image: image)
         withAnimation(.easeIn(duration: 0.2)) {
             dominantColor = color
@@ -447,7 +447,7 @@ struct ArtistDetailView: View {
             VStack(spacing: 0) {
                 ForEach(Array(vm.topSongs.prefix(5).enumerated()), id: \.element.id) { index, song in
                     Button {
-                        Task { try? await container?.playerService.play(tracks: vm.topSongs, startIndex: index) }
+                        Task { await container?.play(vm.topSongs, at: index) }
                     } label: {
                         SongRow(
                             song: song,
@@ -548,7 +548,7 @@ struct ArtistDetailView: View {
                 sectionHeader("Liked Songs")
                 Spacer()
                 Button {
-                    Task { try? await container?.playerService.playShuffled(tracks: songs) }
+                    Task { await container?.playShuffled(songs) }
                 } label: {
                     Image(systemName: "shuffle")
                         .font(.cassetteSectionTitle)
@@ -561,7 +561,7 @@ struct ArtistDetailView: View {
             VStack(spacing: 0) {
                 ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                     Button {
-                        Task { try? await container?.playerService.play(tracks: songs, startIndex: index) }
+                        Task { await container?.play(songs, at: index) }
                     } label: {
                         SongRow(
                             song: song,
@@ -699,7 +699,7 @@ struct ArtistDetailView: View {
         defer { viewModel?.isPlayLoading = false }
         // Offline the catalogue fetch can't run — shuffle what's on disk instead.
         if let offline = viewModel?.offlineTracks, viewModel?.isOffline == true, !offline.isEmpty {
-            try? await c.playerService.playShuffled(tracks: offline)
+            await c.playShuffled(offline)
             return
         }
         do {

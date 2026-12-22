@@ -106,6 +106,7 @@ struct EditPlaylistSheet: View {
                         existingTrackIds: editSongs.map(\.id)
                     ) { added in
                         editSongs.append(contentsOf: added)
+                        return true
                     }
                     .environment(colorExtractor)
                     .environment(c.artworkImageCache)
@@ -313,19 +314,19 @@ struct EditPlaylistSheet: View {
         let commentChanged = trimmedComment != currentComment.trimmingCharacters(in: .whitespacesAndNewlines)
         let songsChanged = editSongs.map(\.id) != songs.map(\.id)
 
-        if !trimmedName.isEmpty && trimmedName != currentName.trimmingCharacters(in: .whitespacesAndNewlines) {
-            try? await c.playlistService.renamePlaylist(id: playlistId, newName: trimmedName)
-        }
-        // Atomic full-list replace — the SINGLE track-mutation path (reorder + multi-select remove). The
-        // replace carries only playlistId + songIds: the name is preserved (omitted), comment is NOT a param.
-        if songsChanged {
-            try? await c.playlistService.reorderTracks(playlistId: playlistId, orderedSongIds: editSongs.map(\.id))
-        }
-        // R1 guard: re-assert the comment AFTER the replace (it doesn't survive createPlaylist). Re-assert a
-        // non-empty comment even if unchanged; always write a changed comment (edit/clear). One write covers
-        // the guard + a simultaneous description edit. NO name re-assert (omitted = unchanged).
-        if (songsChanged && !trimmedComment.isEmpty) || commentChanged {
-            try? await c.playlistService.updateDescription(id: playlistId, description: trimmedComment)
+        let nameChanged = !trimmedName.isEmpty && trimmedName != currentName.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            // R1 guard: a non-empty comment is re-asserted after the replace, it doesn't survive createPlaylist.
+            try await c.playlistService.saveEdit(
+                playlistId: playlistId,
+                newName: nameChanged ? trimmedName : nil,
+                orderedSongIds: songsChanged ? editSongs.map(\.id) : nil,
+                comment: (songsChanged && !trimmedComment.isEmpty) || commentChanged ? trimmedComment : nil
+            )
+        } catch {
+            Logger.playlist.error("Saving playlist edit failed: \(error, privacy: .public)")
+            c.toastService.showError("Не удалось сохранить плейлист")
+            return
         }
         if coverDirty {
             await applyCover(container: c)

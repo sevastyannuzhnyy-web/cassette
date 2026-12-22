@@ -38,6 +38,7 @@ struct AddToPlaylistSheet: View {
             }
             #endif
         }
+        .toastOverlay()
         .onAppear {
             guard vm == nil,
                   let svc = container?.playlistService,
@@ -125,7 +126,15 @@ struct AddToPlaylistSheet: View {
                     }
                 }
 
-                if vm.playlists.isEmpty {
+                if vm.playlists.isEmpty, vm.loadFailed {
+                    Section {
+                        Text("Unable to Load Playlists")
+                            .font(.cassetteCaption)
+                            .foregroundStyle(.secondary)
+                        Button("Повторить") { Task { await vm.load() } }
+                            .foregroundStyle(Color.cassetteAccent)
+                    }
+                } else if vm.playlists.isEmpty {
                     Section {
                         Text("No playlists yet. Create one above.")
                             .font(.cassetteCaption)

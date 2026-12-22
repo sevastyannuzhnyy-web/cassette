@@ -130,6 +130,7 @@ struct SongRow: View {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.cassetteCaption)
                         .foregroundStyle(secondaryColor.opacity(0.6))
+                        .accessibilityLabel(Text(verbatim: "Скачано"))
                 } else if isDownloading {
                     ProgressView()
                         .scaleEffect(0.7)
@@ -153,6 +154,8 @@ struct SongRow: View {
         .padding(.trailing, CassetteSpacing.s)
         #endif
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         #if os(macOS)
         .background(isHovered ? Color.primary.opacity(0.06) : Color.clear, in: RoundedRectangle(cornerRadius: 4))
         .animation(.easeOut(duration: 0.12), value: isHovered)

@@ -122,6 +122,20 @@ actor LibraryService: LibraryServiceProtocol {
         return try await client().search3(query, musicFolderId: scope)
     }
 
+    func search(_ query: String, more kind: SearchMoreKind, offset: Int, count: Int) async throws -> SearchResult3 {
+        let scope = await musicFolderScope()
+        let songs = kind == .songs
+        return try await client().search3(
+            query,
+            artistCount: 0,
+            albumCount: songs ? 0 : count,
+            albumOffset: songs ? nil : offset,
+            songCount: songs ? count : 0,
+            songOffset: songs ? offset : nil,
+            musicFolderId: scope
+        )
+    }
+
     /// Адреса несут пароль в запросе и идут мимо транспорта: при отвергнутом пароле их не выдаём.
     func coverArtURL(id: String, size: Int?) async -> URL? {
         guard !AuthGate.shared.isClosed, let c = try? await client() else { return nil }

@@ -66,7 +66,7 @@ struct SettingsView: View {
                     Label {
                         Text("Server Configuration")
                     } icon: {
-                        SettingsIcon(systemImage: "server.rack", color: Color.cassetteAccent)
+                        SettingsIcon(systemImage: "server.rack")
                     }
                 }
             } else {
@@ -85,7 +85,7 @@ struct SettingsView: View {
                 Label {
                     Text("ListenBrainz")
                 } icon: {
-                    SettingsIcon(systemImage: "link.circle", color: .indigo)
+                    SettingsIcon(systemImage: "link.circle")
                 }
             }
             NavigationLink {
@@ -94,7 +94,7 @@ struct SettingsView: View {
                 Label {
                     Text("AudioMuse")
                 } icon: {
-                    SettingsIcon(systemImage: "waveform.badge.magnifyingglass", color: .teal)
+                    SettingsIcon(systemImage: "waveform.badge.magnifyingglass")
                 }
             }
             NavigationLink {
@@ -103,7 +103,7 @@ struct SettingsView: View {
                 Label {
                     Text("Open Releases In")
                 } icon: {
-                    SettingsIcon(systemImage: "arrow.up.right.square", color: .orange)
+                    SettingsIcon(systemImage: "arrow.up.right.square")
                 }
             }
         }
@@ -117,7 +117,7 @@ struct SettingsView: View {
                 Label {
                     Text("App")
                 } icon: {
-                    SettingsIcon(systemImage: "info.circle.fill", color: .blue)
+                    SettingsIcon(systemImage: "info.circle.fill")
                 }
             }
             LabeledContent("Version") {
@@ -146,48 +146,41 @@ struct SettingsView: View {
 
 // MARK: - Shared icon component
 
+/// One quiet glyph per row: the accent is left to chosen values and switches.
 struct SettingsIcon: View {
     let systemImage: String
-    let color: Color
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: 14))
-            .foregroundStyle(.white)
-            .frame(width: 28, height: 28)
-            .background(color)
-            .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.s))
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .frame(minWidth: 28)
             // Decorative: the row's text names the setting.
             .accessibilityHidden(true)
     }
 }
 
-/// Spinner in a `SettingsIcon`'s slot, so a row's title does not move while its action runs.
-struct SettingsProgressIcon: View {
-    var body: some View {
-        ProgressView()
-            .controlSize(.small)
-            .frame(width: 28, height: 28)
-    }
-}
-
-/// Label of a destructive action row: red icon, a spinner in its place while the action runs, so the
-/// title does not move.
-struct SettingsActionLabel: View {
+/// Destructive row in a group of its own: red text, a spinner at the trailing edge while the action
+/// runs, so the title does not move.
+struct SettingsDestructiveButton: View {
     let title: LocalizedStringKey
-    let systemImage: String
     let isWorking: Bool
+    let action: () -> Void
 
     var body: some View {
-        Label {
-            Text(isWorking ? "Clearing…" : title)
-        } icon: {
-            if isWorking {
-                SettingsProgressIcon()
-            } else {
-                SettingsIcon(systemImage: systemImage, color: .red)
+        Button(role: .destructive, action: action) {
+            HStack {
+                Text(isWorking ? "Clearing…" : title)
+                    .foregroundStyle(isWorking ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                Spacer()
+                if isWorking {
+                    ProgressView()
+                        .controlSize(.small)
+                }
             }
+            .contentShape(Rectangle())
         }
+        .disabled(isWorking)
     }
 }
 
@@ -199,13 +192,14 @@ struct CacheSectionView: View {
     @State private var trackCount: Int = 0
     @State private var isClearing: Bool = false
     @State private var isClearingArtwork: Bool = false
+    @State private var artworkCleared: Bool = false
 
     private var cacheSettings: CacheSettings? { container?.cacheSettings }
 
     var body: some View {
         let maxTracks = cacheSettings?.maxTracks ?? 10
 
-        return Section {
+        Section {
             LabeledContent {
                 Text(usageDescription(maxTracks: maxTracks))
                     .foregroundStyle(.secondary)
@@ -214,7 +208,7 @@ struct CacheSectionView: View {
                 Label {
                     Text("Used")
                 } icon: {
-                    SettingsIcon(systemImage: "externaldrive.fill", color: .green)
+                    SettingsIcon(systemImage: "externaldrive.fill")
                 }
             }
 
@@ -238,7 +232,7 @@ struct CacheSectionView: View {
                                 .font(.body.weight(.medium))
                         }
                     } icon: {
-                        SettingsIcon(systemImage: "tray.full.fill", color: Color.cassetteAccent)
+                        SettingsIcon(systemImage: "tray.full.fill")
                     }
                 }
             }
@@ -255,7 +249,7 @@ struct CacheSectionView: View {
                     Label {
                         Text("Format")
                     } icon: {
-                        SettingsIcon(systemImage: "waveform", color: .purple)
+                        SettingsIcon(systemImage: "waveform")
                     }
                 }
                 .pickerStyle(.menu)
@@ -269,24 +263,10 @@ struct CacheSectionView: View {
                     Label {
                         Text("Use cellular data")
                     } icon: {
-                        SettingsIcon(systemImage: "antenna.radiowaves.left.and.right", color: .blue)
+                        SettingsIcon(systemImage: "antenna.radiowaves.left.and.right")
                     }
                 }
             }
-
-            Button(role: .destructive) {
-                Task { await clearCache() }
-            } label: {
-                SettingsActionLabel(title: "Clear cache", systemImage: "trash.fill", isWorking: isClearing)
-            }
-            .disabled(isClearing || (usedBytes == 0 && trackCount == 0))
-
-            Button(role: .destructive) {
-                Task { await clearArtworkCache() }
-            } label: {
-                SettingsActionLabel(title: "Clear artwork cache", systemImage: "photo.badge.arrow.down", isWorking: isClearingArtwork)
-            }
-            .disabled(isClearingArtwork)
 
         } header: {
             Text("Cache")
@@ -303,9 +283,26 @@ struct CacheSectionView: View {
                 await refreshUsage()
             }
         }
+
+        if hasCachedTracks || !artworkCleared {
+            Section {
+                if hasCachedTracks {
+                    SettingsDestructiveButton(title: "Clear cache", isWorking: isClearing) {
+                        Task { await clearCache() }
+                    }
+                }
+                if !artworkCleared {
+                    SettingsDestructiveButton(title: "Clear artwork cache", isWorking: isClearingArtwork) {
+                        Task { await clearArtworkCache() }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Helpers
+
+    private var hasCachedTracks: Bool { usedBytes > 0 || trackCount > 0 }
 
     private func usageDescription(maxTracks: Int) -> String {
         let bytesString = ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .file)
@@ -335,13 +332,39 @@ struct CacheSectionView: View {
         defer { isClearingArtwork = false }
         await container.artworkImageCache.clearAllCovers()
         container.dominantColorExtractor.clearCache()
+        artworkCleared = true
     }
 }
 
 // MARK: - Downloads section
 
+/// Корзина строки загрузок: удаляет только после вопроса.
+private struct RemoveDownloadButton: View {
+    let question: LocalizedStringKey
+    let remove: () async -> Void
+    @State private var isAsking = false
+
+    var body: some View {
+        Button(role: .destructive) { isAsking = true } label: {
+            Image(systemName: "trash")
+                .foregroundStyle(.red)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Remove Download")
+        .confirmationDialog(question, isPresented: $isAsking, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { Task { await remove() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The audio files will be deleted from this device.")
+        }
+    }
+}
+
 struct DownloadsSectionView: View {
     @Environment(\.appContainer) private var container
+    @State private var isAskingToClearAll = false
     let vm: DownloadsViewModel
 
     private var cacheSettings: CacheSettings? { container?.cacheSettings }
@@ -355,7 +378,7 @@ struct DownloadsSectionView: View {
                 Label {
                     Text("Used")
                 } icon: {
-                    SettingsIcon(systemImage: "arrow.down.circle.fill", color: .green)
+                    SettingsIcon(systemImage: "arrow.down.circle.fill")
                 }
             }
 
@@ -371,7 +394,7 @@ struct DownloadsSectionView: View {
                     Label {
                         Text("Format")
                     } icon: {
-                        SettingsIcon(systemImage: "waveform", color: .purple)
+                        SettingsIcon(systemImage: "waveform")
                     }
                 }
                 .pickerStyle(.menu)
@@ -401,20 +424,14 @@ struct DownloadsSectionView: View {
                                 }
                             }
                             Spacer()
-                            Button(role: .destructive) {
-                                Task { await vm.removeAlbum(album) }
-                            } label: {
-                                Image(systemName: "trash")
-                                    .foregroundStyle(.red)
-                            }
-                            .buttonStyle(.borderless)
+                            RemoveDownloadButton(question: "Remove downloaded album?") { await vm.removeAlbum(album) }
                         }
                     }
                 } label: {
                     Label {
                         Text("Albums (\(vm.displayAlbums.count))")
                     } icon: {
-                        SettingsIcon(systemImage: "music.note.list", color: Color.cassetteAccent)
+                        SettingsIcon(systemImage: "music.note.list")
                     }
                 }
             }
@@ -433,20 +450,14 @@ struct DownloadsSectionView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button(role: .destructive) {
-                                Task { await vm.removePlaylist(playlist) }
-                            } label: {
-                                Image(systemName: "trash")
-                                    .foregroundStyle(.red)
-                            }
-                            .buttonStyle(.borderless)
+                            RemoveDownloadButton(question: "Remove downloaded playlist?") { await vm.removePlaylist(playlist) }
                         }
                     }
                 } label: {
                     Label {
                         Text("Playlists (\(vm.downloadedPlaylists.count))")
                     } icon: {
-                        SettingsIcon(systemImage: "list.bullet", color: .indigo)
+                        SettingsIcon(systemImage: "list.bullet")
                     }
                 }
             }
@@ -457,17 +468,34 @@ struct DownloadsSectionView: View {
                     .font(.footnote)
             }
 
-            Button(role: .destructive) {
-                Task { await vm.clearAll() }
-            } label: {
-                SettingsActionLabel(title: "Clear all downloads", systemImage: "trash.fill", isWorking: vm.isClearingAll)
-            }
-            .disabled(vm.isClearingAll || (vm.displayAlbums.isEmpty && vm.downloadedPlaylists.isEmpty))
-
         } header: {
             Text("Downloads")
         } footer: {
             Text("Downloaded tracks are stored permanently and available offline. Format sets the quality new downloads are fetched at.")
+        }
+
+        if vm.isClearingAll || !vm.displayAlbums.isEmpty || !vm.downloadedPlaylists.isEmpty {
+            Section {
+                SettingsDestructiveButton(title: "Clear all downloads", isWorking: vm.isClearingAll) {
+                    isAskingToClearAll = true
+                }
+                .confirmationDialog(
+                    "Удалить все загрузки?",
+                    isPresented: $isAskingToClearAll,
+                    titleVisibility: .visible
+                ) {
+                    Button("Удалить", role: .destructive) {
+                        Task { await vm.clearAll() }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    if container?.favoritesKeeper.isEnabled == true {
+                        Text("Без интернета эти песни играть не будут. На сервере всё останется. Любимое скачается снова: включено «Держать Любимое в телефоне».")
+                    } else {
+                        Text("Без интернета эти песни играть не будут. На сервере всё останется.")
+                    }
+                }
+            }
         }
     }
 }

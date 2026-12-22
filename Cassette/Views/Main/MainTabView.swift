@@ -222,6 +222,8 @@ struct MainTabView: View {
             guard container?.serverState.isOnline == true else { return }
             try? await container?.favoritesService.syncFromServer()
         }
+        .onAppear(perform: openWidgetLink)
+        .onReceive(NotificationCenter.default.publisher(for: .cassetteOpenWidgetLink)) { _ in openWidgetLink() }
         .onReceive(NotificationCenter.default.publisher(for: .cassetteNavigateToArtist)) { note in
             guard let id   = note.userInfo?["artistId"]   as? String,
                   let name = note.userInfo?["artistName"] as? String else { return }
@@ -240,6 +242,26 @@ struct MainTabView: View {
                   let name = note.userInfo?["name"]       as? String else { return }
             let coverArtId = note.userInfo?["coverArtId"] as? String
             openFromPlayer(HomeDestination.playlistById(id: id, name: name, coverArtId: coverArtId, hasZoomSource: false))
+        }
+    }
+
+    private func openWidgetLink() {
+        guard let item = WidgetLink.take() else { return }
+        #if os(iOS)
+        // Лист, открытый с вкладки (настройки, вайбы), накрыл бы экран плитки. Свои листы плеер закроет сам.
+        if !showingFullPlayer {
+            UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+                .first?.dismiss(animated: false)
+        }
+        #endif
+        openFromPlayer(Self.destination(for: item))
+    }
+
+    static func destination(for item: SharedPinnedItem) -> HomeDestination {
+        let cover = item.coverArtFilename.map { String($0.dropLast(4)) }   // «.jpg»
+        return switch item.kind {
+        case .album: .albumById(id: item.id, name: item.title, subtitle: item.subtitle ?? "", coverArtId: cover, hasZoomSource: false)
+        case .playlist: .playlistById(id: item.id, name: item.title, coverArtId: cover, hasZoomSource: false)
         }
     }
 

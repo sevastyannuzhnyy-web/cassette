@@ -14,6 +14,14 @@ struct PinnedTileView: View {
     var coverSize: CGFloat = 60
 
     var body: some View {
+        if let link = item.link {
+            Link(destination: link) { tile }
+        } else {
+            tile
+        }
+    }
+
+    private var tile: some View {
         VStack(spacing: 4) {
             Group {
                 if let image {

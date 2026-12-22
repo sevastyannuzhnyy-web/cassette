@@ -207,6 +207,13 @@ final class ArtworkImageCache {
         return nil
     }
 
+    /// `load`, then any copy on this device: without a server a download has only its untagged file,
+    /// which `load` never reads.
+    func loadOrLocal(coverArtId: String, tier: ArtworkTier = .thumb) async -> PlatformImage? {
+        if let image = await load(coverArtId: coverArtId, tier: tier) { return image }
+        return await localImage(for: coverArtId, tier: tier)
+    }
+
     /// Returns the image from cache if available; otherwise fetches from disk or server.
     /// The `tier` determines both decode resolution and which disk/RAM bucket is checked.
     @discardableResult

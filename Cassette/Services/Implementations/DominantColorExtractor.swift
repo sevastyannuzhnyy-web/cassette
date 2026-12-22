@@ -142,11 +142,11 @@ final class DominantColorExtractor {
         return color
     }
 
-    /// Cached colour, else the cover at `tier` (RAM → disk → server) averaged off the main actor and stored.
+    /// Cached colour, else the cover at `tier` (RAM → disk → server → the downloaded copy) averaged off the main actor and stored.
     /// nil when there is no cover or the caller was cancelled. A RAM-resident cover costs no request.
     func resolveColor(for coverArtId: String, artworkCache: ArtworkImageCache, tier: ArtworkTier) async -> Color? {
         if let cached = cachedColor(for: coverArtId) { return cached }
-        let image = await artworkCache.load(coverArtId: coverArtId, tier: tier)
+        let image = await artworkCache.loadOrLocal(coverArtId: coverArtId, tier: tier)
         let packed = await Task.detached { image.flatMap(DominantColorExtractor.packedAverageColor) }.value
         guard !Task.isCancelled, packed != nil else { return nil }
         return storeColor(packed: packed, for: coverArtId)

@@ -226,11 +226,7 @@ struct PlaylistDetailView: View {
                         secondaryColor: headerSecondaryColor,
                         onTap: { index in
                             Task {
-                                do {
-                                    try await container?.playerService.play(tracks: songs, startIndex: index)
-                                } catch {
-                                    Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                                }
+                                await container?.play(songs, at: index)
                             }
                         },
                         onDownload: (vm.isOffline || vm.isDownloadingPlaylist) ? nil : { songId in
@@ -332,13 +328,19 @@ struct PlaylistDetailView: View {
             if let vm = viewModel, let c = container, let serverId = c.serverState.activeServer?.id {
                 AddMusicSheet(
                     playlistName: vm.name,
-                    existingTrackIds: vm.playlistOrderedIds
-                ) { added in
+                    existingTrackIds: isEditing ? editSongs.map(\.id) : vm.playlistOrderedIds
+                ) { songs in
+                    // While editing, the new songs join the working list and go out with the rest of the
+                    // edit: written now, they would be erased by the edit's own full-list replace.
+                    if isEditing {
+                        editSongs.append(contentsOf: songs)
+                        return true
+                    }
                     // The commit is an atomic full-list replace, so this MUST be the playlist's
                     // own order. Sending the displayed order would persist a display sort as the
                     // playlist's order for everyone.
-                    await AddMusicCommitter.commit(
-                        addedSongs: added,
+                    let added = await AddMusicCommitter.commit(
+                        addedSongs: songs,
                         playlistId: playlistId,
                         serverId: serverId,
                         existingTrackIds: vm.playlistOrderedIds,
@@ -346,8 +348,10 @@ struct PlaylistDetailView: View {
                         container: c,
                         colorExtractor: colorExtractor
                     )
+                    guard added else { return false }
                     await vm.load()
                     coverRefreshID = UUID()
+                    return true
                 }
                 .environment(colorExtractor)
                 .environment(c.artworkImageCache)
@@ -434,6 +438,7 @@ struct PlaylistDetailView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button { cancelEdit() } label: { navBarIcon("xmark") }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Cancel")
                     .disabled(isSaving)
             }
             ToolbarItem(placement: .primaryAction) {
@@ -445,11 +450,13 @@ struct PlaylistDetailView: View {
                     navBarIcon("trash", tint: .red)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Delete")
                 .disabled(isSaving)
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { showAddMusic = true } label: { navBarIcon("plus") }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Add Music")
                     .disabled(isSaving || container?.serverState.isOnline != true)
             }
             ToolbarItem(placement: .confirmationAction) {
@@ -459,6 +466,7 @@ struct PlaylistDetailView: View {
                     let canSave = !editName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button { Task { isSaving = true; await commitEdit(); isSaving = false } } label: { navBarIcon("checkmark") }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Done")
                         .disabled(!canSave)
                 }
             }
@@ -470,6 +478,7 @@ struct PlaylistDetailView: View {
                     navBarIcon("plus")
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Add Music")
                 .disabled(container?.serverState.isOnline != true || viewModel?.playlistDetail == nil)
             }
             ToolbarItem(placement: .primaryAction) {
@@ -482,6 +491,7 @@ struct PlaylistDetailView: View {
                     navBarIcon("pencil")
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Edit")
                 // Reordering rewrites the playlist order on the server, so editing is only
                 // offered while the list is actually showing that order.
                 .disabled(container?.serverState.isOnline != true
@@ -514,6 +524,7 @@ struct PlaylistDetailView: View {
                 navBarIcon(vm.sort == nil ? "arrow.up.arrow.down" : "arrow.up.arrow.down.circle.fill")
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Sort")
         }
     }
 
@@ -550,7 +561,7 @@ struct PlaylistDetailView: View {
     // MARK: - Color loading
 
     private func loadDominantColor(coverArtId: String) async {
-        guard let image = await container?.artworkImageCache.load(coverArtId: coverArtId) else { return }
+        guard let image = await container?.artworkImageCache.loadOrLocal(coverArtId: coverArtId) else { return }
         let color = colorExtractor.dominantColor(for: coverArtId, image: image)
         withAnimation(.easeIn(duration: 0.2)) {
             dominantColor = color
@@ -688,17 +699,19 @@ struct PlaylistDetailView: View {
         let originalSongs = resolvedSongs(viewModel)
         let songsChanged = editSongs.map(\.id) != originalSongs.map(\.id)
 
-        if !trimmedName.isEmpty && trimmedName != currentName.trimmingCharacters(in: .whitespacesAndNewlines) {
-            try? await c.playlistService.renamePlaylist(id: playlistId, newName: trimmedName)
-        }
-        // Atomic full-list replace — the single track-mutation path (reorder + multi-select remove).
-        if songsChanged {
-            try? await c.playlistService.reorderTracks(playlistId: playlistId, orderedSongIds: editSongs.map(\.id))
-        }
-        // R1 guard: re-assert a non-empty comment after the replace (it doesn't survive createPlaylist); always
-        // write a changed comment. One write covers the guard + a description edit. NO name re-assert.
-        if (songsChanged && !trimmedComment.isEmpty) || commentChanged {
-            try? await c.playlistService.updateDescription(id: playlistId, description: trimmedComment)
+        let nameChanged = !trimmedName.isEmpty && trimmedName != currentName.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            // R1 guard: a non-empty comment is re-asserted after the replace, it doesn't survive createPlaylist.
+            try await c.playlistService.saveEdit(
+                playlistId: playlistId,
+                newName: nameChanged ? trimmedName : nil,
+                orderedSongIds: songsChanged ? editSongs.map(\.id) : nil,
+                comment: (songsChanged && !trimmedComment.isEmpty) || commentChanged ? trimmedComment : nil
+            )
+        } catch {
+            Logger.playlist.error("Saving playlist edit failed: \(error, privacy: .public)")
+            c.toastService.showError("Не удалось сохранить плейлист")
+            return
         }
         if coverDirty {
             await applyCoverInPlace(container: c, serverId: serverId, originalSongs: originalSongs)
@@ -871,7 +884,7 @@ struct PlaylistDetailView: View {
                         Task {
                             let songs = resolvedSongs(vm)
                             guard !songs.isEmpty else { return }
-                            try? await container?.playerService.playShuffled(tracks: songs)
+                            await container?.playShuffled(songs)
                         }
                     } label: {
                         Image(systemName: "shuffle")
@@ -887,7 +900,7 @@ struct PlaylistDetailView: View {
                         Task {
                             let songs = resolvedSongs(vm)
                             guard !songs.isEmpty else { return }
-                            try? await container?.playerService.play(tracks: songs, startIndex: 0)
+                            await container?.play(songs)
                         }
                     }, isDisabled: resolvedSongs(vm).isEmpty || (vm?.isDownloadingPlaylist == true), accentColor: heroButtonVariant.background, labelColor: heroButtonVariant.foreground)
                     .frame(maxWidth: 220)
@@ -901,6 +914,7 @@ struct PlaylistDetailView: View {
                                         .foregroundStyle(headerTextColor)
                                         .cassetteGlassButton(size: 44)
                                 }
+                                .accessibilityLabel("Cancel Download")
                             } else {
                                 switch downloadState(for: vm) {
                                 case .notDownloaded:
@@ -910,14 +924,16 @@ struct PlaylistDetailView: View {
                                             .foregroundStyle(headerTextColor)
                                             .cassetteGlassButton(size: 44)
                                     }
+                                    .accessibilityLabel("Download Playlist")
                                     .disabled(vm.songs.isEmpty)
                                 case .partiallyDownloaded:
-                                    Button { Task { await vm.downloadMissingTracks() } } label: {
+                                    Button { Task { await vm.downloadPlaylist() } } label: {
                                         Image(systemName: "arrow.down.circle.dotted")
                                             .font(.cassetteCellTitle)
                                             .foregroundStyle(headerTextColor)
                                             .cassetteGlassButton(size: 44)
                                     }
+                                    .accessibilityLabel("Download Playlist")
                                 case .fullyDownloaded:
                                     Button {
                                         HapticFeedback.heavy.trigger()
@@ -928,6 +944,7 @@ struct PlaylistDetailView: View {
                                             .foregroundStyle(headerTextColor)
                                             .cassetteGlassButton(size: 44)
                                     }
+                                    .accessibilityLabel("Remove Download")
                                 }
                             }
                         } else {
@@ -937,6 +954,7 @@ struct PlaylistDetailView: View {
                                     .foregroundStyle(headerTextColor)
                                     .cassetteGlassButton(size: 44)
                             }
+                            .accessibilityLabel("Download Playlist")
                             .disabled(true)
                             .opacity(0.4)
                         }

@@ -54,10 +54,10 @@ struct WaveCourseSheet: View {
                         HStack(spacing: CassetteSpacing.m) {
                             WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
                                          enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
-                            // Как у поля поиска: «Отмена» закрывает поле, черновик остаётся.
+                            // Как у поля поиска: «Отменить» закрывает поле, черновик остаётся.
                             if askFocused {
                                 Button { askFocused = false } label: {
-                                    Text(verbatim: "Отмена")
+                                    Text(verbatim: "Отменить")
                                         .font(.system(size: 17))
                                         .foregroundStyle(WaveColors.label)
                                         .fixedSize()

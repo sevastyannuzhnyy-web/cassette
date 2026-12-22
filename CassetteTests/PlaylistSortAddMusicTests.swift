@@ -82,6 +82,7 @@ private final class PSDownloadStub: DownloadServiceProtocol {
 
 @MainActor
 private final class PSPlaylistStub: PlaylistServiceProtocol {
+    var cachedPlaylists: [Playlist]? { nil }
     func listPlaylists() async throws -> [Playlist] { throw URLError(.unknown) }
     func getPlaylist(id: String) async throws -> PlaylistWithSongs { throw URLError(.unknown) }
     @discardableResult

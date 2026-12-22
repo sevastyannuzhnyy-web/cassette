@@ -99,6 +99,9 @@ protocol DownloadServiceProtocol: AnyObject, Sendable {
     func isDownloadingAlbum(_ albumId: String) async -> Bool
     func isDownloadingPlaylist(_ playlistId: String) async -> Bool
     func cancelDownload(songId: String, serverId: UUID) async
+    /// Stops the whole batch: the songs in flight and the ones still waiting. What is already on disk stays.
+    func cancelAlbumDownload(_ albumId: String) async
+    func cancelPlaylistDownload(_ playlistId: String) async
     func remove(songId: String, serverId: UUID) async throws
     func remove(albumId: String, serverId: UUID) async throws
     func remove(playlistId: String, serverId: UUID) async throws

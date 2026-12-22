@@ -7,6 +7,8 @@ import Foundation
 import SwiftSonic
 
 protocol PlaylistServiceProtocol: AnyObject, Sendable {
+    /// Последний полученный список: показать сразу, пока `listPlaylists` ходит на сервер за свежим.
+    var cachedPlaylists: [Playlist]? { get async }
     func listPlaylists() async throws -> [Playlist]
     func getPlaylist(id: String) async throws -> PlaylistWithSongs
     @discardableResult
@@ -20,4 +22,15 @@ protocol PlaylistServiceProtocol: AnyObject, Sendable {
     /// client-side cover choice for this playlist; when false, the server delete keeps any local downloads (an
     /// intentional offline orphan). Local state is only touched after a confirmed server delete.
     func deletePlaylist(id: String, purgeDownloads: Bool) async throws
+}
+
+extension PlaylistServiceProtocol {
+    /// Saves an edited playlist; nil leaves that part alone. The name goes first and any failure stops the rest,
+    /// so the caller can keep the editor open with nothing lost.
+    /// The comment is written after the replace, which drops it on the server.
+    func saveEdit(playlistId: String, newName: String?, orderedSongIds: [String]?, comment: String?) async throws {
+        if let newName { try await renamePlaylist(id: playlistId, newName: newName) }
+        if let orderedSongIds { try await reorderTracks(playlistId: playlistId, orderedSongIds: orderedSongIds) }
+        if let comment { try await updateDescription(id: playlistId, description: comment) }
+    }
 }

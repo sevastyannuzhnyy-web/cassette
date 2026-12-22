@@ -69,6 +69,7 @@ struct CreatePlaylistSheet: View {
                 }
             }
         }
+        .toastOverlay()
         .tint(Color.cassetteAccent)
         #if os(iOS)
         .confirmationDialog("Add Cover Art", isPresented: $showImageOptions, titleVisibility: .visible) {

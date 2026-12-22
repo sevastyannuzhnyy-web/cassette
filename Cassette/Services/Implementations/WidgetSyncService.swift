@@ -5,6 +5,7 @@
 
 import Foundation
 import SwiftData
+import SwiftSonic
 import OSLog
 #if canImport(UIKit)
 import UIKit
@@ -36,32 +37,30 @@ actor WidgetSyncService {
 
     private var lastReloadDate: Date?
     private var lastPlayStateChangeDate: Date = .distantPast
+    private(set) var playStateTask: Task<Void, Never>?
+    private let playStateInterval: TimeInterval
 
     init(
         dominantColorExtractor: DominantColorExtractor,
         modelContainer: ModelContainer,
         artworkCache: ArtworkImageCache,
         coversDirectory: URL,
-        serverState: ServerState
+        serverState: ServerState,
+        playStateInterval: TimeInterval = 0.3
     ) {
         self.dominantColorExtractor = dominantColorExtractor
         self.modelContainer = modelContainer
         self.artworkCache = artworkCache
         self.coversDirectory = coversDirectory
         self.serverState = serverState
+        self.playStateInterval = playStateInterval
     }
 
     // MARK: - Recently played
 
     func onTrackStarted(_ song: DisplayableSong) async {
         let coverArtId = song.coverArtId ?? song.id
-        let info = SharedTrackInfo(
-            id: song.id,
-            title: song.title,
-            artist: song.artist ?? "",
-            albumID: song.albumId,
-            coverArtFilename: "\(coverArtId).jpg"
-        )
+        let info = SharedTrackInfo(song: song)
 
         var items: [SharedTrackInfo] = []
         if let data = SharedStorage.defaults.data(forKey: SharedStorageKey.recentlyPlayedItems.rawValue),
@@ -85,27 +84,29 @@ actor WidgetSyncService {
 
     // MARK: - Now playing state
 
-    func onPlayStateChanged(isPlaying: Bool, currentSong: DisplayableSong?) async {
-        let now = Date()
-        guard now.timeIntervalSince(lastPlayStateChangeDate) > 0.3 else { return }
-        lastPlayStateChangeDate = now
-
-        let track: SharedTrackInfo? = currentSong.map { song in
-            let coverArtId = song.coverArtId ?? song.id
-            return SharedTrackInfo(
-                id: song.id,
-                title: song.title,
-                artist: song.artist ?? "",
-                albumID: song.albumId,
-                coverArtFilename: "\(coverArtId).jpg"
-            )
+    /// Записи не чаще раза в `playStateInterval`; последнее состояние в пачке не теряется, а пишется позже,
+    /// иначе виджет остался бы на предыдущем.
+    func onPlayStateChanged(isPlaying: Bool, track: SharedTrackInfo?) async {
+        playStateTask?.cancel()
+        playStateTask = nil
+        let wait = playStateInterval - Date().timeIntervalSince(lastPlayStateChangeDate)
+        guard wait > 0 else {
+            await writePlayState(isPlaying: isPlaying, track: track)
+            return
         }
+        playStateTask = Task {
+            do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+            await writePlayState(isPlaying: isPlaying, track: track)
+        }
+    }
+
+    private func writePlayState(isPlaying: Bool, track: SharedTrackInfo?) async {
+        lastPlayStateChangeDate = Date()
         let nowPlaying = SharedNowPlayingState(track: track, isPlaying: isPlaying, lastUpdated: Date())
         if let encoded = try? JSONEncoder().encode(nowPlaying) {
             SharedStorage.defaults.set(encoded, forKey: SharedStorageKey.nowPlayingState.rawValue)
         }
-        if let song = currentSong {
-            let coverArtId = song.coverArtId ?? song.id
+        if let coverArtId = track?.coverArtId {
             try? await bridgeCoverArt(coverArtId: coverArtId)
             await syncDominantColors(forCoverArtIds: [coverArtId])
         }
@@ -168,11 +169,22 @@ actor WidgetSyncService {
     // MARK: - Dominant color sync
 
     func syncDominantColors(forCoverArtIds ids: [String]) async {
-        let allCached = await dominantColorExtractor.cachedColors()
-        let filtered = allCached.filter { ids.contains($0.key) }
+        // Словарь пишется целиком: в нём остаются цвета всего, что сейчас показывают виджеты.
+        let keep = Set(ids).union(shownCoverArtIds())
+        let filtered = await dominantColorExtractor.cachedColors().filter { keep.contains($0.key) }
         guard !filtered.isEmpty else { return }
         SharedStorage.defaults.set(filtered, forKey: SharedStorageKey.dominantColors.rawValue)
         Logger.widget.debug("syncDominantColors: wrote \(filtered.count) colors to shared defaults")
+    }
+
+    private func shownCoverArtIds() -> [String] {
+        func read<T: Decodable>(_ key: SharedStorageKey, _ type: T.Type) -> T? {
+            SharedStorage.defaults.data(forKey: key.rawValue).flatMap { try? JSONDecoder().decode(type, from: $0) }
+        }
+        let recent = (read(.recentlyPlayedItems, [SharedTrackInfo].self) ?? []).compactMap(\.coverArtId)
+        let pinned = (read(.pinnedItems, [SharedPinnedItem].self) ?? []).compactMap { $0.coverArtFilename.map { String($0.dropLast(4)) } }
+        let current = read(.nowPlayingState, SharedNowPlayingState.self)?.track?.coverArtId
+        return recent + pinned + [current].compactMap { $0 }
     }
 
     // MARK: - Cover art bridge
@@ -233,4 +245,18 @@ actor WidgetSyncService {
         #endif
         Logger.widget.debug("reloadAllTimelines triggered")
     }
+}
+
+extension SharedTrackInfo {
+    nonisolated init(song: DisplayableSong) {
+        self.init(id: song.id, title: song.title, artist: song.artist ?? "", albumID: song.albumId,
+                  coverArtFilename: "\(song.coverArtId ?? song.id).jpg")
+    }
+
+    nonisolated init(station: InternetRadioStation) {
+        self.init(id: station.id, title: station.name, artist: String(localized: "Live Radio"), albumID: nil,
+                  coverArtFilename: station.coverArt.map { "\($0).jpg" })
+    }
+
+    nonisolated var coverArtId: String? { coverArtFilename.map { String($0.dropLast(4)) } }
 }

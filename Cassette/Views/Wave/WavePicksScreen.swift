@@ -25,6 +25,7 @@ private struct WavePicksWired: View {
     private var coverSize: CGFloat { min(scaledCover, 72) }
     @State private var sheet: Sheet?
     @State private var songToAddToPlaylist: DisplayableSong?
+    @State private var isAskingPassword = false
     @Environment(ArtworkImageCache.self) private var artworkImageCache
 
     private enum Sheet: Identifiable {
@@ -93,6 +94,9 @@ private struct WavePicksWired: View {
         }
         .sheet(item: $sheet) { sheet in
             WaveCourseSheetHost(focusesAsk: sheet == .ask, startsOnSteer: true)
+        }
+        .sheet(isPresented: $isAskingPassword) {
+            ReenterPasswordSheet(serverService: container.serverService, server: container.serverState.activeServer)
         }
         .sheet(item: $songToAddToPlaylist) { song in
             AddToPlaylistSheet(song: song)
@@ -267,10 +271,13 @@ private struct WavePicksWired: View {
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            NavigationLink(value: HomeDestination.libraryDownloads) {
-                Text(verbatim: "Открыть «Загрузки»").fontWeight(.semibold)
+            if model.picksFallback == .authFailed {
+                Button { isAskingPassword = true } label: {
+                    Text(verbatim: "Ввести пароль").fontWeight(.semibold)
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.borderedProminent)
+            openDownloadsLink
             Button { Task { await reload() } } label: {
                 Text(verbatim: "Повторить")
             }
@@ -281,8 +288,22 @@ private struct WavePicksWired: View {
         .listRowSeparator(.hidden)
     }
 
+    @ViewBuilder
+    private var openDownloadsLink: some View {
+        let link = NavigationLink(value: HomeDestination.libraryDownloads) {
+            Text(verbatim: "Открыть «Загрузки»").fontWeight(.semibold)
+        }
+        if model.picksFallback == .authFailed {
+            link.buttonStyle(.bordered)
+        } else {
+            link.buttonStyle(.borderedProminent)
+        }
+    }
+
     private func row(_ pick: WavePick) -> some View {
-        let isCurrent = model.isPlayingWave && model.current?.id == pick.id
+        let playingId = model.isPlayingWave ? model.current?.id
+            : model.picksFallback != nil ? container.playerState.currentTrack?.id : nil
+        let isCurrent = playingId == pick.id
         let isPlaying = isCurrent && container.playerState.playbackState == .playing
         // Текущий на паузе: тап снимает с паузы, волна не перезапускается.
         let start = {

@@ -40,6 +40,8 @@ final class SongFetchModel {
     private let pollInterval: Duration
     private var query = ""
     private var jobIds: [String: String] = [:]
+    /// Живая попытка по `CatalogTrack.id`: отменённая или перезапущенная узнаёт, что строка уже не её.
+    private var attempts: [String: UUID] = [:]
     private var downloaded: [String: DisplayableSong] = [:]
     private var lastTap: String?
 
@@ -104,17 +106,25 @@ final class SongFetchModel {
         default: break
         }
         rows[track.id] = .queued
-        pollTasks[track.id] = Task { await run(track) }
+        jobIds[track.id] = nil
+        let attempt = UUID()
+        attempts[track.id] = attempt
+        pollTasks[track.id] = Task { await run(track, attempt: attempt) }
     }
 
     func cancel(_ track: CatalogTrack) async {
+        // Сервер ещё не ответил номером загрузки: запрос не рвётся, иначе она осталась бы на сервере
+        // без хозяина. Отменит её `run`, когда номер придёт.
         guard let jobId = jobIds[track.id] else {
-            pollTasks[track.id]?.cancel()
+            attempts[track.id] = nil
             rows[track.id] = nil
             return
         }
+        let attempt = attempts[track.id]
         do {
             let job = try await client.cancel(jobId)
+            guard attempts[track.id] == attempt else { return }   // уже нажали снова
+            attempts[track.id] = nil
             if job.state == .ready, let song = job.song {
                 finish(track, song: song)
             } else {
@@ -125,13 +135,17 @@ final class SongFetchModel {
         }
     }
 
-    private func run(_ track: CatalogTrack) async {
+    private func run(_ track: CatalogTrack, attempt: UUID) async {
         var job: FetchJob
         do {
             job = try await client.fetch(track)
         } catch {
             Logger.wave.error("SongFetch start failed: \(WaveLog.describe(error), privacy: .public)")
-            fail(track)
+            if attempts[track.id] == attempt { fail(track) }
+            return
+        }
+        guard attempts[track.id] == attempt else {   // отменили, пока сервер принимал загрузку
+            if job.state != .ready { _ = try? await client.cancel(job.id) }
             return
         }
         if job.state == .ready, let song = job.song {
@@ -139,26 +153,24 @@ final class SongFetchModel {
             if lastTap == track.id { await play(DisplayableSong(from: song), true) }
             return
         }
-        guard rows[track.id] != nil else {   // отменили, пока сервер принимал загрузку
-            _ = try? await client.cancel(job.id)
-            return
-        }
         jobIds[track.id] = job.id
         var failures = 0
         while !job.isDone {
-            if rows[track.id] == nil { return }   // отменили, пока ждали
             rows[track.id] = Self.row(for: job.state)
             do { try await Task.sleep(for: pollInterval) } catch { return }
+            guard attempts[track.id] == attempt else { return }   // отменили, пока ждали
             do {
                 job = try await client.job(job.id)
                 failures = 0
             } catch {
+                guard attempts[track.id] == attempt else { return }
                 failures += 1
                 if failures >= Self.pollFailuresAllowed {
                     fail(track)
                     return
                 }
             }
+            guard attempts[track.id] == attempt else { return }
         }
         switch job.state {
         case .ready:

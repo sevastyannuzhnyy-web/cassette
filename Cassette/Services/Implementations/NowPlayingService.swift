@@ -282,7 +282,9 @@ actor NowPlayingService: NowPlayingServiceProtocol {
 
         // Slow path: fetch from URL and populate both caches.
         if let artworkURL = snapshot.artworkURL,
-           let artwork = await artworkLoader.artwork(for: artworkURL, headers: snapshot.artworkHeaders) {
+           let artwork = await artworkLoader.artwork(for: artworkURL, headers: snapshot.artworkHeaders),
+           // The song may have changed while its cover was on the way.
+           currentSong?.songId == snapshot.songId {
             let fallback = baseInfo
             await MainActor.run {
                 var infoWithArt = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? fallback

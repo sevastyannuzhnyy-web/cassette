@@ -265,7 +265,7 @@ struct PlaylistListView: View {
 
 // MARK: - Online playlist row
 
-private struct OnlinePlaylistRow: View {
+struct OnlinePlaylistRow: View {
     let playlist: Playlist
     var onActionCompleted: (() -> Void)? = nil
 

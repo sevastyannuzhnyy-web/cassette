@@ -33,16 +33,21 @@ struct FavoritesView: View {
                     libraryService: container.libraryService,
                     downloadService: container.downloadService,
                     toastService: container.toastService,
-                    serverState: container.serverState
+                    serverState: container.serverState,
+                    modelContainer: container.modelContainer
                 )
             }
         }
         .task(id: container?.serverState.libraryLoadKey) { await viewModel?.load() }
+        // Звезда снята или поставлена где угодно: строка уходит или появляется сразу.
+        .onReceive(NotificationCenter.default.publisher(for: .cassetteFavoriteDidChange)) { _ in
+            Task { await viewModel?.load() }
+        }
     }
 
     @ViewBuilder
     private func content(_ vm: FavoritesViewModel) -> some View {
-        let isEmpty = vm.songs.isEmpty && vm.albums.isEmpty && vm.artists.isEmpty
+        let isEmpty = vm.isEmpty
         if vm.isLoading && isEmpty {
             LoadingStateView()
         } else if let error = vm.error, isEmpty {
@@ -59,11 +64,12 @@ struct FavoritesView: View {
                 subtitle: "Songs, albums, and artists you favorite will appear here."
             )
         } else {
-            let displayableSongs = vm.songs.map { DisplayableSong(from: $0) }
             List {
-                songsSection(vm, displayableSongs)
-                albumsSection(vm.albums)
-                artistsSection(vm.artists)
+                songsSection(vm, vm.displaySongs)
+                if !vm.isOffline {
+                    albumsSection(vm.albums)
+                    artistsSection(vm.artists)
+                }
             }
             .listStyle(.plain)
             .miniPlayerBottomMargin()
@@ -90,11 +96,7 @@ struct FavoritesView: View {
                         HapticFeedback.medium.trigger()
                         Task {
                             guard !songs.isEmpty else { return }
-                            let idx = Int.random(in: 0..<songs.count)
-                            try? await container?.playerService.play(tracks: songs, startIndex: idx)
-                            if container?.playerState.isShuffled != true {
-                                await container?.playerService.toggleShuffle()
-                            }
+                            await container?.playShuffled(songs)
                         }
                     } label: {
                         Image(systemName: "shuffle")
@@ -108,12 +110,12 @@ struct FavoritesView: View {
                     PlayButton(action: {
                         Task {
                             guard !songs.isEmpty else { return }
-                            try? await container?.playerService.play(tracks: songs, startIndex: 0)
+                            await container?.play(songs)
                         }
                     }, isDisabled: songs.isEmpty || vm.isDownloadingAll)
                     .frame(maxWidth: 220)
 
-                    downloadAllButton(vm, totalCount: songs.count)
+                    if !vm.isOffline { downloadAllButton(vm, totalCount: songs.count) }
                 }
                 .buttonStyle(.borderless)
                 .listRowSeparator(.hidden)
@@ -141,11 +143,7 @@ struct FavoritesView: View {
                         downloadingIds: vm.downloadingIds,
                         onTap: { index in
                             Task {
-                                do {
-                                    try await container?.playerService.play(tracks: songs, startIndex: index)
-                                } catch {
-                                    Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                                }
+                                await container?.play(songs, at: index)
                             }
                         },
                         onDownload: { id in Task { await vm.downloadSong(id: id) } },

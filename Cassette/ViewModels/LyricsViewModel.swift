@@ -74,7 +74,7 @@ final class LyricsViewModel {
         } catch let error as LyricsError {
             state = .error(networkErrorMessage(from: error))
         } catch {
-            state = .error(error.localizedDescription)
+            state = .error(UserFacingError.from(error).displayMessage)
         }
     }
 
@@ -201,6 +201,6 @@ final class LyricsViewModel {
 
     private func networkErrorMessage(from error: LyricsError) -> String {
         if case .networkError(let msg) = error { return msg }
-        return error.localizedDescription
+        return UserFacingError.unexpected.displayMessage
     }
 }

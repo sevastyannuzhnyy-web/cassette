@@ -59,11 +59,11 @@ struct AlbumDetailMacOS: View {
                 primaryLine: vm.artistName,
                 secondaryLine: secondaryLine(vm: vm),
                 primaryAction: {
-                    Task { try? await container?.playerService.play(tracks: songs, startIndex: 0) }
+                    Task { await container?.play(songs) }
                 },
                 secondaryAction: {
                     Task {
-                        try? await container?.playerService.playShuffled(tracks: songs)
+                        await container?.playShuffled(songs)
                     }
                 }
             )
@@ -100,7 +100,7 @@ struct AlbumDetailMacOS: View {
                         serverId: serverId,
                         downloadingIds: vm.downloadingIds,
                         onTap: { index in
-                            Task { try? await container?.playerService.play(tracks: songs, startIndex: index) }
+                            Task { await container?.play(songs, at: index) }
                         },
                         onDownload: (vm.isOffline || vm.isDownloadingAlbum) ? nil : { songId in
                             Task { await vm.downloadSong(id: songId) }
@@ -186,7 +186,7 @@ struct AlbumDetailMacOS: View {
                     .accessibilityLabel("Album Downloaded")
                 case .partial:
                     Button {
-                        Task { await vm?.downloadMissingTracks() }
+                        Task { await vm?.downloadAlbum() }
                     } label: {
                         Image(systemName: "arrow.down.circle.dotted")
                             .font(.system(size: 13, weight: .semibold))

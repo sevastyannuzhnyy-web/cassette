@@ -10,6 +10,19 @@ private final class GatedSearchStub: LibraryServiceProtocol {
     var failing: Set<String> = []
     /// Queries whose answer has no songs at all.
     var empty: Set<String> = []
+    var playlistNames: [String] = []
+    /// Сколько песен отдаёт полный список страницами.
+    var pagedTotal = 0
+    var ignoresOffset = false
+    private(set) var offsets: [Int] = []
+
+    func search(_ query: String, more kind: SearchMoreKind, offset: Int, count: Int) async throws -> SearchResult3 {
+        offsets.append(offset)
+        if failing.contains(query) { throw URLError(.timedOut) }
+        let start = ignoresOffset ? 0 : offset
+        let songs = (start..<max(start, min(pagedTotal, start + count))).map { #"{"id":"\#($0)","title":"\#($0)","isDir":false}"# }
+        return try JSONDecoder().decode(SearchResult3.self, from: Data(#"{"song":[\#(songs.joined(separator: ","))]}"#.utf8))
+    }
 
     func search(_ query: String) async throws -> SearchResult3 {
         await gates[query]?.pass()
@@ -22,7 +35,14 @@ private final class GatedSearchStub: LibraryServiceProtocol {
     func artist(id: String) async throws -> ArtistID3 { throw URLError(.unknown) }
     func album(id: String) async throws -> AlbumID3 { throw URLError(.unknown) }
     func fetchAllTracks(forArtistID artistID: String) async throws -> [DisplayableSong] { throw URLError(.unknown) }
-    func playlists() async throws -> [Playlist] { throw URLError(.unknown) }
+    func playlists() async throws -> [Playlist] {
+        try playlistNames.map {
+            let json = #"{"id":"\#($0)","name":"\#($0)","songCount":1,"duration":1,"created":"2026-01-01T00:00:00.000Z","changed":"2026-01-01T00:00:00.000Z"}"#
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .custom { _ in Date(timeIntervalSince1970: 0) }
+            return try decoder.decode(Playlist.self, from: Data(json.utf8))
+        }
+    }
     func playlist(id: String) async throws -> PlaylistWithSongs { throw URLError(.unknown) }
     func coverArtURL(id: String, size: Int?) async -> URL? { nil }
     func streamURL(songId: String) async -> URL? { nil }
@@ -148,5 +168,69 @@ struct SearchViewModelDisplayTests {
         let offline = makeVM(stub, online: false)
         await offline.search(query: "metal")
         #expect(offline.display == .offline)
+    }
+
+    @Test("плейлист находится по имени, даже если больше ничего нет")
+    func playlistsAreFound() async {
+        let stub = GatedSearchStub()
+        stub.empty = ["дорог"]
+        stub.playlistNames = ["В дорогу", "Спорт"]
+        let vm = makeVM(stub)
+        await vm.search(query: "дорог")
+        await vm.playlistsTask?.value
+        #expect(vm.layout?.playlists.map(\.name) == ["В дорогу"])
+        #expect(vm.display == .results(refreshing: false))
+    }
+}
+
+@Suite("Поиск — полный список страницами")
+@MainActor
+struct SearchMoreViewModelTests {
+
+    private func makeVM(_ stub: GatedSearchStub) -> SearchMoreViewModel {
+        SearchMoreViewModel(target: SearchMoreTarget(query: "metal", kind: .songs), libraryService: stub)
+    }
+
+    @Test("страницы идут подряд, короткая последняя")
+    func pages() async {
+        let stub = GatedSearchStub()
+        stub.pagedTotal = 70
+        let vm = makeVM(stub)
+        await vm.loadNext()
+        #expect(vm.songs.count == 50)
+        #expect(!vm.isComplete)
+        await vm.loadNext()
+        await vm.loadNext()
+        #expect(vm.songs.count == 70)
+        #expect(vm.isComplete)
+        #expect(stub.offsets == [0, 50])
+    }
+
+    @Test("сервер без смещения не заводит бесконечный круг")
+    func ignoredOffset() async {
+        let stub = GatedSearchStub()
+        stub.pagedTotal = 200
+        stub.ignoresOffset = true
+        let vm = makeVM(stub)
+        await vm.loadNext()
+        await vm.loadNext()
+        #expect(vm.songs.count == 50)
+        #expect(vm.isComplete)
+    }
+
+    @Test("ошибка видна, повтор продолжает с того же места")
+    func retry() async {
+        let stub = GatedSearchStub()
+        stub.pagedTotal = 60
+        let vm = makeVM(stub)
+        await vm.loadNext()
+        stub.failing = ["metal"]
+        await vm.loadNext()
+        #expect(vm.error != nil)
+        #expect(vm.songs.count == 50)
+        stub.failing = []
+        await vm.loadNext()
+        #expect(vm.error == nil)
+        #expect(vm.songs.count == 60)
     }
 }

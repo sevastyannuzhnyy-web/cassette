@@ -48,6 +48,14 @@ struct HomeView: View {
 
     private var isOnline: Bool { container?.serverState.isOnline == true }
 
+    private func reload() async {
+        guard isOnline else { return }
+        await viewModel?.load()
+        #if os(iOS)
+        if horizontalSizeClass != .regular { await viewModel?.loadLibraryArtwork() }
+        #endif
+    }
+
     private var recentDownloadedItems: [DownloadedItem] {
         let albumItems = recentDownloadedAlbums.map {
             DownloadedItem(
@@ -122,6 +130,7 @@ struct HomeView: View {
             .padding(.top, CassetteSpacing.m)
             .padding(.bottom, CassetteSpacing.xl)
         }
+        .refreshable { await reload() }
         .miniPlayerBottomMargin()
         .navigationTitle(Text(verbatim: "Главная"))
         .toolbar {
@@ -160,11 +169,7 @@ struct HomeView: View {
         .task(id: container?.serverState.libraryLoadKey) {
             guard let svc = container?.libraryService else { return }
             if viewModel == nil { viewModel = HomeViewModel(libraryService: svc) }
-            guard container?.serverState.isOnline == true else { return }
-            await viewModel?.load()
-            #if os(iOS)
-            if horizontalSizeClass != .regular { await viewModel?.loadLibraryArtwork() }
-            #endif
+            await reload()
         }
         #if os(iOS)
         // Warms the album list behind the «Альбомы» tile: the server takes seconds to build it,
@@ -365,7 +370,14 @@ struct HomeView: View {
     @ViewBuilder
     private var recentlySection: some View {
         if isOnline {
-            if let vm = viewModel, !vm.recentAlbums.isEmpty || vm.isLoading {
+            if let vm = viewModel, let error = vm.error, vm.recentAlbums.isEmpty, !vm.isLoading {
+                EmptyStateView(
+                    systemImage: "exclamationmark.triangle",
+                    title: "Главная не загрузилась",
+                    subtitle: LocalizedStringKey(error.displayMessage),
+                    action: error.retryAction { Task { await reload() } }
+                )
+            } else if let vm = viewModel, !vm.recentAlbums.isEmpty || vm.isLoading {
                 VStack(alignment: .leading, spacing: CassetteSpacing.m) {
                     Text(verbatim: "Недавно добавленные")
                         .font(.cassetteHomeSectionTitle)
@@ -393,7 +405,7 @@ struct HomeView: View {
                     EmptyStateView(
                         systemImage: "arrow.down.circle",
                         title: "Загрузок пока нет",
-                        subtitle: "Здесь появятся альбомы и плейлисты, которые вы скачаете"
+                        subtitle: "Здесь появятся альбомы и плейлисты, которые ты скачаешь"
                     )
                 } else {
                     LazyVGrid(columns: recentColumns, spacing: CassetteSpacing.m) {

@@ -73,6 +73,17 @@ struct AlbumDetailView: View {
     @Query private var downloadedAlbumTracks: [DownloadedTrack]
 
     private var isAlbumFavorite: Bool { !albumFavoriteMatches.isEmpty }
+
+    private func removeDownload() async {
+        guard mode == .downloadedOnly else {
+            await viewModel?.deleteDownload()
+            return
+        }
+        guard let container, let serverId = container.serverState.activeServer?.id else { return }
+        for songId in downloadedAlbumTracks.map(\.songId) {
+            try? await container.downloadService.remove(songId: songId, serverId: serverId)
+        }
+    }
     private var downloadedCount: Int { downloadedAlbumTracks.count }
     private var isOnline: Bool { container?.serverState.isOnline == true }
     /// Cover id the album theme is keyed on — the colour override is stored under the same id so it takes effect.
@@ -202,11 +213,7 @@ struct AlbumDetailView: View {
                             secondaryColor: headerSecondaryColor,
                             onTap: { index in
                                 Task {
-                                    do {
-                                        try await container?.playerService.play(tracks: songs, startIndex: index)
-                                    } catch {
-                                        Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                                    }
+                                    await container?.play(songs, at: index)
                                 }
                             },
                             onDownload: (mode == .downloadedOnly || vm.isOffline || vm.isDownloadingAlbum) ? nil : { songId in
@@ -233,7 +240,7 @@ struct AlbumDetailView: View {
         // No soft blur under the nav bar (the cover scrolls under it; the system effect would flicker).
         .cassetteHideTopScrollEdgeEffect()
         .alert("Remove downloaded album?", isPresented: $showDeleteAlert) {
-            Button("Remove", role: .destructive) { Task { await viewModel?.deleteDownload() } }
+            Button("Remove", role: .destructive) { Task { await removeDownload() } }
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("The audio files will be deleted from this device.")
@@ -465,9 +472,12 @@ struct AlbumDetailView: View {
                 } else if let vm {
                     HStack(spacing: CassetteSpacing.s) {
                         if let year = vm.year { Text(String(year)) }
-                        if let genre = vm.genre { Text("·"); Text(genre) }
+                        if let genre = vm.genre {
+                            if vm.year != nil { Text("·") }
+                            Text(genre)
+                        }
                         if let format = songs.first?.audioFormat {
-                            Text("·")
+                            if vm.year != nil || vm.genre != nil { Text("·") }
                             Image(systemName: "waveform")
                                 .font(.system(size: 9, weight: .semibold))
                                 .accessibilityHidden(true)
@@ -485,7 +495,7 @@ struct AlbumDetailView: View {
                     HapticFeedback.medium.trigger()
                     Task {
                         guard !songs.isEmpty else { return }
-                        try? await container?.playerService.playShuffled(tracks: songs)
+                        await container?.playShuffled(songs)
                     }
                 } label: {
                     Image(systemName: "shuffle")
@@ -500,29 +510,23 @@ struct AlbumDetailView: View {
                 PlayButton(action: {
                     Task {
                         guard !songs.isEmpty else { return }
-                        try? await container?.playerService.play(tracks: songs, startIndex: 0)
+                        await container?.play(songs)
                     }
                 }, isDisabled: songs.isEmpty || (mode == .full && vm?.isDownloadingAlbum == true), accentColor: heroButtonVariant.background, labelColor: heroButtonVariant.foreground)
                 .frame(maxWidth: 220)
 
                 if mode == .downloadedOnly {
-                    let activeServerId = container?.serverState.activeServer?.id
                     Button {
-                        guard let activeServerId else { return }
                         HapticFeedback.heavy.trigger()
-                        let tracks = downloadedAlbumTracks
-                        Task {
-                            for track in tracks {
-                                try? await container?.downloadService.remove(songId: track.songId, serverId: activeServerId)
-                            }
-                        }
+                        showDeleteAlert = true
                     } label: {
                         Image(systemName: "trash")
                             .font(.cassetteCellTitle)
                             .foregroundStyle(headerTextColor)
                             .cassetteGlassButton(size: 44)
                     }
-                    .disabled(activeServerId == nil)
+                    .disabled(container?.serverState.activeServer == nil)
+                    .accessibilityLabel("Remove Download")
                 } else if vm?.isOffline != true {
                     if let vm {
                         if vm.isDownloadingAlbum {
@@ -532,6 +536,7 @@ struct AlbumDetailView: View {
                                     .foregroundStyle(headerTextColor)
                                     .cassetteGlassButton(size: 44)
                             }
+                            .accessibilityLabel("Cancel Download")
                         } else {
                             switch downloadState(for: vm) {
                             case .notDownloaded:
@@ -541,14 +546,16 @@ struct AlbumDetailView: View {
                                         .foregroundStyle(headerTextColor)
                                         .cassetteGlassButton(size: 44)
                                 }
+                                .accessibilityLabel("Download Album")
                                 .disabled(vm.songs.isEmpty)
                             case .partiallyDownloaded:
-                                Button { Task { await vm.downloadMissingTracks() } } label: {
+                                Button { Task { await vm.downloadAlbum() } } label: {
                                     Image(systemName: "arrow.down.circle.dotted")
                                         .font(.cassetteCellTitle)
                                         .foregroundStyle(headerTextColor)
                                         .cassetteGlassButton(size: 44)
                                 }
+                                .accessibilityLabel("Download Album")
                             case .fullyDownloaded:
                                 Button {
                                     HapticFeedback.heavy.trigger()
@@ -559,6 +566,7 @@ struct AlbumDetailView: View {
                                         .foregroundStyle(headerTextColor)
                                         .cassetteGlassButton(size: 44)
                                 }
+                                .accessibilityLabel("Remove Download")
                             }
                         }
                     } else {
@@ -568,6 +576,7 @@ struct AlbumDetailView: View {
                                 .foregroundStyle(headerTextColor)
                                 .cassetteGlassButton(size: 44)
                         }
+                        .accessibilityLabel("Download Album")
                         .disabled(true)
                         .opacity(0.4)
                     }

@@ -94,7 +94,7 @@ struct ArtistBestOfView: View {
             let cached = colorExtractor.bottomStripColor(for: effectiveCoverArtId, image: nil)
             if cached != .clear {
                 dominantColor = cached
-            } else if let image = await container?.artworkImageCache.load(coverArtId: effectiveCoverArtId) {
+            } else if let image = await container?.artworkImageCache.loadOrLocal(coverArtId: effectiveCoverArtId) {
                 let color = colorExtractor.bottomStripColor(for: effectiveCoverArtId, image: image)
                 withAnimation(.easeIn(duration: 0.2)) { dominantColor = color }
             }
@@ -157,7 +157,7 @@ struct ArtistBestOfView: View {
             // Shuffle and download flank the Play disc so it stays centred, mirroring the artist hero.
             HStack(spacing: CassetteSpacing.l) {
                 Button {
-                    Task { try? await container?.playerService.playShuffled(tracks: songs) }
+                    Task { await container?.playShuffled(songs) }
                 } label: {
                     Image(systemName: "shuffle")
                         .font(.system(size: 16, weight: .semibold))
@@ -227,6 +227,6 @@ struct ArtistBestOfView: View {
     private func play(from index: Int) {
         let tracks = songs
         guard tracks.indices.contains(index) else { return }
-        Task { try? await container?.playerService.play(tracks: tracks, startIndex: index) }
+        Task { await container?.play(tracks, at: index) }
     }
 }

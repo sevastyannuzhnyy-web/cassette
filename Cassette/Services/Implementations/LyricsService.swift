@@ -52,7 +52,7 @@ actor LyricsService {
                 return cached
             }
             Logger.lyrics.error("Lyrics fetch failed — songId=\(songId, privacy: .public): \(error, privacy: .public)")
-            throw LyricsError.networkError(underlying: error.localizedDescription)
+            throw LyricsError.networkError(underlying: UserFacingError.from(error).displayMessage)
         }
     }
 

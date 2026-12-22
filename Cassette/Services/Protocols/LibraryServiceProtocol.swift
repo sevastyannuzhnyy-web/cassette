@@ -45,6 +45,8 @@ protocol LibraryServiceProtocol: AnyObject, Sendable {
     func playlists() async throws -> [Playlist]
     func playlist(id: String) async throws -> PlaylistWithSongs
     func search(_ query: String) async throws -> SearchResult3
+    /// One page of only the songs or only the albums matching `query`.
+    func search(_ query: String, more kind: SearchMoreKind, offset: Int, count: Int) async throws -> SearchResult3
     func coverArtURL(id: String, size: Int?) async -> URL?
     func streamURL(songId: String) async -> URL?
 
@@ -153,6 +155,11 @@ extension LibraryServiceProtocol {
     /// Default: no libraries to choose between, which is what an offline or stub conformer should
     /// report. Keeps the existing lightweight conformers source-compatible.
     func musicFolders() async throws -> [MusicFolder] { [] }
+
+    /// Default: the first page is all there is, for conformers without paging.
+    func search(_ query: String, more kind: SearchMoreKind, offset: Int, count: Int) async throws -> SearchResult3 {
+        try await search(query)
+    }
 
     /// Default no-op: a conformer with no scope to cache has nothing to drop.
     func reloadMusicFolderScope() async {}

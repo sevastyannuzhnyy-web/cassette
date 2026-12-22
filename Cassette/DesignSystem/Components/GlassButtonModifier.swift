@@ -48,10 +48,12 @@ extension View {
     ///   Photos / Music) so the control reads clearly and stays a comfortable tap target.
     @ViewBuilder
     func cassetteHeroButton(size: CGFloat = 44) -> some View {
+        // Рисунок может быть мельче, палец попадает в 44.
+        let hit = max(size, 44)
         if #available(iOS 26.0, macOS 26.0, *) {
             self
                 .shadow(color: .black.opacity(0.28), radius: 3, y: 1)
-                .frame(width: size, height: size)
+                .frame(width: hit, height: hit)
                 .contentShape(Circle())
         } else {
             self
@@ -59,6 +61,7 @@ extension View {
                 .background(.regularMaterial, in: Circle())
                 .overlay(Circle().strokeBorder(.primary.opacity(0.08), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+                .frame(width: hit, height: hit)
                 .contentShape(Circle())
         }
     }

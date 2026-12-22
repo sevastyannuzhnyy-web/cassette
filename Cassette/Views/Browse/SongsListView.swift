@@ -158,7 +158,7 @@ struct SongsListView: View {
                 HapticFeedback.medium.trigger()
                 Task {
                     guard !songs.isEmpty else { return }
-                    try? await container?.playerService.play(tracks: songs, startIndex: 0)
+                    await container?.play(songs)
                 }
             } label: {
                 headerButtonTitle("Play", systemImage: "play.fill")
@@ -177,11 +177,7 @@ struct SongsListView: View {
                 HapticFeedback.medium.trigger()
                 Task {
                     guard !songs.isEmpty else { return }
-                    let idx = Int.random(in: 0..<songs.count)
-                    try? await container?.playerService.play(tracks: songs, startIndex: idx)
-                    if container?.playerState.isShuffled != true {
-                        await container?.playerService.toggleShuffle()
-                    }
+                    await container?.playShuffled(songs)
                 }
             } label: {
                 headerButtonTitle("Shuffle", systemImage: "shuffle")
@@ -265,11 +261,7 @@ struct SongsListView: View {
 
     private func play(_ songs: [DisplayableSong], at index: Int) {
         Task {
-            do {
-                try await container?.playerService.play(tracks: songs, startIndex: index)
-            } catch {
-                Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-            }
+            await container?.play(songs, at: index)
         }
     }
 }

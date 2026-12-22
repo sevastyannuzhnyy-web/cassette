@@ -125,11 +125,7 @@ struct SongMenuItems<Extra: View>: View {
         Button {
             if let onPlay { return onPlay() }
             Task {
-                do {
-                    try await container?.playerService.play(tracks: [song], startIndex: 0)
-                } catch {
-                    Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                }
+                await container?.play([song])
             }
         } label: {
             Label("Play", systemImage: "play.fill")
@@ -236,11 +232,7 @@ struct CollectionContextMenuModifier: ViewModifier {
                 if !songs.isEmpty {
                     Button {
                         Task {
-                            do {
-                                try await container?.playerService.play(tracks: songs, startIndex: 0)
-                            } catch {
-                                Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                            }
+                            await container?.play(songs)
                         }
                     } label: {
                         Label("Play", systemImage: "play.fill")
@@ -248,11 +240,7 @@ struct CollectionContextMenuModifier: ViewModifier {
 
                     Button {
                         Task {
-                            do {
-                                try await container?.playerService.playShuffled(tracks: songs)
-                            } catch {
-                                Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                            }
+                            await container?.playShuffled(songs)
                         }
                     } label: {
                         Label("Shuffle", systemImage: "shuffle")
@@ -364,11 +352,7 @@ struct LazyCollectionContextMenuModifier: ViewModifier {
                 Button {
                     Task {
                         guard let songs = try? await songLoader(), !songs.isEmpty else { return }
-                        do {
-                            try await container?.playerService.play(tracks: songs, startIndex: 0)
-                        } catch {
-                            Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                        }
+                        await container?.play(songs)
                     }
                 } label: {
                     Label("Play", systemImage: "play.fill")
@@ -377,11 +361,7 @@ struct LazyCollectionContextMenuModifier: ViewModifier {
                 Button {
                     Task {
                         guard let songs = try? await songLoader(), !songs.isEmpty else { return }
-                        do {
-                            try await container?.playerService.playShuffled(tracks: songs)
-                        } catch {
-                            Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
-                        }
+                        await container?.playShuffled(songs)
                     }
                 } label: {
                     Label("Shuffle", systemImage: "shuffle")

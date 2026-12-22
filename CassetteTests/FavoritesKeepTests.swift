@@ -182,6 +182,8 @@ private final class FakeDownloads: DownloadServiceProtocol {
     func remove(albumId: String, serverId: UUID) async throws {}
     func remove(playlistId: String, serverId: UUID) async throws {}
     func cancelDownload(songId: String, serverId: UUID) async {}
+    func cancelAlbumDownload(_ albumId: String) async {}
+    func cancelPlaylistDownload(_ playlistId: String) async {}
     func isDownloading(songId: String, serverId: UUID) async -> Bool { false }
     func localArtistData(artistId: String, artistName: String?, serverId: UUID) async -> LocalArtistData? { nil }
     func isDownloadingAlbum(_ albumId: String) async -> Bool { false }

@@ -5,6 +5,7 @@
 
 import Foundation
 import OSLog
+import SwiftData
 import SwiftSonic
 
 @Observable
@@ -13,6 +14,11 @@ final class FavoritesViewModel {
     var songs: [Song] = []
     var albums: [AlbumID3] = []
     var artists: [ArtistID3] = []
+    /// Скачанное Любимое с диска: показывается, пока сервер недоступен.
+    private(set) var offlineSongs: [DisplayableSong] = []
+    private(set) var isOffline = false
+    var displaySongs: [DisplayableSong] { isOffline ? offlineSongs : songs.map { DisplayableSong(from: $0) } }
+    var isEmpty: Bool { displaySongs.isEmpty && (isOffline || (albums.isEmpty && artists.isEmpty)) }
     var isLoading = false
     var error: UserFacingError?
     /// How many favorite songs are still missing locally — drives the download-all button's
@@ -29,17 +35,20 @@ final class FavoritesViewModel {
     private let downloadService: any DownloadServiceProtocol
     private let toastService: ToastService
     private let serverState: ServerState
+    private let modelContainer: ModelContainer
 
     init(
         libraryService: any LibraryServiceProtocol,
         downloadService: any DownloadServiceProtocol,
         toastService: ToastService,
-        serverState: ServerState
+        serverState: ServerState,
+        modelContainer: ModelContainer
     ) {
         self.libraryService = libraryService
         self.downloadService = downloadService
         self.toastService = toastService
         self.serverState = serverState
+        self.modelContainer = modelContainer
     }
 
     func load() async {
@@ -50,11 +59,33 @@ final class FavoritesViewModel {
             songs = starred.song ?? []
             albums = starred.album ?? []
             artists = starred.artist ?? []
+            isOffline = false
         } catch {
             self.error = UserFacingError.from(error)
+            // Сбой при живой сети и уже показанном списке: список остаётся как был.
+            if !serverState.isOnline || isEmpty {
+                offlineSongs = downloadedFavorites()
+                isOffline = true
+            }
         }
         isLoading = false
         await refreshPendingDownloadCount()
+    }
+
+    /// Звёзды из локальной копии, чьи файлы лежат в телефоне; недавно отмеченные сверху.
+    private func downloadedFavorites() -> [DisplayableSong] {
+        guard let serverId = serverState.activeServer?.id else { return [] }
+        let context = ModelContext(modelContainer)
+        let songType = FavoriteType.song.rawValue
+        let stars = (try? context.fetch(FetchDescriptor<FavoriteRecord>(
+            predicate: #Predicate { $0.itemType == songType && $0.serverId == serverId },
+            sortBy: [SortDescriptor(\.starredDate, order: .reverse)]
+        ))) ?? []
+        let tracks = (try? context.fetch(FetchDescriptor<DownloadedTrack>(
+            predicate: #Predicate { $0.serverId == serverId }
+        ))) ?? []
+        let byId = Dictionary(tracks.map { ($0.songId, $0) }, uniquingKeysWith: { first, _ in first })
+        return stars.compactMap { byId[$0.itemId].map { DisplayableSong(from: $0) } }
     }
 
     // MARK: - Download all
@@ -103,6 +134,7 @@ final class FavoritesViewModel {
         } catch {
             Logger.download.error("Favorites: removing download of '\(id, privacy: .public)' failed: \(error, privacy: .public)")
         }
+        if isOffline { offlineSongs = downloadedFavorites() }
         await refreshPendingDownloadCount()
     }
 

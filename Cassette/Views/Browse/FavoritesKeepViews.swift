@@ -32,7 +32,7 @@ struct FavoritesKeepToggle: View {
         ) {
             Button("Удалить", role: .destructive) { turnOff(removeFiles: true) }
             Button("Оставить скачанными") { turnOff(removeFiles: false) }
-            Button("Отмена", role: .cancel) {}
+            Button("Отменить", role: .cancel) {}
         }
         .task {
             await keeper.refreshCounts()

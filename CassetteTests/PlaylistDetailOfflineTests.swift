@@ -77,6 +77,8 @@ private final class PDDownloadStub: DownloadServiceProtocol {
     func isDownloadingAlbum(_ albumId: String) async -> Bool { false }
     func isDownloadingPlaylist(_ playlistId: String) async -> Bool { false }
     func cancelDownload(songId: String, serverId: UUID) async {}
+    func cancelAlbumDownload(_ albumId: String) async {}
+    func cancelPlaylistDownload(_ playlistId: String) async {}
     func remove(songId: String, serverId: UUID) async throws { throw URLError(.unknown) }
     func remove(albumId: String, serverId: UUID) async throws { throw URLError(.unknown) }
     func remove(playlistId: String, serverId: UUID) async throws { throw URLError(.unknown) }
@@ -85,6 +87,7 @@ private final class PDDownloadStub: DownloadServiceProtocol {
 /// All playlist mutations throw — unused by the offline-load paths under test.
 @MainActor
 private final class PDPlaylistStub: PlaylistServiceProtocol {
+    var cachedPlaylists: [Playlist]? { nil }
     func listPlaylists() async throws -> [Playlist] { throw URLError(.unknown) }
     func getPlaylist(id: String) async throws -> PlaylistWithSongs { throw URLError(.unknown) }
     @discardableResult

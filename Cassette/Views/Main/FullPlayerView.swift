@@ -1093,6 +1093,7 @@ struct PlayerTrackMenu<MenuLabel: View>: View {
                 #else
                 NavigationStack {
                     AlbumDetailView(albumId: albumId, albumName: albumName, coverArtId: track.coverArtId)
+                        .navigationDestination(for: HomeDestination.self) { HomeDestinationView(destination: $0) }
                 }
                 #endif
             }

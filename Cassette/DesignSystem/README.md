@@ -176,7 +176,7 @@ The primary "Play" action button — accent capsule, white label, `play.fill` ic
 
 ```swift
 PlayButton(action: {
-    Task { try? await playerService.play(tracks: songs, startIndex: 0) }
+    Task { await container?.play(songs) }
 }, isDisabled: songs.isEmpty)
 ```
 

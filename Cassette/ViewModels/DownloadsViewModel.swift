@@ -90,6 +90,9 @@ final class DownloadsViewModel {
         for album in albums {
             try? await downloadService.remove(albumId: album.albumId, serverId: album.serverId)
         }
+        for playlist in (try? context.fetch(FetchDescriptor<DownloadedPlaylist>())) ?? [] {
+            try? await downloadService.remove(playlistId: playlist.playlistId, serverId: playlist.serverId)
+        }
         // Remove any tracks not associated with an album record.
         let remaining = (try? context.fetch(FetchDescriptor<DownloadedTrack>())) ?? []
         for track in remaining {

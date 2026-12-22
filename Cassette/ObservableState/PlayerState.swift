@@ -41,7 +41,13 @@ final class PlayerState {
     var isSmartShuffleActive: Bool = false
     /// User preference: when enabled, the player automatically appends a fresh smart shuffle batch
     /// when ≤15 tracks remain. Suppressed by loop mode and live stream mode. Persisted in UserDefaults.
-    var isAutoExtendEnabled: Bool = UserDefaults.standard.bool(forKey: "cassette.player.autoExtendEnabled")
+    var isAutoExtendEnabled: Bool = PlayerState.savedAutoExtend
+
+    /// The listener's own choice. A new key: the old one also held what every Instant Mix switched on.
+    static var savedAutoExtend: Bool {
+        get { UserDefaults.standard.bool(forKey: "cassette.player.endlessPlay") }
+        set { UserDefaults.standard.set(newValue, forKey: "cassette.player.endlessPlay") }
+    }
     /// Boundary between user-intentional queue tracks and auto-extended tracks.
     /// `nil` when no auto-extend has occurred in the current session.
     /// When set, indices `[0..<originalQueueEndIndex]` are user-intentional (album, playlist, or initial

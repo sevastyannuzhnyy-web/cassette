@@ -80,15 +80,16 @@ enum AddMusicSongSource: Hashable {
 /// color derivation + comment guard) is `onCommit`, injected by the caller so this view stays presentation.
 struct AddMusicSheet: View {
     let playlistName: String
-    /// Commit handler: receives the ordered new-song selection. Returns when the server replace is done.
-    let onCommit: ([DisplayableSong]) async -> Void
+    /// Commit handler: receives the ordered new-song selection. Returns when the server replace is done;
+    /// `false` keeps the sheet open with the selection, so a failed add can be tried again.
+    let onCommit: ([DisplayableSong]) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var selection: AddMusicSelection
     @State private var searchText = ""
     @State private var isSaving = false
 
-    init(playlistName: String, existingTrackIds: [String], onCommit: @escaping ([DisplayableSong]) async -> Void) {
+    init(playlistName: String, existingTrackIds: [String], onCommit: @escaping ([DisplayableSong]) async -> Bool) {
         self.playlistName = playlistName
         self.onCommit = onCommit
         _selection = State(initialValue: AddMusicSelection(existingIds: existingTrackIds))
@@ -112,6 +113,7 @@ struct AddMusicSheet: View {
         }
         .searchable(text: $searchText, prompt: "Find in library")
         .environment(selection)
+        .toastOverlay()
     }
 
     // MARK: Root (Home "Library" layout, browse-only)
@@ -164,9 +166,9 @@ struct AddMusicSheet: View {
                 Button {
                     Task {
                         isSaving = true
-                        await onCommit(selection.selected)
+                        let added = await onCommit(selection.selected)
                         isSaving = false
-                        dismiss()
+                        if added { dismiss() }
                     }
                 } label: {
                     CircleToolbarLabel(systemName: "checkmark", filled: selection.count > 0)
@@ -636,8 +638,8 @@ enum AddMusicCommitter {
         currentComment: String,
         container: AppContainer,
         colorExtractor: DominantColorExtractor
-    ) async {
-        guard !addedSongs.isEmpty else { return }
+    ) async -> Bool {
+        guard !addedSongs.isEmpty else { return true }
         let wasEmpty = existingTrackIds.isEmpty
 
         // Atomic full-list replace — the SINGLE track-mutation path (same primitive as reorder/multi-remove).
@@ -649,7 +651,7 @@ enum AddMusicCommitter {
         } catch {
             Logger.playlist.error("[ADD-MUSIC] atomic replace failed: \(error, privacy: .public)")
             container.toastService.showError(String(localized: "Couldn't add to playlist"))
-            return
+            return false
         }
 
         // R1 guard: re-assert a non-empty comment AFTER the replace (createPlaylist replace doesn't carry it).
@@ -667,6 +669,7 @@ enum AddMusicCommitter {
             container: container,
             colorExtractor: colorExtractor
         )
+        return true
     }
 
     /// Piège #1 — the empty→first-track color derivation, shared by `commit` (detail entry points) AND the

@@ -56,7 +56,24 @@ func postPlaylistDeleted() {
     NotificationCenter.default.post(name: .cassettePlaylistDeleted, object: nil)
 }
 
+/// Тап по плитке виджета. При холодном старте вкладок ещё нет: элемент ждёт, пока они появятся и заберут его.
+@MainActor
+enum WidgetLink {
+    private static var pending: SharedPinnedItem?
+
+    static func open(_ item: SharedPinnedItem, center: NotificationCenter = .default) {
+        pending = item
+        center.post(name: .cassetteOpenWidgetLink, object: nil)
+    }
+
+    static func take() -> SharedPinnedItem? {
+        defer { pending = nil }
+        return pending
+    }
+}
+
 extension Notification.Name {
+    static let cassetteOpenWidgetLink = Notification.Name("cassette.openWidgetLink")
     static let cassetteTogglePlayPause = Notification.Name("cassette.togglePlayPause")
     static let cassetteSkipNext = Notification.Name("cassette.skipNext")
     static let cassetteSkipPrevious = Notification.Name("cassette.skipPrevious")

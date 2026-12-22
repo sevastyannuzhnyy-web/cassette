@@ -43,8 +43,9 @@ actor PlaylistService: PlaylistServiceProtocol {
 
     // MARK: - Read
 
+    var cachedPlaylists: [Playlist]? { listCache }
+
     func listPlaylists() async throws -> [Playlist] {
-        if let cached = listCache { return cached }
         let playlists = try await client().getPlaylists()
         listCache = playlists
         return playlists
