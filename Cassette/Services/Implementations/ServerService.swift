@@ -237,7 +237,7 @@ actor ServerService: ServerServiceProtocol {
                 try await keychain.store(creds, forKey: key)
                 Logger.server.info("Keychain migration: credential migrated for server id=\(id, privacy: .public)")
             } catch {
-                Logger.server.warning("Keychain migration: skipped server id=\(id, privacy: .public) — \(error, privacy: .public)")
+                Logger.server.warning("Keychain migration: skipped server id=\(id, privacy: .public) — \(error.logText, privacy: .public)")
             }
         }
     }

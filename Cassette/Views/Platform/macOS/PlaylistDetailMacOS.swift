@@ -217,7 +217,7 @@ struct PlaylistDetailMacOS: View {
             postPlaylistDeleted()
             dismiss()
         } catch {
-            Logger.playlist.error("PlaylistDetailMacOS: delete failed: \(error, privacy: .public)")
+            Logger.playlist.error("PlaylistDetailMacOS: delete failed: \(error.logText, privacy: .public)")
             c.toastService.showError(String(localized: "Failed to delete playlist"))
         }
     }

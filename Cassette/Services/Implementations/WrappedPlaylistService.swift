@@ -126,7 +126,7 @@ actor WrappedPlaylistService {
         do {
             client = try await makeClient()
         } catch {
-            Logger.wrapped.error("[WRAPPED-SYNC] client init failed: \(error, privacy: .public)")
+            Logger.wrapped.error("[WRAPPED-SYNC] client init failed: \(error.logText, privacy: .public)")
             return .serverError(error.localizedDescription)
         }
 
@@ -134,7 +134,7 @@ actor WrappedPlaylistService {
         do {
             pid = try await getOrCreatePlaylist(for: year, serverId: serverId, client: client)
         } catch {
-            Logger.wrapped.error("[WRAPPED-SYNC] getOrCreatePlaylist failed: \(error, privacy: .public)")
+            Logger.wrapped.error("[WRAPPED-SYNC] getOrCreatePlaylist failed: \(error.logText, privacy: .public)")
             return .serverError(error.localizedDescription)
         }
 
@@ -142,7 +142,7 @@ actor WrappedPlaylistService {
         do {
             try await replacePlaylistTracks(playlistId: pid, trackIds: trackIds, client: client)
         } catch {
-            Logger.wrapped.error("[WRAPPED-SYNC] replace playlist failed: \(error, privacy: .public)")
+            Logger.wrapped.error("[WRAPPED-SYNC] replace playlist failed: \(error.logText, privacy: .public)")
             return .serverError(error.localizedDescription)
         }
 
@@ -186,7 +186,7 @@ actor WrappedPlaylistService {
         do {
             client = try await makeClient()
         } catch {
-            Logger.wrapped.error("[WRAPPED] fetchYearlyPlaylists client init failed: \(error, privacy: .public)")
+            Logger.wrapped.error("[WRAPPED] fetchYearlyPlaylists client init failed: \(error.logText, privacy: .public)")
             return []
         }
         do {
@@ -205,7 +205,7 @@ actor WrappedPlaylistService {
             }
             return yearly.sorted { $0.year > $1.year }
         } catch {
-            Logger.wrapped.error("[WRAPPED] fetchYearlyPlaylists failed: \(error, privacy: .public)")
+            Logger.wrapped.error("[WRAPPED] fetchYearlyPlaylists failed: \(error.logText, privacy: .public)")
             return []
         }
     }
@@ -256,7 +256,7 @@ actor WrappedPlaylistService {
             )
             Logger.wrapped.info("[WRAPPED] Cover uploaded for \(year, privacy: .public) playlist")
         } catch {
-            Logger.wrapped.warning("[WRAPPED] Cover upload failed — \(error, privacy: .public)")
+            Logger.wrapped.warning("[WRAPPED] Cover upload failed — \(error.logText, privacy: .public)")
         }
     }
 
@@ -290,7 +290,7 @@ actor WrappedPlaylistService {
             Logger.wrapped.info("Renamed '\(playlist.name, privacy: .public)' → '\(name, privacy: .public)' id=\(playlist.id, privacy: .public)")
             return name
         } catch {
-            Logger.wrapped.warning("[WRAPPED] rename of \(playlist.id, privacy: .public) failed: \(error, privacy: .public)")
+            Logger.wrapped.warning("[WRAPPED] rename of \(playlist.id, privacy: .public) failed: \(error.logText, privacy: .public)")
             return playlist.name
         }
     }

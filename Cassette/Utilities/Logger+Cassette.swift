@@ -48,3 +48,11 @@ extension Logger {
     nonisolated static let crossfade          = Logger(subsystem: "app.cassette.crossfade",          category: "Crossfade")
     nonisolated static let carPlay            = Logger(subsystem: "app.cassette.carplay",            category: "CarPlay")
 }
+
+extension Error {
+    /// The error for a public log line, with URL queries cut off: a network error prints the request
+    /// URL, and every Subsonic URL carries the login token.
+    nonisolated var logText: String {
+        String(describing: self).replacing(/(https?:\/\/[^\s?"<>,]+)\?[^\s"<>,)}]*/) { "\($0.output.1)?…" }
+    }
+}

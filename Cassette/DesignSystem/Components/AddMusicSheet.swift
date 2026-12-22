@@ -294,7 +294,7 @@ private struct AddMusicSongPicker: View {
             }
             phase = songs.isEmpty ? .empty : .loaded
         } catch {
-            Logger.library.error("[ADD-MUSIC] song load failed: \(error, privacy: .public)")
+            Logger.library.error("[ADD-MUSIC] song load failed: \(error.logText, privacy: .public)")
             phase = .failed
         }
     }
@@ -340,7 +340,7 @@ private struct AddMusicAlbumList: View {
             }
             phase = albums.isEmpty ? .empty : .loaded
         } catch {
-            Logger.library.error("[ADD-MUSIC] album list failed: \(error, privacy: .public)")
+            Logger.library.error("[ADD-MUSIC] album list failed: \(error.logText, privacy: .public)")
             phase = .failed
         }
     }
@@ -378,7 +378,7 @@ private struct AddMusicArtistList: View {
             artists = try await svc.artists().flatMap { $0.artist }
             phase = artists.isEmpty ? .empty : .loaded
         } catch {
-            Logger.library.error("[ADD-MUSIC] artist list failed: \(error, privacy: .public)")
+            Logger.library.error("[ADD-MUSIC] artist list failed: \(error.logText, privacy: .public)")
             phase = .failed
         }
     }
@@ -432,7 +432,7 @@ private struct AddMusicArtistAlbumList: View {
             phase = albums.isEmpty ? .empty : .loaded
             allSongs = (try? await svc.fetchAllTracks(forArtistID: artistId)) ?? []
         } catch {
-            Logger.library.error("[ADD-MUSIC] artist albums failed: \(error, privacy: .public)")
+            Logger.library.error("[ADD-MUSIC] artist albums failed: \(error.logText, privacy: .public)")
             phase = .failed
         }
     }
@@ -471,7 +471,7 @@ private struct AddMusicPlaylistList: View {
             playlists = try await svc.playlists()
             phase = playlists.isEmpty ? .empty : .loaded
         } catch {
-            Logger.library.error("[ADD-MUSIC] playlist list failed: \(error, privacy: .public)")
+            Logger.library.error("[ADD-MUSIC] playlist list failed: \(error.logText, privacy: .public)")
             phase = .failed
         }
     }
@@ -567,7 +567,7 @@ private struct AddMusicSearchResults: View {
             result = try await svc.search(query)
             phase = .loaded
         } catch {
-            Logger.library.error("[ADD-MUSIC] search failed: \(error, privacy: .public)")
+            Logger.library.error("[ADD-MUSIC] search failed: \(error.logText, privacy: .public)")
             phase = .failed
         }
     }
@@ -649,7 +649,7 @@ enum AddMusicCommitter {
         do {
             try await container.playlistService.reorderTracks(playlistId: playlistId, orderedSongIds: finalIds)
         } catch {
-            Logger.playlist.error("[ADD-MUSIC] atomic replace failed: \(error, privacy: .public)")
+            Logger.playlist.error("[ADD-MUSIC] atomic replace failed: \(error.logText, privacy: .public)")
             container.toastService.showError(String(localized: "Couldn't add to playlist"))
             return false
         }

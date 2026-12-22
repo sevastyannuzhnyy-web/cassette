@@ -114,7 +114,7 @@ final class FavoritesKeeper {
                 do {
                     try await downloads.remove(songId: id, serverId: serverId)
                 } catch {
-                    Logger.download.error("Любимое: не удалось удалить '\(id, privacy: .public)': \(error, privacy: .public)")
+                    Logger.download.error("Любимое: не удалось удалить '\(id, privacy: .public)': \(error.logText, privacy: .public)")
                 }
             }
         }
@@ -213,7 +213,7 @@ final class FavoritesKeeper {
         do {
             songs = try await fetchStarred()
         } catch {
-            Logger.download.info("Любимое: список не получен, ничего не трогаю: \(error, privacy: .public)")
+            Logger.download.info("Любимое: список не получен, ничего не трогаю: \(error.logText, privacy: .public)")
             status = isAuthClosed() || serverState.credentialsRejected ? .waitingForPassword : .waitingForNetwork
             return
         }
@@ -241,7 +241,7 @@ final class FavoritesKeeper {
                     try await downloads.remove(songId: id, serverId: serverId)
                     ownedIds.remove(id)
                 } catch {
-                    Logger.download.error("Любимое: не удалось убрать '\(id, privacy: .public)': \(error, privacy: .public)")
+                    Logger.download.error("Любимое: не удалось убрать '\(id, privacy: .public)': \(error.logText, privacy: .public)")
                 }
             }
             setOwned(ownedIds, serverId: serverId)

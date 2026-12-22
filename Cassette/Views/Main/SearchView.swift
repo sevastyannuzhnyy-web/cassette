@@ -315,7 +315,7 @@ struct SearchView: View {
                 do {
                     try await container.playerService.play(tracks: [song], startIndex: 0)
                 } catch {
-                    Logger.player.error("[PLAYBACK] fetched song play failed: \(error, privacy: .public)")
+                    Logger.player.error("[PLAYBACK] fetched song play failed: \(error.logText, privacy: .public)")
                     container.toastService.showError("Не удалось включить песню")
                 }
             },

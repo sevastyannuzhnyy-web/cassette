@@ -137,7 +137,7 @@ actor DownloadService: DownloadServiceProtocol {
             try FileManager.default.createDirectory(at: coverArtsDirectory, withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
         } catch {
-            Logger.download.debug("Failed to persist cover '\(coverArtId, privacy: .public)': \(error, privacy: .public)")
+            Logger.download.debug("Failed to persist cover '\(coverArtId, privacy: .public)': \(error.logText, privacy: .public)")
         }
     }
 
@@ -147,7 +147,7 @@ actor DownloadService: DownloadServiceProtocol {
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
-            Logger.download.debug("Failed to remove cover '\(coverArtId, privacy: .public)': \(error, privacy: .public)")
+            Logger.download.debug("Failed to remove cover '\(coverArtId, privacy: .public)': \(error.logText, privacy: .public)")
         }
     }
 
@@ -182,7 +182,7 @@ actor DownloadService: DownloadServiceProtocol {
                 try fm.removeItem(at: fileURL)
                 deletedCount += 1
             } catch {
-                Logger.download.warning("Failed to remove cached cover '\(fileURL.lastPathComponent, privacy: .public)': \(error, privacy: .public)")
+                Logger.download.warning("Failed to remove cached cover '\(fileURL.lastPathComponent, privacy: .public)': \(error.logText, privacy: .public)")
             }
         }
         Logger.download.info("Cleared \(deletedCount) cached cover file(s); offline download covers left in place.")
@@ -418,7 +418,7 @@ actor DownloadService: DownloadServiceProtocol {
             // Every download path funnels through here, batches included. Without this the
             // failure of a single track produced no log line anywhere: `_downloadSong` has no
             // catch, and several callers discard the error with `try?`.
-            Logger.download.error("Download failed for '\(song.id, privacy: .public)': \(error, privacy: .public)")
+            Logger.download.error("Download failed for '\(song.id, privacy: .public)': \(error.logText, privacy: .public)")
             throw error
         }
     }
@@ -523,7 +523,7 @@ actor DownloadService: DownloadServiceProtocol {
             do {
                 try await _downloadCoverArt(id: cid)
             } catch {
-                Logger.download.error("Cover art download failed for song '\(songId, privacy: .public)' (coverArtId: \(cid, privacy: .public)): \(error, privacy: .public)")
+                Logger.download.error("Cover art download failed for song '\(songId, privacy: .public)' (coverArtId: \(cid, privacy: .public)): \(error.logText, privacy: .public)")
             }
         }
 
@@ -585,7 +585,7 @@ actor DownloadService: DownloadServiceProtocol {
                 try await _downloadCoverArt(id: coverArtId)
                 localCoverPath = coverArtId
             } catch {
-                Logger.download.error("Cover art download failed for album '\(album.id, privacy: .public)' (coverArtId: \(coverArtId, privacy: .public)): \(error, privacy: .public)")
+                Logger.download.error("Cover art download failed for album '\(album.id, privacy: .public)' (coverArtId: \(coverArtId, privacy: .public)): \(error.logText, privacy: .public)")
             }
         }
 
@@ -656,7 +656,7 @@ actor DownloadService: DownloadServiceProtocol {
                 try await _downloadCoverArt(id: coverArtId)
                 localCoverPath = coverArtId
             } catch {
-                Logger.download.error("Cover art download failed for playlist '\(playlist.id, privacy: .public)' (coverArtId: \(coverArtId, privacy: .public)): \(error, privacy: .public)")
+                Logger.download.error("Cover art download failed for playlist '\(playlist.id, privacy: .public)' (coverArtId: \(coverArtId, privacy: .public)): \(error.logText, privacy: .public)")
             }
         }
 

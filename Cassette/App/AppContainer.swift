@@ -323,7 +323,7 @@ extension AppContainer {
                 renamedCount += 1
                 Logger.migration.info("[ExtMigration] '\(oldPath, privacy: .public)' → '\(newPath, privacy: .public)'")
             } catch {
-                Logger.migration.error("[ExtMigration] Rename failed '\(oldPath, privacy: .public)': \(error, privacy: .public)")
+                Logger.migration.error("[ExtMigration] Rename failed '\(oldPath, privacy: .public)': \(error.logText, privacy: .public)")
                 skippedCount += 1
             }
         }
@@ -394,7 +394,7 @@ extension AppContainer {
             try ctx.save()
         } catch {
             saveOK = false
-            Logger.migration.error("[M4AFaststart] save failed: \(error, privacy: .public) — not marking done, will retry")
+            Logger.migration.error("[M4AFaststart] save failed: \(error.logText, privacy: .public) — not marking done, will retry")
         }
 
         let attempts = UserDefaults.standard.integer(forKey: m4aFaststartAttemptsKey) + 1

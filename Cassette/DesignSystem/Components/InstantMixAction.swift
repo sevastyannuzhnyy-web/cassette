@@ -25,7 +25,7 @@ func runInstantMix(from seed: InstantMixSeed, using container: AppContainer?, st
             duration: 4.0
         )
     } catch {
-        Logger.player.error("[INSTANT-MIX] failed: \(error, privacy: .public)")
+        Logger.player.error("[INSTANT-MIX] failed: \(error.logText, privacy: .public)")
         container.toastService.showError(String(localized: "Couldn't start Instant Mix."))
     }
 }

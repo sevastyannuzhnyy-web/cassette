@@ -187,7 +187,7 @@ actor LibraryService: LibraryServiceProtocol {
             return result
         } catch {
             if allAlbumsTask == task { allAlbumsTask = nil }
-            Logger.library.error("allAlbums() getAlbumList2 error: \(String(describing: error), privacy: .public)")
+            Logger.library.error("allAlbums() getAlbumList2 error: \(error.logText, privacy: .public)")
             throw error
         }
     }
@@ -280,7 +280,7 @@ actor LibraryService: LibraryServiceProtocol {
             }
             return (index, songs)
         } catch {
-            Logger.library.error("[ARTIST-TRACKS] album \(albumId) fetch failed: \(error, privacy: .public)")
+            Logger.library.error("[ARTIST-TRACKS] album \(albumId) fetch failed: \(error.logText, privacy: .public)")
             return (index, nil)
         }
     }
@@ -294,7 +294,7 @@ actor LibraryService: LibraryServiceProtocol {
         } catch {
             // Silent failure per Subsonic convention. Log at debug level only — scrobble errors
             // are common (network blips, auth races) and should never surface to the user.
-            Logger.library.debug("Scrobble failed for '\(songId, privacy: .public)' submission=\(submission): \(error, privacy: .public)")
+            Logger.library.debug("Scrobble failed for '\(songId, privacy: .public)' submission=\(submission): \(error.logText, privacy: .public)")
         }
     }
 
@@ -315,7 +315,7 @@ actor LibraryService: LibraryServiceProtocol {
             Logger.library.debug("Playback report sent for '\(songId, privacy: .public)' state=\(state.rawValue, privacy: .public) positionMs=\(positionMs, privacy: .public)")
         } catch {
             // Playback reporting is an optional server extension and must never interrupt audio.
-            Logger.library.debug("Playback report failed for '\(songId, privacy: .public)': \(error, privacy: .public)")
+            Logger.library.debug("Playback report failed for '\(songId, privacy: .public)': \(error.logText, privacy: .public)")
         }
     }
 
@@ -592,7 +592,7 @@ actor LibraryService: LibraryServiceProtocol {
             return info
         } catch {
             let elapsed = Date().timeIntervalSince(started)
-            Logger.library.warning("[ARTIST-INFO] FAILED after \(String(format: "%.2f", elapsed), privacy: .public)s artistId=\(artistID, privacy: .public): \(error, privacy: .public)")
+            Logger.library.warning("[ARTIST-INFO] FAILED after \(String(format: "%.2f", elapsed), privacy: .public)s artistId=\(artistID, privacy: .public): \(error.logText, privacy: .public)")
             throw error
         }
     }

@@ -81,7 +81,7 @@ actor NowPlayingService: NowPlayingServiceProtocol {
                     do {
                         try await playerService.skipToNext()
                     } catch {
-                        Logger.nowPlaying.error("[PLAYBACK] skipToNext failed: \(error, privacy: .public)")
+                        Logger.nowPlaying.error("[PLAYBACK] skipToNext failed: \(error.logText, privacy: .public)")
                     }
                 }
                 return .success
@@ -92,7 +92,7 @@ actor NowPlayingService: NowPlayingServiceProtocol {
                     do {
                         try await playerService.skipToPrevious()
                     } catch {
-                        Logger.nowPlaying.error("[PLAYBACK] skipToPrevious failed: \(error, privacy: .public)")
+                        Logger.nowPlaying.error("[PLAYBACK] skipToPrevious failed: \(error.logText, privacy: .public)")
                     }
                 }
                 return .success
@@ -341,7 +341,7 @@ actor NowPlayingService: NowPlayingServiceProtocol {
             await refreshLikeCommandState()
             Logger.nowPlaying.info("[REMOTE] \(wasFavorite ? "unstarred" : "starred", privacy: .public) '\(songId, privacy: .public)' from a remote surface")
         } catch {
-            Logger.nowPlaying.warning("[REMOTE] favourite toggle failed for '\(songId, privacy: .public)': \(error, privacy: .public)")
+            Logger.nowPlaying.warning("[REMOTE] favourite toggle failed for '\(songId, privacy: .public)': \(error.logText, privacy: .public)")
         }
     }
 

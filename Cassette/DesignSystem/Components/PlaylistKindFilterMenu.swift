@@ -103,7 +103,7 @@ struct PlaylistKindFilterMenu: View {
                 serverId: serverId, kind: kind, isHidden: isHidden
             )
         } catch {
-            Logger.playlist.error("[PLAYLIST] could not change the type filter: \(error, privacy: .public)")
+            Logger.playlist.error("[PLAYLIST] could not change the type filter: \(error.logText, privacy: .public)")
             container.toastService.showError(String(localized: "Couldn't change the filter. Please try again."))
         }
     }

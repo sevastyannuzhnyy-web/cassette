@@ -75,7 +75,7 @@ final class CarPlayLibrary {
             // CarPlay rejects a root it does not like and leaves a blank screen behind, with no
             // crash and nothing in the app's own logs. This is the only place it says why.
             if let error {
-                Logger.carPlay.error("Root template refused: \(String(describing: error), privacy: .public)")
+                Logger.carPlay.error("Root template refused: \(error.logText, privacy: .public)")
             } else {
                 Logger.carPlay.notice("Root template set: \(success, privacy: .public)")
             }
@@ -140,7 +140,7 @@ final class CarPlayLibrary {
             guard let self else { completion(); return }
             interfaceController.pushTemplate(searchTemplate, animated: true) { _, error in
                 if let error {
-                    Logger.carPlay.error("Search template refused: \(String(describing: error), privacy: .public)")
+                    Logger.carPlay.error("Search template refused: \(error.logText, privacy: .public)")
                 }
                 completion()
             }
@@ -347,7 +347,7 @@ final class CarPlayLibrary {
         ])
         interfaceController.pushTemplate(template, animated: true) { _, error in
             if let error {
-                Logger.carPlay.error("Push refused for \(title, privacy: .public): \(String(describing: error), privacy: .public)")
+                Logger.carPlay.error("Push refused for \(title, privacy: .public): \(error.logText, privacy: .public)")
             }
         }
         do {

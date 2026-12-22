@@ -445,7 +445,7 @@ actor PlayerService: PlayerServiceProtocol {
                             using: cacheSession
                         )
                     } catch {
-                        Logger.player.debug("Cache download failed for '\(songId, privacy: .public)': \(error, privacy: .public)")
+                        Logger.player.debug("Cache download failed for '\(songId, privacy: .public)': \(error.logText, privacy: .public)")
                     }
                 }
             } else {
@@ -521,7 +521,7 @@ actor PlayerService: PlayerServiceProtocol {
         do {
             artworkHeaders = try await serverService.activeCredentials().customHeaders
         } catch {
-            Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error, privacy: .public)")
+            Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error.logText, privacy: .public)")
             artworkHeaders = [:]
         }
         // Still waiting for sound: the lock screen clock stands until it starts.
@@ -626,7 +626,7 @@ actor PlayerService: PlayerServiceProtocol {
         do {
             artworkHeaders = try await serverService.activeCredentials().customHeaders
         } catch {
-            Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error, privacy: .public)")
+            Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error.logText, privacy: .public)")
             artworkHeaders = [:]
         }
         let startRate: Float = await MainActor.run { state.isBuffering } ? 0 : 1
@@ -808,7 +808,7 @@ actor PlayerService: PlayerServiceProtocol {
         do {
             try await play(tracks: snapshot.queue, startIndex: snapshot.currentIndex)
         } catch {
-            Logger.player.error("Leaving Smart Shuffle: restoring the queue failed — \(error, privacy: .public)")
+            Logger.player.error("Leaving Smart Shuffle: restoring the queue failed — \(error.logText, privacy: .public)")
             await MainActor.run { state.isSmartShuffleActive = false }
             return
         }
@@ -934,7 +934,7 @@ actor PlayerService: PlayerServiceProtocol {
             await setAutoExtendEnabled(true, fromMix: true)
             Logger.player.info("[INSTANT-MIX] appended \(fresh.count, privacy: .public) tracks behind the seed (auto-extend on)")
         } catch {
-            Logger.player.error("[INSTANT-MIX] background build failed: \(error, privacy: .public)")
+            Logger.player.error("[INSTANT-MIX] background build failed: \(error.logText, privacy: .public)")
             await MainActor.run { toastService.showError("Не удалось собрать мгновенный микс.") }
         }
     }
@@ -1087,7 +1087,7 @@ actor PlayerService: PlayerServiceProtocol {
                 }
                 await self?.appendAutoExtension(tracks)
             } catch {
-                Logger.player.debug("Auto-extend fetch failed: \(error, privacy: .public)")
+                Logger.player.debug("Auto-extend fetch failed: \(error.logText, privacy: .public)")
             }
         }
     }
@@ -1304,7 +1304,7 @@ actor PlayerService: PlayerServiceProtocol {
         do {
             return try await mediaResolver.resolve(songId: track.id, serverId: serverId)
         } catch {
-            Logger.player.warning("[RESTORE] cold-start re-resolve failed — keeping stored source: \(error, privacy: .public)")
+            Logger.player.warning("[RESTORE] cold-start re-resolve failed — keeping stored source: \(error.logText, privacy: .public)")
             return nil
         }
     }
@@ -1597,7 +1597,7 @@ actor PlayerService: PlayerServiceProtocol {
             do {
                 try await play(tracks: songs, startIndex: 0)
             } catch {
-                Logger.player.error("[PLAYBACK] playNext: play() failed on empty queue: \(error, privacy: .public)")
+                Logger.player.error("[PLAYBACK] playNext: play() failed on empty queue: \(error.logText, privacy: .public)")
             }
         } else {
             let insertAt = min(currentIndex + 1, queue.count)
@@ -1824,7 +1824,7 @@ actor PlayerService: PlayerServiceProtocol {
             )
             return true
         } catch {
-            Logger.player.debug("Playback continuation unavailable; keeping local session: \(error, privacy: .public)")
+            Logger.player.debug("Playback continuation unavailable; keeping local session: \(error.logText, privacy: .public)")
             return false
         }
     }
@@ -1846,7 +1846,7 @@ actor PlayerService: PlayerServiceProtocol {
                 positionSeconds: snapshot.2
             )
         } catch {
-            Logger.player.debug("Server play-queue save skipped: \(error, privacy: .public)")
+            Logger.player.debug("Server play-queue save skipped: \(error.logText, privacy: .public)")
         }
     }
 
@@ -1931,7 +1931,7 @@ actor PlayerService: PlayerServiceProtocol {
         do {
             artworkHeaders = try await serverService.activeCredentials().customHeaders
         } catch {
-            Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error, privacy: .public)")
+            Logger.player.warning("[CREDENTIALS] activeCredentials failed, using empty headers: \(error.logText, privacy: .public)")
             artworkHeaders = [:]
         }
         await nowPlayingService?.update(with: NowPlayingSnapshot(
@@ -2207,7 +2207,7 @@ actor PlayerService: PlayerServiceProtocol {
                 )
                 Logger.player.info("[PREFETCH] '\(songId, privacy: .public)' prefetch complete")
             } catch {
-                Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' prefetch failed: \(error, privacy: .public)")
+                Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' prefetch failed: \(error.logText, privacy: .public)")
             }
         }
     }
@@ -2493,7 +2493,7 @@ actor PlayerService: PlayerServiceProtocol {
             do {
                 try await skipToNext()
             } catch {
-                Logger.player.error("[TRANSITION] handleEndOfTrack: skipToNext() failed: \(error, privacy: .public)")
+                Logger.player.error("[TRANSITION] handleEndOfTrack: skipToNext() failed: \(error.logText, privacy: .public)")
                 // The song is over and the next one cannot start: silence must not claim to play.
                 await pauseAtEndOfQueue()
                 if case CassetteError.offlineUnavailable = error {
@@ -2951,7 +2951,7 @@ extension PlayerService {
                     }
                 }
             } else {
-                Logger.player.error("Failed to configure AVAudioSession: \(error, privacy: .public)")
+                Logger.player.error("Failed to configure AVAudioSession: \(error.logText, privacy: .public)")
             }
         }
         if interruptionObserver == nil {

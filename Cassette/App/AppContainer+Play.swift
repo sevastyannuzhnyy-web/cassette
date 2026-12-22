@@ -23,7 +23,7 @@ extension AppContainer {
             try await start()
             return true
         } catch {
-            Logger.player.error("[PLAYBACK] play failed: \(error, privacy: .public)")
+            Logger.player.error("[PLAYBACK] play failed: \(error.logText, privacy: .public)")
             toastService.showError(UserFacingError.playbackMessage(error))
             return false
         }

@@ -77,7 +77,7 @@ actor ListenBrainzService {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             return dir.appendingPathComponent("listenbrainz-queue.json")
         } catch {
-            Logger.listenBrainz.error("Failed to resolve Application Support path: \(error, privacy: .public)")
+            Logger.listenBrainz.error("Failed to resolve Application Support path: \(error.logText, privacy: .public)")
             return URL(fileURLWithPath: NSTemporaryDirectory())
                 .appendingPathComponent("app.cassette.listenbrainz-queue.json")
         }
@@ -252,7 +252,7 @@ actor ListenBrainzService {
             try await client.submitPlayingNow(track: LBTrackMetadata(from: song), rootURL: rootURL, token: token)
             Logger.listenBrainz.debug("playing_now submitted")
         } catch {
-            Logger.listenBrainz.debug("playing_now failed: \(error, privacy: .public)")
+            Logger.listenBrainz.debug("playing_now failed: \(error.logText, privacy: .public)")
         }
     }
 
@@ -326,7 +326,7 @@ actor ListenBrainzService {
             saveQueue()
             Logger.listenBrainz.info("Offline queue flushed: \(batch.count, privacy: .public) listens")
         } catch {
-            Logger.listenBrainz.debug("Offline queue flush failed, will retry: \(error, privacy: .public)")
+            Logger.listenBrainz.debug("Offline queue flush failed, will retry: \(error.logText, privacy: .public)")
         }
     }
 
@@ -339,7 +339,7 @@ actor ListenBrainzService {
             pendingQueue = try JSONDecoder().decode([PendingListen].self, from: data)
             Logger.listenBrainz.debug("Loaded \(self.pendingQueue.count, privacy: .public) pending listens from queue")
         } catch {
-            Logger.listenBrainz.error("Pending listens queue is corrupt, starting empty: \(error, privacy: .public)")
+            Logger.listenBrainz.error("Pending listens queue is corrupt, starting empty: \(error.logText, privacy: .public)")
             pendingQueue = []
         }
     }
@@ -351,7 +351,7 @@ actor ListenBrainzService {
             let data = try JSONEncoder().encode(pendingQueue)
             try data.write(to: queueFileURL, options: .atomic)
         } catch {
-            Logger.listenBrainz.error("Failed to save pending listens queue: \(error, privacy: .public)")
+            Logger.listenBrainz.error("Failed to save pending listens queue: \(error.logText, privacy: .public)")
         }
     }
 

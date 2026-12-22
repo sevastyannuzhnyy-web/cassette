@@ -78,7 +78,7 @@ struct PlaylistGridCell: View {
                     onActionCompleted?()
                     container.toastService.showConfirmation(String(localized: "Playlist deleted"))
                 } catch {
-                    Logger.playlist.error("[PLAYLIST] delete failed id=\(playlist.id, privacy: .public): \(error, privacy: .public)")
+                    Logger.playlist.error("[PLAYLIST] delete failed id=\(playlist.id, privacy: .public): \(error.logText, privacy: .public)")
                     container.toastService.showError(String(localized: "Couldn't delete playlist. Please try again."))
                 }
             }

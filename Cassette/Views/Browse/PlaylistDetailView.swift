@@ -709,7 +709,7 @@ struct PlaylistDetailView: View {
                 comment: (songsChanged && !trimmedComment.isEmpty) || commentChanged ? trimmedComment : nil
             )
         } catch {
-            Logger.playlist.error("Saving playlist edit failed: \(error, privacy: .public)")
+            Logger.playlist.error("Saving playlist edit failed: \(error.logText, privacy: .public)")
             c.toastService.showError("Не удалось сохранить плейлист")
             return
         }
@@ -816,7 +816,7 @@ struct PlaylistDetailView: View {
             postPlaylistDeleted()
             dismiss()
         } catch {
-            Logger.playlist.error("PlaylistDetailView: in-place delete failed: \(error, privacy: .public)")
+            Logger.playlist.error("PlaylistDetailView: in-place delete failed: \(error.logText, privacy: .public)")
             c.toastService.showError(String(localized: "Failed to delete playlist"))
         }
     }

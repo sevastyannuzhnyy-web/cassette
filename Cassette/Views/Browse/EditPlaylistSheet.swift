@@ -324,7 +324,7 @@ struct EditPlaylistSheet: View {
                 comment: (songsChanged && !trimmedComment.isEmpty) || commentChanged ? trimmedComment : nil
             )
         } catch {
-            Logger.playlist.error("Saving playlist edit failed: \(error, privacy: .public)")
+            Logger.playlist.error("Saving playlist edit failed: \(error.logText, privacy: .public)")
             c.toastService.showError("Не удалось сохранить плейлист")
             return
         }

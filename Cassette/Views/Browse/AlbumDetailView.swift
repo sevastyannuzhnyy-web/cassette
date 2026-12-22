@@ -359,9 +359,8 @@ struct AlbumDetailView: View {
             await viewModel?.load()
         }
         // The cover id navigation handed over is enough: the colour no longer waits for the album to load.
-        .task(id: viewModel?.coverArtId ?? coverArtId) {
-            guard let artId = viewModel?.coverArtId ?? coverArtId else { return }
-            await loadDominantColor(coverArtId: artId)
+        .task(id: albumCoverId) {
+            await loadDominantColor(coverArtId: albumCoverId)
         }
     }
 

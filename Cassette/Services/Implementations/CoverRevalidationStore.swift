@@ -122,7 +122,7 @@ final class CoverRevalidationStore {
             let data = try JSONEncoder().encode(entries)
             try data.write(to: fileURL, options: .atomic)
         } catch {
-            Logger.artworkCache.warning("[REVAL] could not persist revalidation store: \(error, privacy: .public)")
+            Logger.artworkCache.warning("[REVAL] could not persist revalidation store: \(error.logText, privacy: .public)")
         }
     }
 

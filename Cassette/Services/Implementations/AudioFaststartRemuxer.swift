@@ -105,7 +105,7 @@ nonisolated struct AudioFaststartRemuxer: Sendable {
             try await session.export(to: tempURL, as: .m4a)
         } catch {
             try? FileManager.default.removeItem(at: tempURL)
-            Logger.download.warning("[REMUX v\(Self.diagnosticsVersion)] export failed for '\(fileURL.lastPathComponent, privacy: .public)': \(error, privacy: .public) — original kept")
+            Logger.download.warning("[REMUX v\(Self.diagnosticsVersion)] export failed for '\(fileURL.lastPathComponent, privacy: .public)': \(error.logText, privacy: .public) — original kept")
             return .failed
         }
 
@@ -135,7 +135,7 @@ nonisolated struct AudioFaststartRemuxer: Sendable {
             _ = try FileManager.default.replaceItemAt(fileURL, withItemAt: tempURL)
         } catch {
             try? FileManager.default.removeItem(at: tempURL)
-            Logger.download.warning("[REMUX v\(Self.diagnosticsVersion)] atomic swap failed for '\(fileURL.lastPathComponent, privacy: .public)': \(error, privacy: .public) — original kept")
+            Logger.download.warning("[REMUX v\(Self.diagnosticsVersion)] atomic swap failed for '\(fileURL.lastPathComponent, privacy: .public)': \(error.logText, privacy: .public) — original kept")
             return .failed
         }
 

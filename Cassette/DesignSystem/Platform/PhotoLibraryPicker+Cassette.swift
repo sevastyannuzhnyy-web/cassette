@@ -36,7 +36,7 @@ private struct PhotoLibraryPickerModifier: ViewModifier {
                     }
                     onPick(image)
                 } catch {
-                    Logger.ui.error("Photo picker: loading the picked image failed: \(error, privacy: .public)")
+                    Logger.ui.error("Photo picker: loading the picked image failed: \(error.logText, privacy: .public)")
                 }
             }
     }

@@ -115,7 +115,7 @@ actor ExternalArtworkCache {
             Logger.externalArtwork.debug("ExternalArtworkCache: fetched + cached \(url.lastPathComponent, privacy: .public)")
             return image
         } catch {
-            Logger.externalArtwork.warning("ExternalArtworkCache: fetch failed for \(url, privacy: .public) — \(error, privacy: .public)")
+            Logger.externalArtwork.warning("ExternalArtworkCache: fetch failed for \(url, privacy: .public) — \(error.logText, privacy: .public)")
             return nil
         }
     }

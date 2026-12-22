@@ -134,7 +134,7 @@ actor MoodPlaylistService {
         do {
             playlists = try await makePlaylistClient()
         } catch {
-            Logger.moodPlaylists.error("[MOOD-SYNC] no Subsonic client: \(error, privacy: .public)")
+            Logger.moodPlaylists.error("[MOOD-SYNC] no Subsonic client: \(error.logText, privacy: .public)")
             return .finished(source: provider.kind, refreshed: [], kept: pending)
         }
 
@@ -151,7 +151,7 @@ actor MoodPlaylistService {
                 Logger.moodPlaylists.warning("[MOOD-SYNC] \(mood.rawValue, privacy: .public) kept its previous playlist: \(String(describing: reason), privacy: .public)")
             } catch {
                 kept.append(mood)
-                Logger.moodPlaylists.warning("[MOOD-SYNC] \(mood.rawValue, privacy: .public) kept its previous playlist: \(error, privacy: .public)")
+                Logger.moodPlaylists.warning("[MOOD-SYNC] \(mood.rawValue, privacy: .public) kept its previous playlist: \(error.logText, privacy: .public)")
             }
         }
 
@@ -253,7 +253,7 @@ actor MoodPlaylistService {
             try await client.renamePlaylist(id: playlistId, to: mood.playlistName)
             Logger.moodPlaylists.info("[MOOD-SYNC] \(mood.rawValue, privacy: .public) renamed to '\(mood.playlistName, privacy: .public)'")
         } catch {
-            Logger.moodPlaylists.warning("[MOOD-SYNC] \(mood.rawValue, privacy: .public) rename failed: \(error, privacy: .public)")
+            Logger.moodPlaylists.warning("[MOOD-SYNC] \(mood.rawValue, privacy: .public) rename failed: \(error.logText, privacy: .public)")
         }
     }
 

@@ -46,7 +46,7 @@ actor StatsService {
                 "[INSERT] trigger=\(trigger, privacy: .public) trackId=\(event.trackId, privacy: .public) artistId=\(artistIdForLog, privacy: .public) durationListened=\(durationForLog, privacy: .public)s startedAt=\(event.timestamp, privacy: .public) completed=\(event.wasCompleted, privacy: .public) serverId=\(event.serverId, privacy: .public)"
             )
         } catch {
-            Logger.stats.error("Failed to save playback event: \(error, privacy: .public)")
+            Logger.stats.error("Failed to save playback event: \(error.logText, privacy: .public)")
         }
     }
 
@@ -100,7 +100,7 @@ actor StatsService {
             try context.save()
             Logger.stats.info("Deleted \(events.count) event(s) for serverId=\(serverId, privacy: .public)")
         } catch {
-            Logger.stats.error("Failed to delete events for serverId=\(serverId, privacy: .public): \(error, privacy: .public)")
+            Logger.stats.error("Failed to delete events for serverId=\(serverId, privacy: .public): \(error.logText, privacy: .public)")
         }
     }
 
@@ -137,7 +137,7 @@ actor StatsService {
         do {
             events = try context.fetch(descriptor)
         } catch {
-            Logger.stats.error("wrappedData fetch failed for serverId=\(sid, privacy: .public): \(error, privacy: .public)")
+            Logger.stats.error("wrappedData fetch failed for serverId=\(sid, privacy: .public): \(error.logText, privacy: .public)")
             events = []
         }
 
@@ -166,7 +166,7 @@ actor StatsService {
         do {
             events = try context.fetch(descriptor)
         } catch {
-            Logger.stats.error("topTracks fetch failed for serverId=\(sid, privacy: .public): \(error, privacy: .public)")
+            Logger.stats.error("topTracks fetch failed for serverId=\(sid, privacy: .public): \(error.logText, privacy: .public)")
             return []
         }
         guard !events.isEmpty else { return [] }

@@ -33,7 +33,7 @@ final class AlbumListViewModel {
             Logger.boot.notice("🟣 allAlbums() returned \(result.count, privacy: .public) items")
             albums = result
         } catch {
-            Logger.boot.error("🔴 allAlbums() failed: \(error, privacy: .public)")
+            Logger.boot.error("🔴 allAlbums() failed: \(error.logText, privacy: .public)")
             self.error = UserFacingError.from(error)
         }
         isLoading = false

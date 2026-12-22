@@ -51,7 +51,7 @@ actor LyricsService {
                 Logger.lyrics.info("Network error, returning cached lyrics — songId=\(songId, privacy: .public)")
                 return cached
             }
-            Logger.lyrics.error("Lyrics fetch failed — songId=\(songId, privacy: .public): \(error, privacy: .public)")
+            Logger.lyrics.error("Lyrics fetch failed — songId=\(songId, privacy: .public): \(error.logText, privacy: .public)")
             throw LyricsError.networkError(underlying: UserFacingError.from(error).displayMessage)
         }
     }
@@ -109,7 +109,7 @@ actor LyricsService {
             let payload = entry.jsonPayload
             return try await MainActor.run { try JSONDecoder().decode(LyricsList.self, from: payload) }
         } catch {
-            Logger.lyrics.error("Cache corrupted — key=\(key, privacy: .public): \(error, privacy: .public)")
+            Logger.lyrics.error("Cache corrupted — key=\(key, privacy: .public): \(error.logText, privacy: .public)")
             return nil
         }
     }

@@ -35,9 +35,9 @@ struct PlaylistThemedBackground: View {
         ZStack(alignment: .top) {
             bodyColor
 
-            // A cover the list already holds shows from the first frame, before its colour is known;
-            // otherwise it arrives together with the colour.
-            if theme.isThemed || coverImage != nil, let coverArtId {
+            // Never wait for the colour here: it may not resolve at all (offline, unreadable file),
+            // and the cover must still show. The veil below keeps the title readable meanwhile.
+            if let coverArtId {
                 ZStack(alignment: .top) {
                     // Sharp full-bleed cover — an ANIMATED mesh gradient from the spec (foreground only, cheap;
                     // the melt below stays static), else the artwork. Edge-to-edge.

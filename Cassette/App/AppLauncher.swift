@@ -61,7 +61,7 @@ final class AppLauncher {
         do {
             container = try makeContainer()
         } catch {
-            Logger.boot.error("AppContainer init failed — launch stops here: \(error, privacy: .public)")
+            Logger.boot.error("AppContainer init failed — launch stops here: \(error.logText, privacy: .public)")
             return nil
         }
         await steps.prepare(container)

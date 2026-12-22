@@ -256,7 +256,7 @@ struct PlaylistListView: View {
             do {
                 try await container.serverService.setHiddenPlaylistKinds(serverId: serverId, kinds: [])
             } catch {
-                Logger.playlist.error("[PLAYLIST] could not clear the type filter: \(error, privacy: .public)")
+                Logger.playlist.error("[PLAYLIST] could not clear the type filter: \(error.logText, privacy: .public)")
                 container.toastService.showError(String(localized: "Couldn't change the filter. Please try again."))
             }
         }
@@ -326,7 +326,7 @@ struct OnlinePlaylistRow: View {
                 } catch {
                     // Server refused / unreachable: surface it and leave the playlist in place. Do NOT refresh
                     // or remove anything locally — the deletion never happened.
-                    Logger.playlist.error("[PLAYLIST] delete failed id=\(playlist.id, privacy: .public): \(error, privacy: .public)")
+                    Logger.playlist.error("[PLAYLIST] delete failed id=\(playlist.id, privacy: .public): \(error.logText, privacy: .public)")
                     container.toastService.showError(String(localized: "Couldn't delete playlist. Please try again."))
                 }
             }

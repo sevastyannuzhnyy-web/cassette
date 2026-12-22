@@ -120,7 +120,7 @@ final class FavoritesViewModel {
         do {
             try await downloadService.download(song: song, serverId: serverId)
         } catch {
-            Logger.download.error("Favorites: download of '\(id, privacy: .public)' failed: \(error, privacy: .public)")
+            Logger.download.error("Favorites: download of '\(id, privacy: .public)' failed: \(error.logText, privacy: .public)")
             toastService.showError(String(localized: "Download failed"))
         }
         await refreshPendingDownloadCount()
@@ -132,7 +132,7 @@ final class FavoritesViewModel {
         do {
             try await downloadService.remove(songId: id, serverId: serverId)
         } catch {
-            Logger.download.error("Favorites: removing download of '\(id, privacy: .public)' failed: \(error, privacy: .public)")
+            Logger.download.error("Favorites: removing download of '\(id, privacy: .public)' failed: \(error.logText, privacy: .public)")
         }
         if isOffline { offlineSongs = downloadedFavorites() }
         await refreshPendingDownloadCount()

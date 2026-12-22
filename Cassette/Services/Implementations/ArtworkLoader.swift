@@ -37,7 +37,8 @@ actor ArtworkLoader {
 
         guard let (data, _) = try? await session.data(for: request),
               let image = PlatformImage(data: data) else {
-            Logger.artworkCache.warning("ArtworkLoader: failed to fetch artwork from \(url, privacy: .public)")
+            // Host only: the full Subsonic URL carries the login token.
+            Logger.artworkCache.warning("ArtworkLoader: failed to fetch artwork from \(url.host() ?? "?", privacy: .public)")
             return nil
         }
 

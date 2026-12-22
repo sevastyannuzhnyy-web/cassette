@@ -65,7 +65,7 @@ nonisolated enum BulkDownload {
             try await service.download(song: song, serverId: serverId)
             return true
         } catch {
-            Logger.download.error("Bulk download failed for '\(song.id, privacy: .public)': \(error, privacy: .public)")
+            Logger.download.error("Bulk download failed for '\(song.id, privacy: .public)': \(error.logText, privacy: .public)")
             return false
         }
     }

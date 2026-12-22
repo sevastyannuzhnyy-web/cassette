@@ -125,7 +125,7 @@ actor ExternalArtistImageResolver {
             Logger.artistArtwork.debug("MB search no match for '\(name, privacy: .public)' (best score=\(artists.first?.score ?? 0, privacy: .public))")
             return nil
         } catch {
-            Logger.artistArtwork.warning("MB search failed for '\(name, privacy: .public)': \(error, privacy: .public)")
+            Logger.artistArtwork.warning("MB search failed for '\(name, privacy: .public)': \(error.logText, privacy: .public)")
             return nil
         }
     }
@@ -156,7 +156,7 @@ actor ExternalArtistImageResolver {
             Logger.artistArtwork.debug("MBID=\(mbid, privacy: .public) → Wikidata=\(qid, privacy: .public)")
             return qid
         } catch {
-            Logger.artistArtwork.warning("MB fetch failed for MBID=\(mbid, privacy: .public): \(error, privacy: .public)")
+            Logger.artistArtwork.warning("MB fetch failed for MBID=\(mbid, privacy: .public): \(error.logText, privacy: .public)")
             return nil
         }
     }
@@ -180,7 +180,7 @@ actor ExternalArtistImageResolver {
             Logger.artistArtwork.debug("Wikidata=\(wikidataID, privacy: .public) P18=\(p18, privacy: .public)")
             return p18
         } catch {
-            Logger.artistArtwork.warning("Wikidata fetch failed for \(wikidataID, privacy: .public): \(error, privacy: .public)")
+            Logger.artistArtwork.warning("Wikidata fetch failed for \(wikidataID, privacy: .public): \(error.logText, privacy: .public)")
             return nil
         }
     }

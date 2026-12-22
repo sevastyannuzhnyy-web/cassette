@@ -28,7 +28,7 @@ final class AllFreshReleasesViewModel {
                 .sorted { ($0.releaseDate ?? .distantPast) > ($1.releaseDate ?? .distantPast) }
             groupedReleases = group(sorted)
         } catch {
-            Logger.discover.warning("AllFreshReleasesViewModel: failed to load releases — \(error, privacy: .public)")
+            Logger.discover.warning("AllFreshReleasesViewModel: failed to load releases — \(error.logText, privacy: .public)")
         }
     }
 

@@ -86,7 +86,7 @@ final class SongsListViewModel {
             if rawSongs.count >= Self.safetyCap { didTruncate = true }
             Logger.library.info("All Songs loaded \(self.rawSongs.count, privacy: .public) songs (truncated=\(self.didTruncate, privacy: .public))")
         } catch {
-            Logger.library.error("All Songs load failed: \(error, privacy: .public)")
+            Logger.library.error("All Songs load failed: \(error.logText, privacy: .public)")
             self.error = UserFacingError.from(error)
         }
         await recomputeDisplay()
@@ -132,7 +132,7 @@ final class SongsListViewModel {
         do {
             try await downloadService.download(song: song, serverId: serverId)
         } catch {
-            Logger.download.error("All Songs: download of '\(id, privacy: .public)' failed: \(error, privacy: .public)")
+            Logger.download.error("All Songs: download of '\(id, privacy: .public)' failed: \(error.logText, privacy: .public)")
             toastService.showError(String(localized: "Download failed"))
         }
         await refreshPendingDownloadCount()
@@ -144,7 +144,7 @@ final class SongsListViewModel {
         do {
             try await downloadService.remove(songId: id, serverId: serverId)
         } catch {
-            Logger.download.error("All Songs: removing download of '\(id, privacy: .public)' failed: \(error, privacy: .public)")
+            Logger.download.error("All Songs: removing download of '\(id, privacy: .public)' failed: \(error.logText, privacy: .public)")
         }
         await refreshPendingDownloadCount()
     }

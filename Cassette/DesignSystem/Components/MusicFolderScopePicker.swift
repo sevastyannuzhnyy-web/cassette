@@ -64,7 +64,7 @@ struct MusicFolderScopePicker: View {
             folders = try await container.libraryService.musicFolders()
         } catch {
             // A server that cannot answer simply gets no picker — never an error in the chrome.
-            Logger.library.debug("Music folders unavailable: \(error, privacy: .public)")
+            Logger.library.debug("Music folders unavailable: \(error.logText, privacy: .public)")
             folders = []
         }
     }
@@ -78,7 +78,7 @@ struct MusicFolderScopePicker: View {
             try await container.serverService.setMusicFolderScope(serverId: serverId, folderId: folderId)
             await container.libraryService.reloadMusicFolderScope()
         } catch {
-            Logger.library.error("Could not change library scope: \(error, privacy: .public)")
+            Logger.library.error("Could not change library scope: \(error.logText, privacy: .public)")
             container.toastService.showError(String(localized: "Could not change library."))
         }
     }

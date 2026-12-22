@@ -213,10 +213,10 @@ struct AudioMuseSettingsView: View {
             Logger.moodPlaylists.warning("[AUDIOMUSE-TEST] failed: internalIdsOnly")
             testResult = .failure(String(localized: "AudioMuse found tracks, but none of them exist in your music library. Is it analysing the same collection?"))
         } catch let error as SwiftMuseError {
-            Logger.moodPlaylists.warning("[AUDIOMUSE-TEST] failed: \(String(describing: error), privacy: .public)")
+            Logger.moodPlaylists.warning("[AUDIOMUSE-TEST] failed: \(error.logText, privacy: .public)")
             testResult = .failure(message(for: error))
         } catch {
-            Logger.moodPlaylists.warning("[AUDIOMUSE-TEST] failed: \(error, privacy: .public)")
+            Logger.moodPlaylists.warning("[AUDIOMUSE-TEST] failed: \(error.logText, privacy: .public)")
             testResult = .failure(error.localizedDescription)
         }
     }

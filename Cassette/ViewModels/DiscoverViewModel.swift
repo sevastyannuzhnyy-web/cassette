@@ -58,7 +58,7 @@ final class DiscoverViewModel {
             self.loadError = nil
         } catch {
             self.loadError = error
-            Logger.discover.error("Failed to load Discover sections: \(error, privacy: .public)")
+            Logger.discover.error("Failed to load Discover sections: \(error.logText, privacy: .public)")
         }
     }
 
@@ -71,7 +71,7 @@ final class DiscoverViewModel {
                 ($0.releaseDate ?? .distantPast) > ($1.releaseDate ?? .distantPast)
             }
         } catch {
-            Logger.discover.error("Failed to load fresh releases: \(error, privacy: .public)")
+            Logger.discover.error("Failed to load fresh releases: \(error.logText, privacy: .public)")
         }
     }
 }
