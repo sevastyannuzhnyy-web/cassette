@@ -50,6 +50,9 @@ extension AppLaunchSteps {
             // server is known when prepareCurrentTrackForRestoration resolves the URL.
             await container.serverService.loadPersistedState()
             Logger.boot.notice("🟡 loadPersistedState() done — activeServer = \(String(describing: container.serverState.activeServer?.baseURL), privacy: .public)")
+            #if os(iOS)
+            container.watchWidgetPicks()
+            #endif
             await container.playerService.restoreSession()
         },
         background: { container in

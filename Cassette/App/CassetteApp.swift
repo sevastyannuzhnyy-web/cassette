@@ -45,6 +45,23 @@ struct CassetteApp: App {
             await AppContainer.sessionRestored()
             await container.playerService.togglePlayPause()
         }
+        NowPlayingBridge.performPlayPick = { pick in
+            guard let container = await AppContainer.launched() else { return }
+            await AppContainer.sessionRestored()
+            await container.playWidgetPick(pick)
+        }
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.picksRefreshTask, using: .main) { task in
+            CassetteApp.schedulePicksRefresh()
+            let work = Task {
+                await AppContainer.sessionRestored()
+                await AppContainer.launched()?.refreshWidgetPicks()
+                if !Task.isCancelled { task.setTaskCompleted(success: true) }
+            }
+            task.expirationHandler = {
+                work.cancel()
+                task.setTaskCompleted(success: false)
+            }
+        }
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: "app.cassette.wrapped.monthly-update",
             using: nil
@@ -90,6 +107,15 @@ struct CassetteApp: App {
         try? BGTaskScheduler.shared.submit(request)
     }
 
+    private static let picksRefreshTask = "app.cassette.widget.picks-refresh"
+
+    /// Виджет «Что включить?»: новая подборка раз в час, точный момент выбирает iOS.
+    static func schedulePicksRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: picksRefreshTask)
+        request.earliestBeginDate = Date().addingTimeInterval(3600)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
     /// Hands the launched container to the BGTask handler and schedules the next run. Called once,
     /// from the shared launch, so it happens even when CarPlay starts the process without a window.
     static func attachBackgroundTasks(to container: AppContainer) {
@@ -97,6 +123,7 @@ struct CassetteApp: App {
         _bgTaskServerState = container.serverState
         _bgTaskMoodService = container.moodPlaylistService
         scheduleWrappedUpdate()
+        schedulePicksRefresh()
     }
     #endif
 
@@ -143,6 +170,10 @@ struct CassetteApp: App {
                 // handling moved there too — it used to be a `.task(id: isOnline)` on this view.
                 guard container == nil else { return }
                 container = await AppContainer.launched()
+                #if os(iOS)
+                await AppContainer.sessionRestored()
+                await container?.refreshWidgetPicksOnOpen()
+                #endif
             }
             #if os(macOS)
             .frame(minHeight: mainMinHeight ?? 580)
@@ -173,6 +204,9 @@ struct CassetteApp: App {
             if newPhase == .active, let c = container {
                 Task { _ = await c.playerService.restoreFromOtherDevice() }
                 Task { await c.waveModel.recover() }
+                #if os(iOS)
+                Task { await c.refreshWidgetPicksOnOpen() }
+                #endif
             }
             #if os(iOS)
             AudioSessionLog.log("[APP] scenePhase \(oldPhase) → \(newPhase)")

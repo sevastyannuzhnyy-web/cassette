@@ -99,7 +99,9 @@
 			membershipExceptions = (
 				Shared/NowPlayingBridge.swift,
 				Shared/PlayPauseIntent.swift,
+				Shared/PlayPickIntent.swift,
 				Shared/SharedNowPlayingState.swift,
+				Shared/SharedPicks.swift,
 				Shared/SharedStorage.swift,
 				Shared/WidgetKind.swift,
 			);

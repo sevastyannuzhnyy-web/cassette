@@ -39,6 +39,9 @@ actor WidgetSyncService {
     private var lastPlayStateChangeDate: Date = .distantPast
     private(set) var playStateTask: Task<Void, Never>?
     private let playStateInterval: TimeInterval
+    /// App group: свои в тестах, чтобы не трогать виджеты симулятора.
+    private let defaults: UserDefaults
+    private let sharedCoversDirectory: URL?
 
     init(
         dominantColorExtractor: DominantColorExtractor,
@@ -46,7 +49,9 @@ actor WidgetSyncService {
         artworkCache: ArtworkImageCache,
         coversDirectory: URL,
         serverState: ServerState,
-        playStateInterval: TimeInterval = 0.3
+        playStateInterval: TimeInterval = 0.3,
+        defaults: UserDefaults = SharedStorage.defaults,
+        sharedCoversDirectory: URL? = SharedStorage.coverArtCacheDirectory
     ) {
         self.dominantColorExtractor = dominantColorExtractor
         self.modelContainer = modelContainer
@@ -54,6 +59,8 @@ actor WidgetSyncService {
         self.coversDirectory = coversDirectory
         self.serverState = serverState
         self.playStateInterval = playStateInterval
+        self.defaults = defaults
+        self.sharedCoversDirectory = sharedCoversDirectory
     }
 
     // MARK: - Recently played
@@ -63,7 +70,7 @@ actor WidgetSyncService {
         let info = SharedTrackInfo(song: song)
 
         var items: [SharedTrackInfo] = []
-        if let data = SharedStorage.defaults.data(forKey: SharedStorageKey.recentlyPlayedItems.rawValue),
+        if let data = defaults.data(forKey: SharedStorageKey.recentlyPlayedItems.rawValue),
            let decoded = try? JSONDecoder().decode([SharedTrackInfo].self, from: data) {
             items = decoded
         }
@@ -73,7 +80,7 @@ actor WidgetSyncService {
         if items.count > 10 { items = Array(items.prefix(10)) }
 
         if let encoded = try? JSONEncoder().encode(items) {
-            SharedStorage.defaults.set(encoded, forKey: SharedStorageKey.recentlyPlayedItems.rawValue)
+            defaults.set(encoded, forKey: SharedStorageKey.recentlyPlayedItems.rawValue)
         }
 
         try? await bridgeCoverArt(coverArtId: coverArtId)
@@ -104,7 +111,7 @@ actor WidgetSyncService {
         lastPlayStateChangeDate = Date()
         let nowPlaying = SharedNowPlayingState(track: track, isPlaying: isPlaying, lastUpdated: Date())
         if let encoded = try? JSONEncoder().encode(nowPlaying) {
-            SharedStorage.defaults.set(encoded, forKey: SharedStorageKey.nowPlayingState.rawValue)
+            defaults.set(encoded, forKey: SharedStorageKey.nowPlayingState.rawValue)
         }
         if let coverArtId = track?.coverArtId {
             try? await bridgeCoverArt(coverArtId: coverArtId)
@@ -113,7 +120,73 @@ actor WidgetSyncService {
         #if os(iOS)
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.nowPlaying)
         #endif
+        reloadPicks()
         Logger.widget.debug("onPlayStateChanged: isPlaying=\(isPlaying), reload NowPlayingWidget (bypass throttle)")
+    }
+
+    // MARK: - «Что включить?»
+
+    /// Новая подборка, показ с первой тройки. Обложки тройки ложатся до списка: виджету хватает одной перерисовки.
+    func savePicks(_ items: [SharedPick], serverKey: String, builtAt: Date = Date()) async {
+        guard !items.isEmpty else { return }
+        await withTaskGroup(of: Void.self) { group in
+            for id in items.prefix(SharedPicks.rowCount).compactMap(\.coverArtId) {
+                group.addTask { try? await self.bridgeCoverArt(coverArtId: id) }
+            }
+        }
+        // Пока грузились обложки, могли сменить сервер или принести подборку новее.
+        guard await serverState.activeServer?.widgetPicksKey == serverKey else { return }
+        if let stored = SharedPicks.load(from: defaults), stored.serverKey == serverKey, stored.builtAt > builtAt { return }
+        writePicks(SharedPicks(serverKey: serverKey, builtAt: builtAt, items: items))
+        defaults.removeObject(forKey: SharedStorageKey.picksPage.rawValue)
+        reloadPicks()
+
+        for id in items.compactMap(\.coverArtId) where !Task.isCancelled {
+            try? await bridgeCoverArt(coverArtId: id)
+        }
+        removeUnusedCovers()
+        Logger.widget.debug("savePicks: wrote \(items.count) picks")
+    }
+
+    /// «Не в волну»: этих песен в виджете больше нет, возраст подборки прежний.
+    func hidePicks(_ ids: Set<String>) {
+        guard let stored = SharedPicks.load(from: defaults), stored.items.contains(where: { ids.contains($0.id) }) else { return }
+        writePicks(SharedPicks(serverKey: stored.serverKey, builtAt: stored.builtAt, items: stored.items.filter { !ids.contains($0.id) }))
+        reloadPicks()
+    }
+
+    /// Сервер сменили или вышли из него (`serverKey` nil): чужой подборки в виджете не остаётся.
+    func clearPicks(unlessFrom serverKey: String?) {
+        guard let stored = SharedPicks.load(from: defaults), stored.serverKey != serverKey else { return }
+        defaults.removeObject(forKey: SharedStorageKey.picks.rawValue)
+        defaults.removeObject(forKey: SharedStorageKey.picksPage.rawValue)
+        reloadPicks()
+    }
+
+    func onWavePlayingChanged(_ isWavePlaying: Bool) {
+        defaults.set(isWavePlaying, forKey: SharedStorageKey.isWavePlaying.rawValue)
+        reloadPicks()
+    }
+
+    private func writePicks(_ picks: SharedPicks) {
+        guard let encoded = try? JSONEncoder().encode(picks) else { return }
+        defaults.set(encoded, forKey: SharedStorageKey.picks.rawValue)
+    }
+
+    private func reloadPicks() {
+        #if os(iOS)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.picks)
+        #endif
+    }
+
+    /// Подборка новая каждый час: без уборки обложки в app group копились бы без предела.
+    private func removeUnusedCovers() {
+        guard let sharedCoversDirectory,
+              let files = try? FileManager.default.contentsOfDirectory(atPath: sharedCoversDirectory.path) else { return }
+        let shown = Set(shownCoverArtIds().map { "\($0).jpg" })
+        for file in files where file.hasSuffix(".jpg") && !shown.contains(file) {
+            try? FileManager.default.removeItem(at: sharedCoversDirectory.appendingPathComponent(file))
+        }
     }
 
     // MARK: - Pinned items
@@ -140,7 +213,7 @@ actor WidgetSyncService {
         }
 
         if let encoded = try? JSONEncoder().encode(shared) {
-            SharedStorage.defaults.set(encoded, forKey: SharedStorageKey.pinnedItems.rawValue)
+            defaults.set(encoded, forKey: SharedStorageKey.pinnedItems.rawValue)
         }
 
         let coverArtIds = dbItems.compactMap(\.coverArtId)
@@ -157,7 +230,7 @@ actor WidgetSyncService {
     func fullSync() async {
         await syncPinned()
 
-        if let data = SharedStorage.defaults.data(forKey: SharedStorageKey.recentlyPlayedItems.rawValue),
+        if let data = defaults.data(forKey: SharedStorageKey.recentlyPlayedItems.rawValue),
            let items = try? JSONDecoder().decode([SharedTrackInfo].self, from: data) {
             let ids = items.compactMap { $0.coverArtFilename.map { String($0.dropLast(4)) } }
             await syncDominantColors(forCoverArtIds: ids)
@@ -173,18 +246,19 @@ actor WidgetSyncService {
         let keep = Set(ids).union(shownCoverArtIds())
         let filtered = await dominantColorExtractor.cachedColors().filter { keep.contains($0.key) }
         guard !filtered.isEmpty else { return }
-        SharedStorage.defaults.set(filtered, forKey: SharedStorageKey.dominantColors.rawValue)
+        defaults.set(filtered, forKey: SharedStorageKey.dominantColors.rawValue)
         Logger.widget.debug("syncDominantColors: wrote \(filtered.count) colors to shared defaults")
     }
 
     private func shownCoverArtIds() -> [String] {
         func read<T: Decodable>(_ key: SharedStorageKey, _ type: T.Type) -> T? {
-            SharedStorage.defaults.data(forKey: key.rawValue).flatMap { try? JSONDecoder().decode(type, from: $0) }
+            defaults.data(forKey: key.rawValue).flatMap { try? JSONDecoder().decode(type, from: $0) }
         }
         let recent = (read(.recentlyPlayedItems, [SharedTrackInfo].self) ?? []).compactMap(\.coverArtId)
         let pinned = (read(.pinnedItems, [SharedPinnedItem].self) ?? []).compactMap { $0.coverArtFilename.map { String($0.dropLast(4)) } }
         let current = read(.nowPlayingState, SharedNowPlayingState.self)?.track?.coverArtId
-        return recent + pinned + [current].compactMap { $0 }
+        let picks = SharedPicks.load(from: defaults)?.items.compactMap(\.coverArtId) ?? []
+        return recent + pinned + picks + [current].compactMap { $0 }
     }
 
     // MARK: - Cover art bridge
@@ -192,10 +266,10 @@ actor WidgetSyncService {
     /// Copies a cover from the app's local cache into the App Group shared container
     /// as a 600×600 JPG at 80% quality. Idempotent — no-op if the file already exists.
     func bridgeCoverArt(coverArtId: String) async throws {
-        guard let sharedDir = SharedStorage.coverArtCacheDirectory else {
+        guard let sharedDir = sharedCoversDirectory else {
             throw WidgetSyncError.sharedContainerUnavailable
         }
-        try SharedStorage.ensureDirectoriesExist()
+        try FileManager.default.createDirectory(at: sharedDir, withIntermediateDirectories: true)
 
         let sharedURL = sharedDir.appendingPathComponent("\(coverArtId).jpg")
         guard !FileManager.default.fileExists(atPath: sharedURL.path) else { return }
@@ -259,4 +333,25 @@ extension SharedTrackInfo {
     }
 
     nonisolated var coverArtId: String? { coverArtFilename.map { String($0.dropLast(4)) } }
+}
+
+extension SharedPick {
+    init(pick: WavePick) {
+        let track = pick.track
+        self.init(id: track.id, title: track.title, shownTitle: WavePicksText.clean(track.title), artist: track.artist,
+                  album: track.album, albumID: track.albumId, coverArtFilename: "\(track.coverArt ?? track.albumId).jpg",
+                  duration: track.duration, loved: pick.loved)
+    }
+
+    nonisolated var coverArtId: String? { coverArtFilename.map { String($0.dropLast(4)) } }
+
+    var displayableSong: DisplayableSong {
+        WaveTrack(id: id, title: title, artist: artist, album: album, albumId: albumID, coverArt: coverArtId,
+                  duration: duration, x: 0, y: 0, energySource: .audiomuse, isNew: false, why: "").displayableSong
+    }
+}
+
+extension ServerSnapshot {
+    /// Чья подборка лежит в виджете: другой адрес или логин — другая библиотека.
+    nonisolated var widgetPicksKey: String { "\(id.uuidString)|\(baseURL)|\(username)" }
 }

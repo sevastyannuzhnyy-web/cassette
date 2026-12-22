@@ -44,7 +44,8 @@ struct PinnedMediumView: View {
             }
         }
         .containerBackground(for: .widget) {
-            Color("CassetteAccent")
+            // Тёмный тон акцента в обеих темах: на светлом (#FF6B57) белый текст не читается.
+            Color("CassetteAccent").environment(\.colorScheme, .light)
         }
     }
 }

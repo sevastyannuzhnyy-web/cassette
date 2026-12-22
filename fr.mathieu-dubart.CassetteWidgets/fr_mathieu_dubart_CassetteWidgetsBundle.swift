@@ -12,6 +12,7 @@ struct CassetteWidgetsBundle: WidgetBundle {
         #if os(iOS)
         NowPlayingWidget()
         PinnedWidget()
+        PicksWidget()
         #endif
     }
 }

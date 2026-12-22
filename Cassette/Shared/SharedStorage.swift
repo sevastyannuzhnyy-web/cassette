@@ -22,11 +22,6 @@ nonisolated enum SharedStorage {
     static var coverArtCacheDirectory: URL? {
         containerURL?.appendingPathComponent("CoverArt", isDirectory: true)
     }
-
-    static func ensureDirectoriesExist() throws {
-        guard let coverDir = coverArtCacheDirectory else { return }
-        try FileManager.default.createDirectory(at: coverDir, withIntermediateDirectories: true)
-    }
 }
 
 nonisolated enum SharedStorageKey: String {
@@ -34,6 +29,12 @@ nonisolated enum SharedStorageKey: String {
     case pinnedItems
     case dominantColors
     case nowPlayingState
+    /// `SharedPicks`.
+    case picks
+    /// Номер показанной тройки; листает его сам виджет.
+    case picksPage
+    /// Играет волна, а не альбом: в строке подборки «дальше волна».
+    case isWavePlaying
 }
 
 /// Stable cross-process DTO for a recently played track.

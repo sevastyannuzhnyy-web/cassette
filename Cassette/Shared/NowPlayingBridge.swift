@@ -9,4 +9,6 @@ import Foundation
 /// without importing AppContainer into the widget extension compile scope.
 nonisolated enum NowPlayingBridge {
     nonisolated(unsafe) static var performTogglePlayPause: (@Sendable () async -> Void)?
+    /// Тап по песне в виджете «Что включить?»; ставит CassetteApp.init.
+    nonisolated(unsafe) static var performPlayPick: (@Sendable (SharedPick) async -> Void)?
 }

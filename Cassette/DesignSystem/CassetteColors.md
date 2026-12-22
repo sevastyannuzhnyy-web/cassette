@@ -15,7 +15,7 @@ One accent (cinnabar); backgrounds and text are neutral system colors.
 | `cassetteCoverBorder` | | white 8% | Thin border on cover art in dark mode (replaces invisible shadow) |
 
 The widget extension has its own `CassetteAccent` color set in `fr.mathieu-dubart.CassetteWidgets/Assets.xcassets`: change the accent in both places.
-The widget set does not match the table yet: it still holds violet (`#6C47F5` light, `#8060F7` dark).
+On a widget background under white text use the light variant in both themes: white on `#FF6B57` is unreadable.
 
 ## Rules
 

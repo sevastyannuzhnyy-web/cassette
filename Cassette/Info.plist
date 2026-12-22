@@ -5,6 +5,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>app.cassette.wrapped.monthly-update</string>
+		<string>app.cassette.widget.picks-refresh</string>
 	</array>
 	<key>CFBundleLocalizations</key>
 	<array>
@@ -60,6 +61,7 @@
 	<array>
 		<string>audio</string>
 		<string>processing</string>
+		<string>fetch</string>
 	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
