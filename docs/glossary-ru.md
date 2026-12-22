@@ -1,6 +1,6 @@
 # Словарь интерфейса (en → ru)
 
-Cassette говорит только по-русски, на «ты», коротко. На кнопке глагол, после действия итог («Сохранить» → «Сохранено»).
+Moozig говорит только по-русски, на «ты», коротко. На кнопке глагол, после действия итог («Сохранить» → «Сохранено»).
 Ошибка говорит, что случилось и что делать, без извинений. Строки живут в `Cassette/Localizable.xcstrings`
 (ключ английский, значение русское), проверка `scripts/check-ru.sh` и `RussianCatalogTests`.
 
@@ -51,6 +51,6 @@ Cassette говорит только по-русски, на «ты», коро�
 | Share | Поделиться |
 | by %@ | Автор: %@ |
 
-Не переводятся: Cassette, Navidrome, Subsonic, AirPlay, CarPlay, Last.fm, ListenBrainz, AudioMuse, ReplayGain, Siri, форматы (FLAC, MP3, AAC).
+Не переводятся: Moozig, Navidrome, Subsonic, AirPlay, CarPlay, Last.fm, ListenBrainz, AudioMuse, ReplayGain, Siri, форматы (FLAC, MP3, AAC).
 
 Числа через plural-вариации каталога (one/few/many/other) или `Int.ruForm`, даты и длительности через форматтеры с текущей локалью (в приложении она всегда русская).

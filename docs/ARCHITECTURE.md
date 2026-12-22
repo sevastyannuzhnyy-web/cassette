@@ -1,0 +1,73 @@
+# Устройство Moozig: части, потоки, данные и грабли
+
+## Части и откуда читать
+
+- `Cassette/App/AppContainer.swift`: собирает все сервисы и модели, начинать отсюда. Там же `waveModel` и `favoritesKeeper` («Держать Любимое в телефоне»).
+- Вход: `CassetteApp.swift` и `CarPlaySceneDelegate.swift` зовут `AppContainer.launched()`; порядок шагов запуска в `AppLaunchSteps+Live.swift` и `AppLauncher.swift`.
+- Слои: `Views` и `ViewModels` → `ObservableState` → `Services`. Состояние воспроизведения только у `PlayerService` и `PlayerState`, URL для игры только через `MediaResolver`.
+- Subsonic идёт через SwiftSonic. Волна (`WaveClient`) и загрузка песен (`SongFetchClient`) ходят своим `URLSession`: это не Subsonic API.
+- Сервера волны и загрузки песен (`waveapi.py`, `getsong.py`) в этом репо нет, они на хосте сервера в `~/music-tools/`. Контракты: `docs/wave-api.md`, `docs/song-fetch-api.md`.
+- `fr.mathieu-dubart.CassetteWidgets/`: виджеты; обмен с приложением через app group `group.com.seva.cassette` (`SharedStorage`).
+
+## Где лежат данные
+
+- SwiftData: основной контейнер `ModelContainer.cassette(inMemory:)`, позиция воспроизведения в отдельном `ModelContainer.session(inMemory:)`.
+- `PlaybackSession` остаётся в схеме основного контейнера, хотя туда не пишется: без него старые базы не откроются. В отдельный контейнер вынесен, чтобы сохранение каждые 5 с не перерисовывало `@Query` списков.
+- Скачанное: `Documents/app.cassette/downloads`. Пароль и свои заголовки сервера: только Keychain.
+- Кэш карты волны: `wave-map-<hash>.json` в Caches, обновляется по ETag.
+
+## Экраны
+
+- `MainTabView`: вкладки `AppTab`, по умолчанию волна. На iPhone это `WavePicksScreen` («Что включить?»), на iPad и macOS `WaveScreen`.
+- iPad определяется по idiom (`usesSidebarLayout`), не по size class.
+- Полный плеер iPhone: `PhonePlayerView` (`Views/Wave/WavePlayerViews.swift`) для всего, кроме радио. Радио и iPad: `FullPlayerView`.
+- `PhonePlayerView` выбирает вид блока по аргументу запуска `-waveBlockVariant A|B|C` (`WaveBlockVariants.swift`, по умолчанию A): это прототип с лишними вариантами.
+
+## Волна
+
+- `WaveModel`: единственный вход интерфейса в волну, экран, рейка и плеер зовут только его методы.
+- Опоздавшие ответы сервера отбрасываются по `epoch` (вход и выход из волны), `actionSeq` (действие человека), `eventSeq` (синхронизация).
+- События `/event` уходят строго по очереди (`eventTask`), правки очереди плеера тоже (`tailTask`).
+- Волна следит за `PlayerState` и завершается (`leaveWave`), если сменилась голова очереди (`anchorId`), включили радио или чужой трек. Любой код, заменяющий начало очереди, выключает волну.
+- Добавленное человеком остаётся сразу после текущей песни, событий о нём нет. Убранное из волны не возвращается.
+- Экран показывает `queue[currentIndex]`, а не `currentTrack`: тот отстаёт, пока грузится звук.
+- «Не нравится» уходит на сервер только после 5 с окна отмены (`commitPendingDislike`): отмены на сервере нет.
+- Сервер не отдал `/picks`: подборку собирает телефон (`WaveDevicePicks`), играет без `/seed` и без событий (в `/event` нет времени события).
+- `recover()` зовётся после возврата сети, не чаще раза в 10 с, и сам музыку не включает.
+
+## Грабли
+
+### Вход на сервер (`AuthGate`)
+
+- Navidrome после нескольких неудач за ~20 с блокирует вход и отвечает тем же кодом 40 даже на верный пароль.
+- Поэтому первый отказ 40/41 закрывает ворота, и в сеть не ходит никто, пока не введён новый пароль. Отказ помнится между запусками.
+- Новый сетевой путь к Navidrome обязан проверять `AuthGate.shared.isClosed` и на отказ звать `reject`, иначе добьёт блокировку.
+- Всё, что построено до нового пароля (клиенты, URL обложек и стрима), сверяет `revision` и пересобирается.
+
+### Секреты в логах
+
+- URL волны несут авторизацию, а описания `URLError` содержат URL. Ошибки волны логировать только через `WaveLog.describe`.
+- Адрес волны и авторизация выводятся из адреса сервера Navidrome (`WaveEndpoint.live`), отдельной настройки нет.
+
+### Плеер и жесты
+
+- Мини-плеер узнаёт, есть ли трек, по `playerState.hasNowPlaying`. Чтение `currentTrack` пересоздаёт аксессуар на каждой песне и рвёт переход (`PlayerStateNowPlayingTests`).
+- Не мерить геометрию bottom accessory в `@State` у `MainTabView`: UIKit держит копии в разных хостах, раскладка идёт по кругу до падения AttributeGraph (`WaveAccessoryLoopTests`).
+- SwiftUI `DragGesture` держит палец в любом направлении и не даёт свайпу вниз закрыть полный плеер. На iOS горизонтальные жесты делает `HorizontalPan` (UIKit), на macOS `DragGesture`.
+- Первый `.began` у UIKit-пана приходит с нулевым смещением: `WaveSwipe.direction` ждёт ненулевого, иначе жест целиком уходит в «не горизонталь».
+- `symbolEffect(.replace)` на кнопке play/pause даёт морф ~370 мс и заметную задержку паузы.
+
+### Имена, которые нельзя переименовать «заодно»
+
+- Subsonic `c=` остаётся `Cassette`: по паре пользователь+клиент Navidrome держит запись плеера и профиль транскодинга.
+- Служебные плейлисты на сервере называются по-английски (`Mood.playlistPrefix`, `wrappedPlaylistNamePrefix`): по имени их находит синхронизация. Русское имя даёт `PlaylistDisplayName`.
+- Старые префиксы `Cassette ·` и `Cassette Wrapped` переименовываются на месте, поддержку не убирать.
+
+### Двойники песен
+
+- Одна запись из разных каталогов приходит под разными id. Правило сравнения в `SameSong.swift` повторяет `same_song` в `waveapi.py`: менять оба.
+
+### macOS
+
+- Окно SwiftUI не сохраняет рамку по autosave-имени и центрируется перед показом, поэтому рамка хранится вручную под `NSWindow Frame CassetteMainWindow`.
+- Минимум окна ставится с корня сцены, иначе SwiftUI берёт размер экрана загрузки.

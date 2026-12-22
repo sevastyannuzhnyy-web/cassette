@@ -6,7 +6,7 @@
 Клиент: `Cassette/Services/SongFetch/SongFetchClient.swift`, модель `SongFetchModel`, вью `CatalogSearchSection`.
 
 ## Каталоги
-Яндекс Музыка (подписка Севы, `yandex_music` + `yandex-music-downloader`, как ym-sync) и Apple Music
+Яндекс Музыка (подписка владельца сервера, `yandex_music` + `yandex-music-downloader`, как ym-sync) и Apple Music
 (iTunes Search API, витрина BR, `gamdl` через wrapper, как am-sync). Выдача через одного, одна песня
 дважды не идёт (ключ `musiclib.key` + `twins.json`), караоке и каверы «в стиле» в конце, Apple без
 совпадения слов запроса отбрасывается. Детским входам (`kids.KIDS`) explicit не отдаётся.
@@ -29,7 +29,7 @@ importing | ready | failed | cancelled`. Песня уже в библиотек
 
 ## Клиент
 Тап по строке → POST /fetch, опрос раз в секунду до `ready | failed | cancelled` (5 сбоев сети подряд =
-ошибка). Играет только последний тап. Свежая песня играет одна (волна её ещё не знает: `/seed` → 400),
+ошибка). Играет только последний тап. Свежая песня играет одна (клиент не зовёт для неё `/seed`),
 песня, что уже была в библиотеке, играет через волну, как тап в результатах библиотеки.
 Сервер без сервиса (404) или офлайн: секции каталогов нет, пустая библиотека сама говорит «Ничего не нашлось».
 `song` разбирается со стратегией дат SwiftSonic: `created` Navidrome с наносекундами, голый `JSONDecoder` на нём падает.

@@ -2,25 +2,29 @@
 
 ## Palette overview
 
-| Token | Light | Dark | WCAG | Permitted uses |
-|-------|-------|------|------|----------------|
-| `cassetteAccent` | `#D96B1F` | `#FF8C4B` | ~3.5:1 on white (large text AA) | Play button, scrubber progress, active shuffle/repeat toggle, tappable artist name |
-| `cassetteAccentSecondary` | `#F5A06B` | `#FFB980` | decorative only | Gradient stop alongside `cassetteAccent`, tinted backgrounds |
-| `cassetteAccentText` | white | white | — | Text/icons placed on an accent-filled surface |
-| `cassetteCoverShadow` | rgba(0,0,0,0.15) | transparent | — | Shadow on cover art in light mode |
-| `cassetteCoverBorder` | — | white 8% | — | Thin border on cover art in dark mode (replaces invisible shadow) |
+One accent (cinnabar); backgrounds and text are neutral system colors.
+
+| Token | Light | Dark | Permitted uses |
+|-------|-------|------|----------------|
+| `CassetteAccent` | `#D63A0C` | `#FF6B57` | Play button, scrubber progress, active shuffle/repeat toggle, tappable artist name |
+| `CassetteAccentBackground` | `#FCEBE5` | `#3A1A13` | Accent-tinted surface |
+| `CassetteAccentForeground` | `#B92F08` | `#FF8A78` | Content on an accent-tinted surface |
+| `CassetteAccentSecondary` | `#F08A6C` | `#FFA594` | Gradient stop alongside the accent, swipe action tint |
+| `cassetteAccentText` | white | white | Text/icons placed on an accent-filled surface |
+| `cassetteCoverShadow` | black 15% | | Shadow on cover art in light mode |
+| `cassetteCoverBorder` | | white 8% | Thin border on cover art in dark mode (replaces invisible shadow) |
+
+The widget extension has its own `CassetteAccent` color set in `fr.mathieu-dubart.CassetteWidgets/Assets.xcassets`: change the accent in both places.
 
 ## Rules
 
 1. **`cassetteAccent` is strictly for primary interactive elements.** It must never appear on body copy, captions, metadata labels, section headers, or timestamps.
-2. **Accent contrast is AA for large text only** (~3.5:1 against white). All text using the accent color must be ≥ 18pt regular or ≥ 14pt bold.
-3. **Text and backgrounds use SwiftUI semantic colors** (`Color.primary`, `Color.secondary`, `Color(.systemBackground)`, etc.). Do not add custom colors for text or backgrounds unless there is a concrete, justified need.
-4. **Do not add new custom colors without updating this document.**
+2. **Text and backgrounds use SwiftUI semantic colors** (`Color.primary`, `Color.secondary`, `Color(.systemBackground)`, etc.) or the neutral ones in `CassetteColors.swift`. Do not add custom colors for text or backgrounds unless there is a concrete, justified need.
+3. **Do not add new custom colors without updating this document.**
 
 ## Dark mode behavior
 
 - Shadows on cover art are invisible against dark backgrounds. Use `.cassetteCoverStyle()` on all cover art views — it automatically switches to a 1pt border in dark mode.
-- `cassetteAccentSecondary` is slightly warmer in dark mode to maintain perceived brightness.
 
 ## Adding a new color
 

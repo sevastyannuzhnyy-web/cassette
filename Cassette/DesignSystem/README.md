@@ -6,14 +6,15 @@ A lightweight, token-based design system for SwiftUI. The goal is visual consist
 
 ## Colors
 
-Defined in two places:
+Defined in three places:
 
 | Source | What lives there |
 |--------|-----------------|
-| `Assets.xcassets` | `CassetteAccent`, `CassetteAccentSecondary` — Xcode auto-generates `Color.cassetteAccent` etc. with light/dark variants |
-| `CassetteColors.swift` | `cassetteAccentText`, `cassetteCoverShadow`, `cassetteCoverBorder` — pure Swift constants |
+| `Assets.xcassets` | `CassetteAccent` and its variants — Xcode auto-generates `Color.cassetteAccent` etc. with light/dark variants |
+| `Platform/Color+Cassette.swift` | `cassetteAccentText`, `cassetteCoverShadow`, `cassetteCoverBorder` — pure Swift constants |
+| `CassetteColors.swift` | `enum CassetteColors`: accent, neutral background, text, separator and border colors |
 
-See `CassetteColors.md` for the full palette table, WCAG contrast notes, and usage rules.
+See `CassetteColors.md` for the full palette table and usage rules.
 
 **Critical rules:**
 - `cassetteAccent` is for **primary interactive elements only** (play button, scrubber, active toggles, tappable artist name). Never on body copy or captions.
@@ -171,7 +172,7 @@ ArtistRow(artist: artist)
 
 ### `PlayButton`
 
-The primary "Play" action button — orange capsule, white label, `play.fill` icon.
+The primary "Play" action button — accent capsule, white label, `play.fill` icon.
 
 ```swift
 PlayButton(action: {
@@ -222,5 +223,5 @@ SectionHeader("Recent Albums")
 ## Adding a new color
 
 1. Add the color set to `Assets.xcassets` with both Any and Dark Appearance variants.
-2. Add a row to the palette table in `CassetteColors.md` with WCAG notes and permitted uses.
+2. Add a row to the palette table in `CassetteColors.md` with permitted uses.
 3. Do **not** add a manual `Color` extension — Xcode generates `Color.<assetName>` automatically.
