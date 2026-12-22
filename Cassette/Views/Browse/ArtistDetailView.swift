@@ -149,10 +149,11 @@ struct ArtistDetailView: View {
                             .frame(maxWidth: .infinity)
                             .background(bodyColor)
                             // Force the themed scheme so the shared cells contrast the tinted body.
-                            .environment(\.colorScheme, theme.isThemed ? (theme.isLight ? .light : .dark) : colorScheme)
+                            .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
                         }
                         .ignoresSafeArea(.container, edges: .top)
                         .cassetteHideTopScrollEdgeEffect()
+                        .cassetteTopScrim(theme.isThemed)
                         .miniPlayerBottomMargin()
                         .background(bodyColor.ignoresSafeArea())
                         .refreshable {
@@ -177,7 +178,7 @@ struct ArtistDetailView: View {
         .navigationBarTitleDisplayModeInline()
         #if os(iOS)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(theme.isThemed ? (theme.isLight ? .light : .dark) : nil, for: .navigationBar)
+        .toolbarColorScheme(theme.colorScheme, for: .navigationBar)
         #endif
         // Keyed on connectivity so going offline (or coming back) re-resolves the artist against the
         // right source, as the album and playlist screens already do.

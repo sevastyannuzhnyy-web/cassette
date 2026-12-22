@@ -60,24 +60,28 @@ extension CassetteColors {
 
     // MARK: - WCAG 2.1 luminance
 
-    private static func sRGBLuminance(of color: Color) -> Double? {
+    static func sRGBLuminance(of color: Color) -> Double? {
         guard let (r, g, b) = sRGBComponents(of: color) else { return nil }
         return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b)
     }
 
-    private static func contrastRatio(_ a: Double, _ b: Double) -> Double {
+    static func contrastRatio(_ a: Double, _ b: Double) -> Double {
         let lighter = max(a, b)
         let darker  = min(a, b)
         return (lighter + 0.05) / (darker + 0.05)
     }
 
-    private static func linearize(_ c: Double) -> Double {
+    nonisolated static func linearize(_ c: Double) -> Double {
         c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+
+    nonisolated static func gammaEncode(_ c: Double) -> Double {
+        c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055
     }
 
     // MARK: - Platform bridge
 
-    private static func sRGBComponents(of color: Color) -> (Double, Double, Double)? {
+    static func sRGBComponents(of color: Color) -> (Double, Double, Double)? {
         #if canImport(UIKit)
         let ui = UIColor(color)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0

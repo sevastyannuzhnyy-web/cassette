@@ -136,12 +136,12 @@ struct PlaylistDetailView: View {
         return parts.joined(separator: " · ")
     }
     private var heroIconColor: Color {
-        colorScheme == .dark ? Color.cassetteAccentSecondary : CassetteColors.accentForeground(on: dominantColor)
+        colorScheme == .dark ? Color.cassetteAccentSecondary : CassetteColors.accentForeground(on: theme.dominantColor)
     }
     /// Unified (background, glyph/label) for every hero over-cover button — decided from the COVER's
     /// dominantColor (dark cover -> white + dominant glyph; else -> dark-violet + white glyph).
     private var heroButtonVariant: (background: Color, foreground: Color) {
-        CassetteColors.heroButtonVariant(on: dominantColor, colorScheme: colorScheme)
+        CassetteColors.heroButtonVariant(on: theme.dominantColor, colorScheme: colorScheme)
     }
     /// The skeleton stands in for content we do not have yet — never for content we do.
     /// `resolvedSongs` already falls back to the downloaded copy, and a load can stay in flight
@@ -171,7 +171,73 @@ struct PlaylistDetailView: View {
         return downloadedFallbackSongs
     }
 
-    var body: some View {
+    /// The rows of a loaded playlist; apart from the list, which the compiler cannot type-check with them inside.
+    @ViewBuilder
+    private func loadedRows(_ vm: PlaylistDetailViewModel, songs: [DisplayableSong]) -> some View {
+        if songs.isEmpty, let error = vm.error {
+            EmptyStateView(
+                systemImage: "exclamationmark.triangle",
+                title: "Unable to Load Playlist",
+                subtitle: LocalizedStringKey(error.displayMessage),
+                action: error.retryAction { Task { await vm.load() } }
+            )
+            .listRowSeparator(.hidden)
+            .listRowBackground(bodyColor)
+        } else if songs.isEmpty {
+            EmptyStateView(
+                systemImage: "music.note.list",
+                title: "Empty Playlist",
+                subtitle: "This playlist doesn't have any tracks yet."
+            )
+            .listRowSeparator(.hidden)
+            .listRowBackground(bodyColor)
+        } else if let serverId = container?.serverState.activeServer?.id {
+            // One closure shared by the swipe-delete (onRemove) and the context menu (onContextRemove) so
+            // the two paths can't drift; nil offline (no edits).
+            let removeTrack: ((Int) -> Void)? = vm.isOffline ? nil : { index in
+                Task { await vm.removeTrack(at: index) }
+            }
+            PlaylistSongRows(
+                songs: songs,
+                serverId: serverId,
+                downloadingIds: vm.downloadingIds,
+                titleColor: headerTextColor,
+                secondaryColor: headerSecondaryColor,
+                onTap: { index in
+                    Task {
+                        await container?.play(songs, at: index)
+                    }
+                },
+                onDownload: (vm.isOffline || vm.isDownloadingPlaylist) ? nil : { songId in
+                    Task { await vm.downloadSong(id: songId) }
+                },
+                onRemoveDownload: { songId in
+                    Task { try? await container?.downloadService.remove(songId: songId, serverId: serverId) }
+                },
+                onRemove: removeTrack,
+                onContextRemove: removeTrack,
+                onAddToPlaylist: { song in songToAddToPlaylist = song },
+                // Solid backing per row so the rows occlude the fixed full-bleed cover on scroll.
+                rowBackground: bodyColor
+            )
+
+            let featured = FeaturedArtist.from(songs)
+            if !featured.isEmpty {
+                featuredArtistsSection(featured)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(bodyColor)
+            }
+        } else {
+            // No active server yet — it is still being restored from disk. The rows' @Query
+            // is keyed on the server id, so show the skeleton rather than build a query on
+            // an id that matches nothing.
+            skeletonRows
+        }
+    }
+
+    /// The list with its look; `body` adds the dialogs, the bar and the loading.
+    private var songList: some View {
         // Kept as List to preserve PlaylistSongRows' .onDelete (swipe-to-remove).
         // ScrollView + LazyVStack refactor is deferred until that interaction is re-implemented outside List.
         List(selection: $selectedSongIds) {
@@ -194,67 +260,7 @@ struct PlaylistDetailView: View {
             } else if isEditing {
                 editableSongRows
             } else if let vm = viewModel {
-                let songs = resolved
-                if songs.isEmpty, let error = vm.error {
-                    EmptyStateView(
-                        systemImage: "exclamationmark.triangle",
-                        title: "Unable to Load Playlist",
-                        subtitle: LocalizedStringKey(error.displayMessage),
-                        action: error.retryAction { Task { await vm.load() } }
-                    )
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(bodyColor)
-                } else if songs.isEmpty {
-                    EmptyStateView(
-                        systemImage: "music.note.list",
-                        title: "Empty Playlist",
-                        subtitle: "This playlist doesn't have any tracks yet."
-                    )
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(bodyColor)
-                } else if let serverId = container?.serverState.activeServer?.id {
-                    // One closure shared by the swipe-delete (onRemove) and the context menu (onContextRemove) so
-                    // the two paths can't drift; nil offline (no edits).
-                    let removeTrack: ((Int) -> Void)? = vm.isOffline ? nil : { index in
-                        Task { await vm.removeTrack(at: index) }
-                    }
-                    PlaylistSongRows(
-                        songs: songs,
-                        serverId: serverId,
-                        downloadingIds: vm.downloadingIds,
-                        titleColor: headerTextColor,
-                        secondaryColor: headerSecondaryColor,
-                        onTap: { index in
-                            Task {
-                                await container?.play(songs, at: index)
-                            }
-                        },
-                        onDownload: (vm.isOffline || vm.isDownloadingPlaylist) ? nil : { songId in
-                            Task { await vm.downloadSong(id: songId) }
-                        },
-                        onRemoveDownload: { songId in
-                            Task { try? await container?.downloadService.remove(songId: songId, serverId: serverId) }
-                        },
-                        onRemove: removeTrack,
-                        onContextRemove: removeTrack,
-                        onAddToPlaylist: { song in songToAddToPlaylist = song },
-                        // Solid backing per row so the rows occlude the fixed full-bleed cover on scroll.
-                        rowBackground: bodyColor
-                    )
-
-                    let featured = FeaturedArtist.from(songs)
-                    if !featured.isEmpty {
-                        featuredArtistsSection(featured)
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(bodyColor)
-                    }
-                } else {
-                    // No active server yet — it is still being restored from disk. The rows' @Query
-                    // is keyed on the server id, so show the skeleton rather than build a query on
-                    // an id that matches nothing.
-                    skeletonRows
-                }
+                loadedRows(vm, songs: resolved)
             }
         }
         .listStyle(.plain)
@@ -269,8 +275,15 @@ struct PlaylistDetailView: View {
         .ignoresSafeArea(.container, edges: .top)
         // No soft blur under the nav bar (the cover scrolls under it; the system effect would flicker).
         .cassetteHideTopScrollEdgeEffect()
+        // Rows, separators and controls contrast the dark page, not the device appearance.
+        .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
+        .cassetteTopScrim(theme.isThemed)
         .miniPlayerBottomMargin(bleedsToBottom: true)
         .refreshable { await viewModel?.load() }
+    }
+
+    var body: some View {
+        songList
         .alert("Remove downloaded playlist?", isPresented: $showDeleteAlert) {
             Button("Remove", role: .destructive) { Task { await viewModel?.deleteDownload() } }
             Button("Cancel", role: .cancel) { }
@@ -383,7 +396,7 @@ struct PlaylistDetailView: View {
         // lightness (dark text on a light cover, light text on a dark cover).
         #if os(iOS)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(theme.isThemed ? (theme.isLight ? .light : .dark) : nil, for: .navigationBar)
+        .toolbarColorScheme(theme.colorScheme, for: .navigationBar)
         #endif
         // Keyed on connectivity so the list re-loads from the right source when
         // NWPathMonitor flips isOnline — same pattern as PlaylistDetailMacOS.
@@ -768,18 +781,10 @@ struct PlaylistDetailView: View {
             editTrackRow(song)
                 .tag(song.id)
                 .listRowBackground(bodyColor)
-                .environment(\.colorScheme, dragHandleScheme)
         }
         .onMove { from, to in
             editSongs.move(fromOffsets: from, toOffset: to)
         }
-    }
-
-    /// Force the editable rows' color scheme to the theme's luminance so the SYSTEM reorder handles (≡) and
-    /// selection circles contrast the themed row background — they render system-grey (low contrast) otherwise.
-    /// The rows' own text uses explicit theme colors, so it is unaffected.
-    private var dragHandleScheme: ColorScheme {
-        theme.isThemed ? (theme.isLight ? .light : .dark) : colorScheme
     }
 
     private func editTrackRow(_ song: DisplayableSong) -> some View {
@@ -872,7 +877,7 @@ struct PlaylistDetailView: View {
                     let count = resolvedSongs(vm).count
                     Text(metadataLine(count: count, updated: vm?.playlistDetail?.changed))
                         .font(.cassetteCaption)
-                        .foregroundStyle(headerSecondaryColor.opacity(0.8))
+                        .foregroundStyle(theme.tertiaryContentColor)
                 }
             }
             .padding(.horizontal, CassetteSpacing.l)

@@ -109,12 +109,12 @@ struct AlbumDetailView: View {
     private var headerTextColor: Color { theme.contentColor }
     private var headerSecondaryColor: Color { theme.secondaryContentColor }
     private var heroIconColor: Color {
-        colorScheme == .dark ? Color.cassetteAccentSecondary : CassetteColors.accentForeground(on: themeColor)
+        colorScheme == .dark ? Color.cassetteAccentSecondary : CassetteColors.accentForeground(on: theme.dominantColor)
     }
     /// Unified (background, glyph/label) for every hero over-cover button — decided from the COVER's
     /// dominantColor (dark cover -> white + dominant glyph; else -> dark-violet + white glyph).
     private var heroButtonVariant: (background: Color, foreground: Color) {
-        CassetteColors.heroButtonVariant(on: themeColor, colorScheme: colorScheme)
+        CassetteColors.heroButtonVariant(on: theme.dominantColor, colorScheme: colorScheme)
     }
     /// The cover's colour from the first frame of the push: until the load task sets `dominantColor`, the
     /// extractor's cache for the same cover the list row showed. `.clear` = not known yet.
@@ -239,6 +239,9 @@ struct AlbumDetailView: View {
         .ignoresSafeArea(.container, edges: .top)
         // No soft blur under the nav bar (the cover scrolls under it; the system effect would flicker).
         .cassetteHideTopScrollEdgeEffect()
+        // Rows, separators and controls contrast the dark page, not the device appearance.
+        .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
+        .cassetteTopScrim(theme.isThemed)
         .alert("Remove downloaded album?", isPresented: $showDeleteAlert) {
             Button("Remove", role: .destructive) { Task { await removeDownload() } }
             Button("Cancel", role: .cancel) { }
@@ -340,7 +343,7 @@ struct AlbumDetailView: View {
         #if os(iOS)
         .environment(swipeGroup)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(theme.isThemed ? (theme.isLight ? .light : .dark) : nil, for: .navigationBar)
+        .toolbarColorScheme(theme.colorScheme, for: .navigationBar)
         #endif
         // Keyed on connectivity so the list re-loads from the right source when
         // NWPathMonitor flips isOnline — same pattern as AlbumDetailMacOS and
@@ -484,7 +487,7 @@ struct AlbumDetailView: View {
                         }
                     }
                     .font(.cassetteCaption)
-                    .foregroundStyle(headerSecondaryColor.opacity(0.8))
+                    .foregroundStyle(theme.tertiaryContentColor)
                 }
             }
             .padding(.horizontal, CassetteSpacing.l)
@@ -598,7 +601,7 @@ struct AlbumDetailView: View {
                     } else {
                         ProgressView(value: Double(downloaded), total: Double(max(total, 1)))
                             .progressViewStyle(.linear)
-                            .tint(CassetteColors.accentForeground(on: themeColor))
+                            .tint(CassetteColors.accentForeground(on: theme.dominantColor))
                             .frame(maxWidth: 280)
                         Text("Downloading \(downloaded)/\(total) tracks")
                             .font(.cassetteCaption)

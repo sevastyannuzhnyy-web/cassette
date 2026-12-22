@@ -19,6 +19,8 @@ struct SongRow: View {
     var isFavorite: Bool = false
     var titleColor: Color = .primary
     var secondaryColor: Color = .secondary
+    /// Track number and duration. On a themed page they stay readable (white 0.62), elsewhere quieter.
+    private var tertiaryColor: Color { secondaryColor.opacity(secondaryColor == .secondary ? 0.6 : 0.86) }
     let onDownload: (() -> Void)?
     let onRemoveDownload: (() -> Void)?
     var isDownloading: Bool = false
@@ -86,7 +88,7 @@ struct SongRow: View {
                             .foregroundStyle(.secondary)
                             #else
                             .font(.cassetteCaption)
-                            .foregroundStyle(secondaryColor.opacity(0.6))
+                            .foregroundStyle(tertiaryColor)
                             #endif
                             .opacity(isFavorite ? 0 : 1)
                         if isFavorite {
@@ -129,7 +131,7 @@ struct SongRow: View {
                 if song.isDownloaded {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.cassetteCaption)
-                        .foregroundStyle(secondaryColor.opacity(0.6))
+                        .foregroundStyle(tertiaryColor)
                         .accessibilityLabel(Text(verbatim: "Скачано"))
                 } else if isDownloading {
                     ProgressView()
@@ -143,7 +145,7 @@ struct SongRow: View {
                         .foregroundStyle(.secondary)
                         #else
                         .font(.cassetteCaption)
-                        .foregroundStyle(secondaryColor.opacity(0.6))
+                        .foregroundStyle(tertiaryColor)
                         #endif
                         .monospacedDigit()
                 }

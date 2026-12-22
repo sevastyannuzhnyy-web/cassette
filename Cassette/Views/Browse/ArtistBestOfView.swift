@@ -75,7 +75,7 @@ struct ArtistBestOfView: View {
         .navigationBarTitleDisplayModeInline()
         #if os(iOS)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(theme.isThemed ? (theme.isLight ? .light : .dark) : nil, for: .navigationBar)
+        .toolbarColorScheme(theme.colorScheme, for: .navigationBar)
         #endif
         .task {
             guard let c = container else { return }
@@ -132,10 +132,11 @@ struct ArtistBestOfView: View {
         .listStyle(.plain)
         .ignoresSafeArea(.container, edges: .top)
         .cassetteHideTopScrollEdgeEffect()
+        .cassetteTopScrim(theme.isThemed)
         .miniPlayerBottomMargin()
         .background(bodyColor.ignoresSafeArea())
         .refreshable { await viewModel?.load() }
-        .environment(\.colorScheme, theme.isThemed ? (theme.isLight ? .light : .dark) : colorScheme)
+        .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
     }
 
     private var heroContent: some View {
