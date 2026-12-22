@@ -117,7 +117,7 @@ private struct ServerSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("Server") {
+            Section {
                 if let server = container?.serverState.activeServer,
                    let serverService = container?.serverService {
                     Button {

@@ -39,7 +39,7 @@ struct OnboardingWelcomeView: View {
                             .minimumScaleFactor(0.7)
                             .onboardingEntrance(appeared, delay: 0.25, offset: 24)
 
-                        Text("Your library from your own server")
+                        Text("Needs a Navidrome server")
                             .font(.system(.body, design: .rounded))
                             .foregroundStyle(CassetteColors.textSecondary)
                             .multilineTextAlignment(.center)

@@ -12,7 +12,7 @@ struct CrossfadeSettingsSection: View {
         let cf = container?.crossfadeSettings
         let duration = cf?.duration ?? 0
 
-        Section("Crossfade") {
+        Section {
             Stepper(
                 value: Binding(
                     get: { cf?.duration ?? 0 },
@@ -27,7 +27,7 @@ struct CrossfadeSettingsSection: View {
                 // Label as the row's direct label keeps icon and title on the list's columns.
                 Label {
                     HStack {
-                        Text("Duration")
+                        Text("Crossfade")
                         Spacer()
                         Text(crossfadeDurationLabel(duration))
                             .foregroundStyle(.secondary)

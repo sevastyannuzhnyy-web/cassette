@@ -27,6 +27,8 @@ struct AlbumsListView: View {
     #endif
 
     /// Albums in the user's chosen order (client-side, so switching sort never re-fetches).
+    /// The year is there only when the order goes by it.
+    private var showsYear: Bool { albumSort == .releaseYear || albumSort == .artist }
     private func sortedAlbums(_ vm: AlbumListViewModel) -> [AlbumID3] { albumSort.sorted(vm.albums) }
 
     var body: some View {
@@ -101,7 +103,7 @@ struct AlbumsListView: View {
                         albumId: album.id,
                         name: album.name,
                         artist: album.artist,
-                        year: album.year,
+                        year: showsYear ? album.year : nil,
                         coverArtId: album.coverArt
                     )
                 }

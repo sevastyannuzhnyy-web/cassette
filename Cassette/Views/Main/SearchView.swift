@@ -762,6 +762,7 @@ struct SearchResultsSection<Content: View>: View {
                 .listRowSeparator(.hidden)
             }
             content
+                .listRowSeparator(title == nil ? .hidden : .automatic, edges: .top)
                 .opacity(dimmed ? 0.5 : 1)
                 .overlay(alignment: .trailing) {
                     if title == nil, spinner { ProgressView().controlSize(.small) }

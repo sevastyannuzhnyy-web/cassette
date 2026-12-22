@@ -20,7 +20,7 @@ struct WaveSettingsSection: View {
     }
 
     private func title(_ model: WaveModel) -> String {
-        guard let count = model.hiddenList?.count else { return "Не ставлю в волну" }
+        guard let count = model.hiddenList?.count, count > 0 else { return "Не ставлю в волну" }
         return "Не ставлю в волну · \(count)"
     }
 

@@ -1343,7 +1343,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Продолжать на других устройствах"
+            "value" : "Общая очередь на устройствах"
           }
         }
       }
@@ -1566,7 +1566,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Свои заголовки"
+            "value" : "HTTP-заголовки"
           }
         }
       }
@@ -2005,16 +2005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Загрузки"
-          }
-        }
-      }
-    },
-    "Duration" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Длительность"
           }
         }
       }
@@ -3073,16 +3063,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет плейлистов"
-          }
-        }
-      }
-    },
-    "No Providers Configured" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сервисов нет"
           }
         }
       }
@@ -6060,16 +6040,6 @@
         }
       }
     },
-    "Leave off if your server already scrobbles: listens would double." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не включай, если скробблит сам сервер: будут дубли."
-          }
-        }
-      }
-    },
     "listenbrainz.org → Profile → Music Services & API" : {
       "localizations" : {
         "ru" : {
@@ -6110,22 +6080,42 @@
         }
       }
     },
-    "Your library from your own server" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Твоя библиотека с твоего сервера"
-          }
-        }
-      }
-    },
     "Keep Moozig open until it finishes." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не закрывай Moozig, пока не скачается."
+          }
+        }
+      }
+    },
+    "Leave off if your server already scrobbles." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не включай, если скробблит сам сервер."
+          }
+        }
+      }
+    },
+    "Releases open in ListenBrainz" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Релизы открываются в ListenBrainz"
+          }
+        }
+      }
+    },
+    "Needs a Navidrome server" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужен сервер Navidrome"
           }
         }
       }

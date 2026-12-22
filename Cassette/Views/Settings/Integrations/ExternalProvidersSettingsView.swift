@@ -109,16 +109,11 @@ struct ExternalProvidersSettingsView: View {
     @ViewBuilder
     private func content(vm: ExternalProvidersSettingsViewModel) -> some View {
         if vm.providers.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text("No Providers Configured")
-                } icon: {
-                    Image(systemName: "arrow.up.right.square").accessibilityHidden(true)
-                }
-            } actions: {
-                Button("Add Provider") { showingAdd = true }
-                    .buttonStyle(.borderedProminent)
-            }
+            EmptyStateView(
+                systemImage: "arrow.up.right.square",
+                title: "Releases open in ListenBrainz",
+                action: .init(label: "Add Provider") { showingAdd = true }
+            )
         } else {
             List {
                 Section {

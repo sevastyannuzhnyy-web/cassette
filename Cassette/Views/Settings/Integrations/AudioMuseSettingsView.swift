@@ -36,13 +36,13 @@ struct AudioMuseSettingsView: View {
 
     var body: some View {
         Form {
-            aboutSection
             if activeServer == nil {
                 Section { Text("No server configured.").foregroundStyle(.secondary) }
             } else {
                 connectionSection
                 statusSection
             }
+            aboutSection
         }
         .navigationTitle("AudioMuse")
         .navigationBarTitleDisplayModeInline()
@@ -130,6 +130,8 @@ struct AudioMuseSettingsView: View {
             if isConnected {
                 Button("Disconnect", role: .destructive) { showDisconnectAlert = true }
             }
+        } header: {
+            Text("Mood Playlists")
         }
         .alert("Disconnect AudioMuse?", isPresented: $showDisconnectAlert) {
             Button("Disconnect", role: .destructive) { Task { await disconnect() } }

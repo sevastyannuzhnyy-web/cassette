@@ -57,7 +57,7 @@ struct SettingsView: View {
     // MARK: - Sections
 
     private func serverSection() -> some View {
-        Section("Server") {
+        Section {
             if let server = container?.serverState.activeServer,
                let serverService = container?.serverService {
                 NavigationLink {
@@ -198,7 +198,7 @@ struct CacheSectionView: View {
 
         Section {
             LabeledContent {
-                Text(usageDescription(maxTracks: maxTracks))
+                Text(ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .file))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             } label: {
@@ -298,11 +298,6 @@ struct CacheSectionView: View {
     // MARK: - Helpers
 
     private var hasCachedTracks: Bool { usedBytes > 0 || trackCount > 0 }
-
-    private func usageDescription(maxTracks: Int) -> String {
-        let bytesString = ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .file)
-        return "\(bytesString) · \(trackCount) из \(maxTracks) песен"
-    }
 
     private func refreshUsage() async {
         guard let container else { return }

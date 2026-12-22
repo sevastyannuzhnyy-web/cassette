@@ -775,7 +775,11 @@ struct ArtistBioView: View {
 
     var body: some View {
         VStack(alignment: centered ? .center : .leading, spacing: CassetteSpacing.s) {
-            JustifiedText(text: bio, lineLimit: expanded ? 0 : 2, color: textColor)
+            Text(bio)
+                .font(.cassetteBody)
+                .foregroundStyle(textColor)
+                .lineLimit(expanded ? nil : 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: CassetteSpacing.m) {
                 if isLong {

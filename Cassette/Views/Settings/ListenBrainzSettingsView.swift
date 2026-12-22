@@ -16,10 +16,10 @@ struct ListenBrainzSettingsView: View {
         Group {
             if let vm = viewModel {
                 Form {
-                    aboutSection()
                     connectionSection(vm: vm)
                     scrobblingToggleSection(vm: vm)
                     scrobblingConfigSection(vm: vm)
+                    aboutSection()
                 }
                 .formStyle(.grouped)
             } else {
@@ -216,7 +216,7 @@ struct ListenBrainzSettingsView: View {
         } header: {
             Text("Scrobbling")
         } footer: {
-            Text("Leave off if your server already scrobbles: listens would double.")
+            Text("Leave off if your server already scrobbles.")
         }
     }
 
