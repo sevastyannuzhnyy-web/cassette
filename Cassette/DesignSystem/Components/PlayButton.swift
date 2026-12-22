@@ -20,13 +20,21 @@ struct PlayButton: View {
             HapticFeedback.medium.trigger()
             action()
         } label: {
-            Label(label, systemImage: "play.fill")
-                .font(.cassetteCellTitle)
-                .foregroundStyle(labelColor)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CassetteSpacing.m)
-                .background(isDisabled ? accentColor.opacity(0.4) : accentColor)
-                .clipShape(Capsule())
+            // Not a Label: inside a List it reserves a wide icon column and squeezes the title.
+            HStack(spacing: CassetteSpacing.s) {
+                Image(systemName: "play.fill")
+                    .accessibilityHidden(true)
+                Text(label)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .font(.cassetteCellTitle)
+            .padding(.horizontal, CassetteSpacing.s)
+            .foregroundStyle(labelColor)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CassetteSpacing.m)
+            .background(isDisabled ? accentColor.opacity(0.4) : accentColor)
+            .clipShape(Capsule())
         }
         .disabled(isDisabled)
     }

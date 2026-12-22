@@ -24,14 +24,18 @@ struct EmptyStateView: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey? = nil
     var action: Action? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: CassetteSpacing.l) {
-            Image(systemName: systemImage)
-                .font(.system(size: 48, weight: .light))
-                .foregroundStyle(.secondary)
-                // Decorative: VoiceOver would read the symbol's name, the title says it all.
-                .accessibilityHidden(true)
+            // At accessibility sizes the words need the room the icon takes.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: systemImage)
+                    .font(.system(size: 48, weight: .light))
+                    .foregroundStyle(.secondary)
+                    // Decorative: VoiceOver would read the symbol's name, the title says it all.
+                    .accessibilityHidden(true)
+            }
 
             VStack(spacing: CassetteSpacing.s) {
                 Text(title)
@@ -42,9 +46,10 @@ struct EmptyStateView: View {
                         .font(.cassetteBody)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                        .frame(maxWidth: 280)
+                        .frame(maxWidth: typeSize.isAccessibilitySize ? nil : 280)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
 
             if let action {
                 Button(action.label, action: action.handler)
@@ -52,7 +57,7 @@ struct EmptyStateView: View {
                     .tint(Color.cassetteAccent)
             }
         }
-        .padding(CassetteSpacing.xxxl)
+        .padding(typeSize.isAccessibilitySize ? CassetteSpacing.l : CassetteSpacing.xxxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

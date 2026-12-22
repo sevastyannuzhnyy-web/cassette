@@ -39,7 +39,7 @@ struct ToastView: View {
                     // С «Вернуть» человек должен узнать песню целиком: до двух строк, а не многоточие.
                     Text(LocalizedStringKey(toast.message))
                         .font(.cassetteCellTitle)
-                        .lineLimit(toast.action == nil ? 1 : (typeSize.isAccessibilitySize ? nil : 2))
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : (toast.action == nil ? 1 : 2))
                     if let subtitle = toast.subtitle {
                         Text(LocalizedStringKey(subtitle))
                             .font(.cassetteCaption)
@@ -153,7 +153,7 @@ struct ToastOverlay: ViewModifier {
     /// while idle would sit under it.
     private var bottomInset: CGFloat {
         #if os(iOS)
-        return miniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin + CassetteSpacing.s : CassetteSpacing.l
+        return miniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin + CassetteSpacing.xxxl : CassetteSpacing.l
         #else
         CassetteMacOSLayout.playerBarReservedHeight + CassetteSpacing.s
         #endif

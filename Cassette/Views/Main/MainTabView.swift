@@ -64,6 +64,10 @@ struct MainTabView: View {
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .bottomAccessory(isEnabled: hasTrack) {
                     MiniPlayerAccessoryView(showingFullPlayer: $showingFullPlayer)
+                        // The glass flips light or dark with the page and the text cannot follow it reliably:
+                        // the text keeps the app's scheme, and this tint keeps it readable on either glass.
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(uiColor: .systemBackground).opacity(0.45), in: Capsule())
                         .environment(\.colorScheme, colorScheme)
                         .cassetteMatchedTransitionSource(id: fullPlayerZoomID, in: playerZoom)
                 }
