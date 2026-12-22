@@ -145,7 +145,8 @@ final class SongFetchModel {
             return
         }
         guard attempts[track.id] == attempt else {   // отменили, пока сервер принимал загрузку
-            if job.state != .ready { _ = try? await client.cancel(job.id) }
+            // Нажали снова: сервер отдал новой попытке эту же загрузку, она уже её.
+            if job.state != .ready, attempts[track.id] == nil { _ = try? await client.cancel(job.id) }
             return
         }
         if job.state == .ready, let song = job.song {

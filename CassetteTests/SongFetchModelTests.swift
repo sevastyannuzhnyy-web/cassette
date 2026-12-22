@@ -230,6 +230,31 @@ private func track() throws -> CatalogTrack {
         await model.pollTasks[t.id]?.value
     }
 
+    @Test("отменил до ответа сервера и нажал снова: та же загрузка на сервере не отменяется")
+    func tapAgainBeforeServerReplies() async throws {
+        let gate = WaveGate()
+        let cancelled = Flag()
+        let transport = WaveStubTransport { req in
+            if req.url?.path.hasSuffix("/cancel") == true { cancelled.set(); return json(job("cancelled")) }
+            if req.httpMethod == "POST" { await gate.pass(); return json(job("queued")) }   // держит только первый
+            return json(job("ready", song: true))
+        }
+        let model = makeModel(transport, played: Played())
+        let t = try track()
+        model.tap(t)
+        let old = model.pollTasks[t.id]
+        await gate.arrived()
+        await model.cancel(t)
+        model.tap(t)
+
+        gate.open()
+        await old?.value
+        await model.pollTasks[t.id]?.value
+
+        #expect(!cancelled.isSet)
+        #expect(model.rows[t.id] == .ready)
+    }
+
     @Test func onlyLastTapPlays() async throws {
         let other = try JSONDecoder().decode(CatalogTrack.self, from: Data(trackJSON.replacingOccurrences(of: #""id":"42""#, with: #""id":"43""#).utf8))
         let transport = WaveStubTransport { req in
