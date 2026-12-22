@@ -276,7 +276,7 @@ struct OnlinePlaylistRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
             }
             Spacer(minLength: 0)
         }
@@ -332,7 +332,7 @@ private struct BestOfPlaylistRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("The best of \(bestOf.artistName)")
                     .font(.cassetteCellTitle)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
             }
             Spacer(minLength: 0)
         }
@@ -409,7 +409,7 @@ private struct OfflinePlaylistRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
             }
             Spacer(minLength: 0)
         }

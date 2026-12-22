@@ -135,7 +135,7 @@ private struct DownloadedContent: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(display.name)
                                             .font(.cassetteCellTitle)
-                                            .lineLimit(1)
+                                            .cassetteTitleLines()
                                         if let artist = display.artist {
                                             Text(artist)
                                                 .font(.cassetteCellSubtitle)
@@ -161,7 +161,7 @@ private struct DownloadedContent: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(PlaylistDisplayName.of(playlist.name))
                                             .font(.cassetteCellTitle)
-                                            .lineLimit(1)
+                                            .cassetteTitleLines()
                                         if !playlist.isComplete {
                                             Text(verbatim: "Не полностью")
                                                 .font(.cassetteCaption)
@@ -195,7 +195,7 @@ private struct DownloadedContent: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(display.name)
                                             .font(.cassetteCellTitle)
-                                            .lineLimit(1)
+                                            .cassetteTitleLines()
                                         if let artist = display.artist {
                                             Text(artist)
                                                 .font(.cassetteCellSubtitle)
@@ -221,7 +221,7 @@ private struct DownloadedContent: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(PlaylistDisplayName.of(playlist.name))
                                             .font(.cassetteCellTitle)
-                                            .lineLimit(1)
+                                            .cassetteTitleLines()
                                         if !playlist.isComplete {
                                             Text(verbatim: "Не полностью")
                                                 .font(.cassetteCaption)

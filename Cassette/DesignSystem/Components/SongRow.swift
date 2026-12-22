@@ -111,7 +111,7 @@ struct SongRow: View {
                     .font(.cassetteCellTitle)
                     #endif
                     .foregroundStyle(isCurrentTrack ? playingAccent : titleColor)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 if showArtist, let artist = song.artist {
                     Text(artist)
                         #if os(macOS)

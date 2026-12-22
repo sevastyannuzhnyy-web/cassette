@@ -98,7 +98,7 @@ private struct CatalogTrackRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
                     .font(.cassetteCellTitle)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 Text(subtitle)
                     .font(.cassetteCaption)
                     .foregroundStyle(row == .failed ? Color.red : Color.secondary)

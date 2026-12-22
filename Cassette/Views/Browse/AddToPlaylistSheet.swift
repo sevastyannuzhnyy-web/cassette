@@ -199,7 +199,7 @@ private struct AddToPlaylistRow: View {
                 Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 Text("\(playlist.songCount) tracks")
                     .font(.cassetteCaption)
                     .foregroundStyle(.secondary)

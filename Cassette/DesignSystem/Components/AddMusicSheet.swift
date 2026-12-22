@@ -218,7 +218,7 @@ private struct AddMusicSongRow: View {
                 CoverArtView(id: song.coverArtId ?? song.id, size: 80, cornerRadius: CassetteCornerRadius.standard)
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(song.title).font(.cassetteCellTitle).lineLimit(1)
+                    Text(song.title).font(.cassetteCellTitle).cassetteTitleLines()
                     if let artist = song.artist {
                         Text(artist).font(.cassetteCellSubtitle).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -585,7 +585,7 @@ private struct AddMusicCoverRow: View {
             CoverArtView(id: coverArtId, size: 80, cornerRadius: CassetteCornerRadius.standard)
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.cassetteCellTitle).lineLimit(1)
+                Text(title).font(.cassetteCellTitle).cassetteTitleLines()
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.cassetteCellSubtitle).foregroundStyle(.secondary).lineLimit(1)
                 }

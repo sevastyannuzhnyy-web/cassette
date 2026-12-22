@@ -85,3 +85,18 @@ extension Font {
     static let cassetteWaveTime = Font.system(.caption, design: .default, weight: .regular).monospacedDigit()
     #endif
 }
+
+// MARK: - List titles
+
+private struct CassetteTitleLines: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+    }
+}
+
+extension View {
+    /// Title of a list row: one line, two at accessibility sizes, where one line cuts names to a few letters.
+    func cassetteTitleLines() -> some View { modifier(CassetteTitleLines()) }
+}

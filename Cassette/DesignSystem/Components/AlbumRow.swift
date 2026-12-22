@@ -25,7 +25,7 @@ struct AlbumRow: View {
                 Text(name)
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 if let artist {
                     Text(artist)
                         .font(.cassetteCellSubtitle)

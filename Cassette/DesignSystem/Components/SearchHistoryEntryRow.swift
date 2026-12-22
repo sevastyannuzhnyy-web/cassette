@@ -51,7 +51,7 @@ struct SearchHistoryEntryRow: View, Equatable {
                 )
             Text(data.displayName)
                 .font(.cassetteCellTitle)
-                .lineLimit(1)
+                .cassetteTitleLines()
             Spacer(minLength: 0)
             Image(systemName: "arrow.up.left")
                 .font(.caption)

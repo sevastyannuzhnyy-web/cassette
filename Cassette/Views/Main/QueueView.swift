@@ -262,7 +262,7 @@ private struct QueueRow: View {
                 Text(WavePicksText.clean(song.title))
                     .font(.cassetteCellTitle)
                     .foregroundStyle(isCurrent ? playingAccent : contentColor)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 let detail = [note, song.artist].compactMap { $0 }.joined(separator: " · ")
                 if !detail.isEmpty {
                     Text(detail)

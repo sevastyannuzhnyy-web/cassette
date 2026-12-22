@@ -27,7 +27,7 @@ struct ArtistRow: View {
                 Text(artist.name)
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 if showAlbumCount, let count = artist.albumCount {
                     Text("\(count) albums")
                         .font(.cassetteCaption)

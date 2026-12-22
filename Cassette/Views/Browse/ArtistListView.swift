@@ -257,7 +257,7 @@ private struct OfflineArtistRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(artist.name)
                     .font(.cassetteCellTitle)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
             }
             Spacer(minLength: 0)
         }

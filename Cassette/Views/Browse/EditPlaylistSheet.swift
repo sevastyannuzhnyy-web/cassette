@@ -206,7 +206,7 @@ struct EditPlaylistSheet: View {
             CoverArtView(id: song.coverArtId ?? song.id, size: 80, cornerRadius: CassetteCornerRadius.standard)
                 .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(song.title).font(.cassetteCellTitle).lineLimit(1)
+                Text(song.title).font(.cassetteCellTitle).cassetteTitleLines()
                 if let artist = song.artist {
                     Text(artist).font(.cassetteCellSubtitle).foregroundStyle(.secondary).lineLimit(1)
                 }
