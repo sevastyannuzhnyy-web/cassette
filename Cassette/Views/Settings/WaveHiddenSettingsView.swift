@@ -78,7 +78,7 @@ struct WaveHiddenListView: View {
             .alert(Text(verbatim: "Не удалось вернуть в волну"), isPresented: $unhideFailed) {
                 Button { } label: { Text(verbatim: "ОК") }
             } message: {
-                Text(verbatim: "Сервер волны не ответил. Попробуй ещё раз.")
+                Text(verbatim: "Сервер волны не ответил")
             }
             #if os(macOS)
             .toolbar {
@@ -89,25 +89,17 @@ struct WaveHiddenListView: View {
             #endif
     }
 
-    /// На Mac меню у ⊘ открывает правый клик, на iPhone долгое нажатие.
-    #if os(macOS)
-    private static let emptyHint: LocalizedStringKey = "Правый клик по ⊘ в плеере волны убирает песню или исполнителя."
-    #else
-    private static let emptyHint: LocalizedStringKey = "Долгое нажатие на ⊘ в плеере волны убирает песню или исполнителя."
-    #endif
-
     @ViewBuilder
     private var content: some View {
         if let list = model.hiddenList {
             if list.count == 0 {
-                EmptyStateView(systemImage: "eye.slash", title: "Пока пусто", subtitle: Self.emptyHint)
+                EmptyStateView(systemImage: "eye.slash", title: "Пока пусто")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 hiddenList(list)
             }
-        } else if case .failed(let message) = model.hiddenListPhase {
+        } else if case .failed = model.hiddenListPhase {
             EmptyStateView(systemImage: "wifi.exclamationmark", title: "Не удалось загрузить",
-                           subtitle: LocalizedStringKey(message),
                            action: .init(label: "Повторить") { Task { await model.loadHiddenList() } })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

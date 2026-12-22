@@ -120,9 +120,9 @@ struct WaveCourseTextTests {
 
     @Test("до включения сервер не ответил: не обещает «после загрузки», которой не будет")
     func blockedBeforeStart() {
-        #expect(WaveCourseText.blocked(WaveScreenData(phase: .idle)) == "Повернуть можно после загрузки")
+        #expect(WaveCourseText.blocked(WaveScreenData(phase: .idle)) == "Загружаю…")
         #expect(WaveCourseText.blocked(WaveScreenData(phase: .idle, prepareFailed: true))
-                == "Повернуть получится, когда сервер ответит")
+                == "Сервер не отвечает")
         #expect(WaveCourseText.blocked(WaveFixtures.start) == nil)
     }
 }

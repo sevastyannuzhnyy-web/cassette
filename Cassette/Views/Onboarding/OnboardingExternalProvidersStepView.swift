@@ -6,7 +6,6 @@
 import SwiftUI
 
 struct OnboardingExternalProvidersStepView: View {
-    let onSkip: () -> Void
     let onContinue: () -> Void
 
     @Environment(\.appContainer) private var container
@@ -80,12 +79,6 @@ struct OnboardingExternalProvidersStepView: View {
                     .multilineTextAlignment(.center)
                     .onboardingEntrance(appeared, delay: 0.05, offset: 24)
 
-                Text("Add a provider to look up albums on Discogs, MusicBrainz, or anywhere you like.")
-                    .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(CassetteColors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(2)
-                    .onboardingEntrance(appeared, delay: 0.1, offset: 24)
             }
             .padding(.horizontal, CassetteSpacing.xxxl)
 
@@ -110,12 +103,8 @@ struct OnboardingExternalProvidersStepView: View {
     @ViewBuilder
     private func providersContent(vm: ExternalProvidersSettingsViewModel) -> some View {
         VStack(spacing: CassetteSpacing.m) {
-            if vm.providers.isEmpty {
-                emptyState
-            } else {
-                ForEach(vm.providers) { provider in
-                    providerRow(provider: provider, vm: vm)
-                }
+            ForEach(vm.providers) { provider in
+                providerRow(provider: provider, vm: vm)
             }
 
             Button {
@@ -137,25 +126,6 @@ struct OnboardingExternalProvidersStepView: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: CassetteSpacing.s) {
-            Text("No providers yet")
-                .font(.system(.callout, design: .rounded, weight: .medium))
-                .foregroundStyle(CassetteColors.textSecondary)
-            Text("Releases open in ListenBrainz by default.")
-                .font(.system(.caption, design: .rounded))
-                .foregroundStyle(CassetteColors.textTertiary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CassetteSpacing.xxl)
-        .padding(.horizontal, CassetteSpacing.l)
-        .background(
-            RoundedRectangle(cornerRadius: CassetteCornerRadius.large)
-                .fill(CassetteColors.backgroundSecondary)
-        )
     }
 
     private func providerRow(provider: ExternalReleaseProvider, vm: ExternalProvidersSettingsViewModel) -> some View {
@@ -189,17 +159,13 @@ struct OnboardingExternalProvidersStepView: View {
     private var bottomBar: some View {
         VStack(spacing: CassetteSpacing.m) {
             Button(action: onContinue) {
-                Text("Done")
+                Text(vm?.providers.isEmpty == false ? "Done" : "Skip")
                     .font(.system(.body, design: .rounded, weight: .semibold))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(CassetteColors.accent)
-
-            Button("Skip", action: onSkip)
-                .font(.subheadline)
-                .foregroundStyle(CassetteColors.textSecondary)
         }
         .padding(.horizontal, CassetteSpacing.xxxl)
         .padding(.top, CassetteSpacing.l)

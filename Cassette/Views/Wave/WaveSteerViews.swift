@@ -19,7 +19,6 @@ struct WaveSay {
     var showsRetry = false
     /// Рядом с «Повторить»: волна молчит, Navidrome отвечает.
     var showsShuffle = false
-    var steps: [String] = []
     var suggestions: [String] = []
     /// Подсказки свои («Недавно»): у чипа значок вставки.
     var suggestsRecent = false
@@ -41,27 +40,22 @@ struct WaveSay {
                            showsRetry: true, showsShuffle: data.canShuffleLibrary)
         }
         if data.isLoading {
-            return WaveSay(label: "Включаю волну", mark: .spinner, key: "loading", steps: ["Загружаю карту и очередь"])
+            return WaveSay(label: "Включаю волну", mark: .spinner, key: "loading")
         }
         if isDragging, let draft = data.draft {
             let near = WaveMapLayout.nearestAlbums(to: draft, in: data.map?.albums ?? [], count: 2)
-            var text = "Отпусти, и волна пойдёт сюда."
+            var text = ""
             var refs: [(range: Range<String.Index>, id: String)] = []
-            if !near.isEmpty {
-                text += " Рядом "
-                for (i, a) in near.enumerated() {
-                    if i > 0 { text += " и " }
-                    let name = "\(a.artist) «\(a.album)»"
-                    let start = text.endIndex
-                    text += name
-                    refs.append((start..<text.endIndex, a.albumId))
-                }
-                text += "."
+            for (i, a) in near.enumerated() {
+                if i > 0 { text += " и " }
+                let start = text.endIndex
+                text += "\(a.artist) «\(a.album)»"
+                refs.append((start..<text.endIndex, a.albumId))
             }
-            return WaveSay(label: "Курс", words: WaveText.words(text, refs: refs), key: "drag")
+            return WaveSay(label: near.isEmpty ? "Курс" : "Рядом", words: WaveText.words(text, refs: refs), key: "drag")
         }
         if data.isAsking {
-            return WaveSay(label: "Claude", mark: .spinner, words: WaveText.words("Думаю, куда повернуть…"), key: "asking")
+            return WaveSay(label: "Claude", mark: .spinner, words: WaveText.words("Думаю…"), key: "asking")
         }
         if suggesting {
             return data.recentAsks.isEmpty
@@ -82,11 +76,7 @@ struct WaveSay {
                 let refs = [(range: text.startIndex..<text.endIndex, id: first.id)]
                 return WaveSay(label: "", words: WaveText.words(text, refs: refs), key: "idle:\(first.id)", quiet: true)
             }
-            // На экране iPhone точки нет: она в листе курса, туда ведёт плашка «Курс».
-            let how = maxLength != nil ? "поверни курс." : "перетащи точку или скажи словами."
-            return WaveSay(label: "С чего начну",
-                           words: WaveText.words("Включу то, что подходит под курс. Хочешь иначе: \(how)"),
-                           key: "idle")
+            return WaveSay(label: "", words: WaveText.words("Подберу под курс"), key: "idle", quiet: true)
         }
         guard let current = data.current else {
             return WaveSay(label: "Волна", words: WaveText.words("Очередь пуста."), key: "empty")
@@ -232,19 +222,6 @@ struct WaveSayView: View {
             // Растёт со шрифтом: на крупном подпись «Например» в 16 pt наезжала на подсказки под ней.
             .frame(height: labelRowHeight)
 
-            if !say.steps.isEmpty {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(say.steps, id: \.self) { step in
-                        HStack(spacing: 9) {
-                            WaveSpinner(size: 14)
-                            Text(verbatim: step)
-                        }
-                    }
-                }
-                .font(.cassetteWaveMeta)
-                .foregroundStyle(WaveColors.label)
-            }
-
             if !say.words.isEmpty {
                 Group {
                     if let maxLines {
@@ -341,28 +318,34 @@ struct WaveNextLine: View {
     }
 }
 
-/// Поле «Скажи словами, что включить». Растёт по тексту до 4 строк, дальше прокрутка внутри;
+/// Поле «Скажи словами». Растёт по тексту до 4 строк, дальше прокрутка внутри;
 /// «Отправить» и «Очистить» прижаты к нижней строке. Enter или ↑ — отправить, Esc — очистить, потом снять фокус.
 struct WaveAskField: View {
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
     let isAsking: Bool
-    let enabled: Bool
+    /// Почему сейчас не спросить (загрузка, сервер молчит); nil — можно.
+    let blocked: String?
     var height: CGFloat = WaveMetrics.askHeight
     let onSubmit: (String) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var placeholder: String {
-        enabled ? "Скажи словами, что включить" : "Повернуть получится, когда сервер ответит"
+        blocked ?? "Скажи словами"
     }
+    private var enabled: Bool { blocked == nil }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: CassetteSpacing.s) {
-            Image(systemName: "bubble.left")
-                .font(.system(size: 17))
-                .foregroundStyle(WaveColors.secondary)
-                .padding(.leading, CassetteSpacing.xs)
-                .frame(height: height)
+            // На крупном шрифте место нужнее подсказке.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "bubble.left")
+                    .font(.system(size: 17))
+                    .foregroundStyle(WaveColors.secondary)
+                    .padding(.leading, CassetteSpacing.xs)
+                    .frame(height: height)
+            }
             // Подсказка своя: системная в поле на несколько строк переносится и раздувает пустое поле.
             // Пустой prompt, иначе iOS рисует метку поля второй подсказкой под своей; имя для VoiceOver
             // задано явно: с пустым prompt поле его теряет.

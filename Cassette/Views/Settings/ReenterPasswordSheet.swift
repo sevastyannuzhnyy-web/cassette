@@ -34,7 +34,7 @@ struct ReenterPasswordSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(Text(verbatim: "Новый пароль"))
+            .navigationTitle(Text(verbatim: "Пароль сменился"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -46,7 +46,7 @@ struct ReenterPasswordSheet: View {
                     if model.phase == .checking {
                         ProgressView()
                     } else {
-                        Button(action: save) { Text(verbatim: "Сохранить") }
+                        Button(action: save) { Text(verbatim: "Войти") }
                             .disabled(!model.canSave)
                     }
                 }
@@ -58,24 +58,21 @@ struct ReenterPasswordSheet: View {
 
     private var intro: String {
         let host = server.flatMap { URL(string: $0.baseURL)?.host } ?? "Сервер"
-        let user = server.map { " для «\($0.username)»" } ?? ""
-        return "Пароль от сервера сменился, введи новый. \(host) больше не принимает сохранённый пароль\(user); пока нового нет, Moozig к серверу не обращается."
+        return [host, server?.username].compactMap { $0 }.joined(separator: " · ")
     }
 
     @ViewBuilder
     private var status: some View {
         switch model.phase {
-        case .editing:
+        case .editing, .checking:
             EmptyView()
-        case .checking:
-            Text(verbatim: "Проверяю пароль…")
         case .wrongPassword:
-            Text(verbatim: "Сервер не принял этот пароль.")
+            Text(verbatim: "Пароль не подошёл")
                 .foregroundStyle(.red)
         case .locked(let until):
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let seconds = max(1, Int(until.timeIntervalSince(context.date).rounded(.up)))
-                Text(verbatim: "Сервер временно закрыл вход после неудачных попыток. Подожди \(seconds) с, попробую сам.")
+                Text(verbatim: "Слишком много попыток. Повторю через \(seconds) с")
                     .monospacedDigit()
             }
         case .failed(let message):

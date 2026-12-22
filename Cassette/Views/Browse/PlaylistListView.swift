@@ -93,32 +93,18 @@ struct PlaylistListView: View {
             if let serverId = container?.serverState.activeServer?.id {
                 OfflinePlaylistContent(serverId: serverId)
             } else {
-                EmptyStateView(
-                    systemImage: "wifi.slash",
-                    title: "You're Offline",
-                    subtitle: "Connect to your server to browse playlists."
-                )
+                EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
             }
         } else if let error = vm.error, vm.playlists.isEmpty {
-            EmptyStateView(
-                systemImage: "exclamationmark.triangle",
-                title: "Unable to Load Playlists",
-                subtitle: LocalizedStringKey(error.displayMessage),
-                action: error.retryAction { Task { await vm.load() } }
-            )
+            EmptyStateView(error: error) { Task { await vm.load() } }
         } else if vm.playlists.isEmpty && vm.bestOfPlaylists.isEmpty {
-            EmptyStateView(
-                systemImage: "list.bullet",
-                title: "No Playlists",
-                subtitle: "Create playlists on your server to see them here."
-            )
+            EmptyStateView(systemImage: "list.bullet", title: "No Playlists")
         } else if vm.isEmptyBecauseFiltered {
             // Distinct from "No Playlists" on purpose: the list is empty because of a choice the
             // user made, possibly on another launch, and saying so is what makes it undoable.
             EmptyStateView(
                 systemImage: "line.3.horizontal.decrease.circle",
                 title: "Nothing To Show",
-                subtitle: "Every playlist is hidden by the current filter.",
                 action: .init(label: "Show All") { clearFilter() }
             )
         } else if gridLayout {
@@ -291,9 +277,6 @@ struct OnlinePlaylistRow: View {
                 Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
                     .lineLimit(1)
-                Text("\(playlist.songCount) tracks")
-                    .font(.cassetteCaption)
-                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -350,9 +333,6 @@ private struct BestOfPlaylistRow: View {
                 Text("The best of \(bestOf.artistName)")
                     .font(.cassetteCellTitle)
                     .lineLimit(1)
-                Text("\(bestOf.songs.count) tracks")
-                    .font(.cassetteCaption)
-                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -378,11 +358,6 @@ private struct BestOfGridCell: View {
                 .font(.cassetteCellTitle)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text("\(bestOf.songs.count) tracks")
-                .font(.cassetteCaption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -405,11 +380,7 @@ private struct OfflinePlaylistContent: View {
 
     var body: some View {
         if playlists.isEmpty {
-            EmptyStateView(
-                systemImage: "wifi.slash",
-                title: "You're Offline",
-                subtitle: "No downloaded playlists available. Download playlists while online to listen offline."
-            )
+            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
         } else {
             List {
                 Section("Downloaded Playlists") {
@@ -439,9 +410,6 @@ private struct OfflinePlaylistRow: View {
                 Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
                     .lineLimit(1)
-                Text("\(playlist.tracksCount) tracks")
-                    .font(.cassetteCaption)
-                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }

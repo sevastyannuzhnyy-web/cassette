@@ -19,9 +19,11 @@ struct FavoritesKeepToggle: View {
         )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Держать Любимое в телефоне")
-                Text(caption)
-                    .font(.cassetteCaption)
-                    .foregroundStyle(.secondary)
+                if !caption.isEmpty {
+                    Text(caption)
+                        .font(.cassetteCaption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .disabled(isTurningOff)

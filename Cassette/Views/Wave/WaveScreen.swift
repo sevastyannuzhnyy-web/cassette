@@ -227,24 +227,14 @@ struct WaveHeadline {
         titleId = "wave"
         showsTail = false
         isNew = false
-        if data.isLoading {
-            artist = "Включаю волну"
-        } else if let first = data.current {
+        if let first = data.current {
             // Предлог держится за следующим словом, дефис в имени («blink-182») строку не рвёт.
             artist = "Начнёт с\u{00A0}" + WaveText.nextLine(first).replacingOccurrences(of: "-", with: "-\u{2060}")
         } else {
             // Ошибку говорит одна строка под шапкой (WaveSay), здесь её не повторяем.
-            artist = "Музыка под курс из твоей библиотеки"
+            artist = "Из твоей библиотеки"
         }
-        let count = data.queue.count
-        meta = count > 0 ? "В очереди \(count) \(Self.songs(count))" : ""
-    }
-
-    static func songs(_ n: Int) -> String {
-        let n10 = n % 10, n100 = n % 100
-        if n10 == 1 && n100 != 11 { return "песня" }
-        if (2...4).contains(n10) && !(12...14).contains(n100) { return "песни" }
-        return "песен"
+        meta = ""
     }
 }
 
@@ -299,7 +289,7 @@ private struct WaveWideLayout: View {
             .frame(minHeight: WaveMetrics.sayHeight, alignment: .top)
             .padding(.top, CassetteSpacing.xl)
             WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
-                         enabled: data.canSteer, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
+                         blocked: WaveCourseText.blocked(data), onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, CassetteSpacing.l)
             if let tune = data.tune {
                 WaveTuneControls(tune: tune, enabled: data.canSteer, accent: accent, horizontal: true,
@@ -451,7 +441,7 @@ struct WaveNowColumn: View {
                 .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
                 if !head.meta.isEmpty || head.isNew {
                     link("Открыть альбом", id: "player-album", action: links.album) {
-                        Text(verbatim: ([head.meta] + (head.isNew ? ["новое, скачано для волны"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(verbatim: ([head.meta] + (head.isNew ? ["новое"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.cassetteWaveMeta)
                             .foregroundStyle(WaveColors.secondary)
                             .lineLimit(1)
@@ -588,7 +578,7 @@ private struct WavePhoneWhy: View {
     /// Один Text: у ViewThatFits каждый вариант должен быть одним видом.
     private var text: Text {
         let text = say.words.isEmpty
-            ? Text(verbatim: say.steps.first ?? say.label).foregroundStyle(WaveColors.label)
+            ? Text(verbatim: say.label).foregroundStyle(WaveColors.label)
             : Text(Self.attributed(say.words)).foregroundStyle(WaveColors.secondary)
         return text.font(.cassetteWaveBody)
     }

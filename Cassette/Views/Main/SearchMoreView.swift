@@ -62,12 +62,7 @@ struct SearchMoreView: View {
     @ViewBuilder
     private func footer(_ viewModel: SearchMoreViewModel) -> some View {
         if let error = viewModel.error {
-            EmptyStateView(
-                systemImage: "exclamationmark.triangle",
-                title: "Search Unavailable",
-                subtitle: LocalizedStringKey(error.localizedDescription),
-                action: error.retryAction { Task { await viewModel.loadNext() } }
-            )
+            EmptyStateView(error: error) { Task { await viewModel.loadNext() } }
             .listRowSeparator(.hidden)
         } else if !viewModel.isComplete {
             ProgressView()

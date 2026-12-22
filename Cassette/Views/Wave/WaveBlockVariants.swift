@@ -46,7 +46,7 @@ enum WaveCourseText {
         if data.canSteer { return nil }
         // До включения сервер не ответил: загрузки не будет, пока он не ответит.
         let down = data.failure != nil || (data.isIdle && data.prepareFailed)
-        return down ? "Повернуть получится, когда сервер ответит" : "Повернуть можно после загрузки"
+        return down ? "Сервер не отвечает" : "Загружаю…"
     }
 
 }

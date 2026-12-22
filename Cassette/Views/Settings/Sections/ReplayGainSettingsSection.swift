@@ -15,7 +15,12 @@ struct ReplayGainSettingsSection: View {
         Section {
             Toggle(isOn: $isPlaybackContinuationEnabled) {
                 Label {
-                    Text("Continue Across Devices")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Continue Across Devices")
+                        Text(verbatim: "Заменит очередь здесь")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 } icon: {
                     SettingsIcon(systemImage: "iphone.and.arrow.forward")
                 }
@@ -101,8 +106,6 @@ struct ReplayGainSettingsSection: View {
             }
         } header: {
             Text("Playback")
-        } footer: {
-            Text("When Moozig opens or becomes active while paused, load the queue, song, and position from the same server account. Playback remains paused until you press Play. This setting applies only to this device.")
         }
     }
 

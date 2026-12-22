@@ -71,22 +71,15 @@ nonisolated enum UserFacingError: LocalizedError, Identifiable, Sendable {
 
     var recoverySuggestion: String? {
         switch self {
-        case .noNetwork: String(localized: "Check your connection and try again.")
-        case .serverUnreachable: String(localized: "Make sure your server is running and reachable.")
         case .authenticationFailed: String(localized: "Verify your credentials in Settings.")
-        case .contentUnavailableOffline: String(localized: "Download this content first, or reconnect to your server.")
-        case .downloadFailed: String(localized: "Check your connection and storage, then try again.")
-        case .playbackFailed: String(localized: "Try again or skip to another track.")
         case .syncFailed: String(localized: "Your changes are saved and will sync when your server is reachable.")
-        case .notSupportedByServer: String(localized: "Not every Subsonic server implements every feature. The rest of your library still works.")
-        case .notFound: nil
         case .notAuthorized: String(localized: "Ask whoever runs the server to check your permissions.")
         case .trialExpired: String(localized: "Contact whoever runs the server.")
         case .incompatibleServer: String(localized: "It may not be a Subsonic server, or it may implement only part of the API.")
-        case .rateLimited: String(localized: "Wait a moment and try again.")
-        case .serverError: String(localized: "Check your server's logs, then try again.")
         case .insecureRedirect: String(localized: "Moozig blocked it. Check your reverse proxy configuration.")
-        case .unexpected: nil
+        // The title and the Retry button already say the rest.
+        case .noNetwork, .serverUnreachable, .downloadFailed, .playbackFailed, .notFound,
+             .rateLimited, .serverError, .unexpected, .contentUnavailableOffline, .notSupportedByServer: nil
         }
     }
 

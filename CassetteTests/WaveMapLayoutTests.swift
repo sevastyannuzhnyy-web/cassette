@@ -298,14 +298,11 @@ import Foundation
     }
 
     @MainActor
-    @Test("Пустая очередь до старта: на iPhone не зовёт перетаскивать точку, которой на экране нет")
-    func idleEmptyHintByPlatform() {
+    @Test("Пустая очередь до старта: одна короткая строка, без инструкций")
+    func idleEmptyHint() {
         let data = WaveScreenData(phase: .idle, map: WaveFixtures.map, state: nil)
-        func text(_ say: WaveSay) -> String { say.words.map { $0.map(\.text).joined() }.joined(separator: " ") }
-        let phone = text(WaveSay.make(data, isDragging: false, suggesting: false, maxLength: 90))
-        let wide = text(WaveSay.make(data, isDragging: false, suggesting: false))
-        #expect(!phone.contains("точку"))
-        #expect(phone.contains("поверни курс"))
-        #expect(wide.contains("перетащи точку"))
+        let say = WaveSay.make(data, isDragging: false, suggesting: false)
+        #expect(say.words.map { $0.map(\.text).joined() }.joined(separator: " ") == "Подберу под курс")
+        #expect(say.quiet && say.label.isEmpty)
     }
 }

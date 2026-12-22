@@ -51,18 +51,9 @@ struct FavoritesView: View {
         if vm.isLoading && isEmpty {
             LoadingStateView()
         } else if let error = vm.error, isEmpty {
-            EmptyStateView(
-                systemImage: "exclamationmark.triangle",
-                title: "Unable to Load Favorites",
-                subtitle: LocalizedStringKey(error.displayMessage),
-                action: error.retryAction { Task { await vm.load() } }
-            )
+            EmptyStateView(error: error) { Task { await vm.load() } }
         } else if isEmpty {
-            EmptyStateView(
-                systemImage: "star",
-                title: "No favorites yet",
-                subtitle: "Songs, albums, and artists you favorite will appear here."
-            )
+            EmptyStateView(systemImage: "star", title: "No favorites yet")
         } else {
             List {
                 songsSection(vm, vm.displaySongs)
@@ -86,7 +77,7 @@ struct FavoritesView: View {
     @ViewBuilder
     private func songsSection(_ vm: FavoritesViewModel, _ songs: [DisplayableSong]) -> some View {
         if !songs.isEmpty {
-            Section("Songs") {
+            Section {
                 // Shuffle / Play / Download, sized exactly as the album and playlist headers:
                 // 44pt Liquid Glass circles either side of the accent Play capsule. Those views
                 // colour their glyphs from the cover's dominant colour; this list has no cover,
@@ -151,6 +142,9 @@ struct FavoritesView: View {
                         onAddToPlaylist: { songToAddToPlaylist = $0 }
                     )
                 }
+            } header: {
+                // Одни песни: экран и так «Любимое».
+                if !vm.isOffline, !(vm.albums.isEmpty && vm.artists.isEmpty) { Text("Songs") }
             }
         }
     }

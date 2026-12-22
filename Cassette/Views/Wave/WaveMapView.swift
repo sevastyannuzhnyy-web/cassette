@@ -45,7 +45,7 @@ struct WaveMapView: View {
     let accent: Color
     /// Трек, названный в тексте под картой, на который навели: его обложка подсвечивается.
     var highlightTrackId: String?
-    /// Тяга точки: экран показывает «Отпусти, и волна пойдёт сюда».
+    /// Тяга точки: экран показывает, что рядом.
     @Binding var isDragging: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -475,7 +475,7 @@ struct WaveMapView: View {
     }
 
     private func helpText(_ dir: WaveNudge, enabled: Bool) -> String {
-        if data.failure != nil { return "Повернуть получится, когда сервер ответит" }
+        if data.failure != nil { return "Сервер не отвечает" }
         if !enabled, data.canSteer { return "Дальше некуда" }
         switch dir {
         case .up: return "Энергичнее (⌥↑)"

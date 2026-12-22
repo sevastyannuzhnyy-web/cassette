@@ -10,6 +10,8 @@ import SwiftSonic
 /// (Subsonic rarely provides artist artwork, so a generic placeholder is the baseline).
 struct ArtistRow: View {
     let artist: ArtistID3
+    /// Число нужно, только когда список по нему и отсортирован.
+    var showAlbumCount = false
 
     var body: some View {
         HStack(spacing: CassetteSpacing.m) {
@@ -26,7 +28,7 @@ struct ArtistRow: View {
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                if let count = artist.albumCount {
+                if showAlbumCount, let count = artist.albumCount {
                     Text("\(count) albums")
                         .font(.cassetteCaption)
                         .foregroundStyle(.secondary)

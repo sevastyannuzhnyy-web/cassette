@@ -194,7 +194,7 @@ struct FullPlayerView: View {
             VStack(spacing: CassetteSpacing.l) {
                 if showingQueue {
                     queuePills(playerState)
-                    upNextHeader(playerState)
+                    upNextHeader
                     InlineQueueList(
                         playerState: playerState,
                         contentColor: vm.contentColor,
@@ -202,7 +202,6 @@ struct FullPlayerView: View {
                         loadArtwork: true
                     )
                     .environment(\.colorScheme, vm.isLightBackground ? .light : .dark)
-                    queueStatusLine(playerState)
                 } else if showLyrics, let lyricsViewModel {
                     LyricsView(viewModel: lyricsViewModel)
                         .frame(maxHeight: .infinity)
@@ -508,7 +507,7 @@ struct FullPlayerView: View {
                 .padding(.horizontal, CassetteSpacing.l)
                 .padding(.vertical, CassetteSpacing.m)
 
-            upNextHeader(playerState)
+            upNextHeader
                 .padding(.horizontal, CassetteSpacing.l)
                 .padding(.bottom, CassetteSpacing.xs)
 
@@ -523,10 +522,6 @@ struct FullPlayerView: View {
             // cover's luminance so it stays legible in lockstep with the row text on every cover.
             .environment(\.colorScheme, vm.isLightBackground ? .light : .dark)
             .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
-
-            queueStatusLine(playerState)
-                .padding(.horizontal, CassetteSpacing.l)
-                .padding(.vertical, CassetteSpacing.s)
         }
     }
     #endif
@@ -644,7 +639,7 @@ struct FullPlayerView: View {
                 .padding(.horizontal, CassetteSpacing.l)
                 .padding(.vertical, CassetteSpacing.m)
 
-            upNextHeader(playerState)
+            upNextHeader
                 .padding(.horizontal, CassetteSpacing.l)
                 .padding(.bottom, CassetteSpacing.xs)
 
@@ -661,10 +656,6 @@ struct FullPlayerView: View {
             // light grip — so the grip stays legible in lockstep with the row text on every cover.
             .environment(\.colorScheme, vm.isLightBackground ? .light : .dark)
             .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
-
-            queueStatusLine(playerState)
-                .padding(.horizontal, CassetteSpacing.l)
-                .padding(.vertical, CassetteSpacing.s)
         }
     }
 
@@ -692,16 +683,18 @@ struct FullPlayerView: View {
                 Task { await container?.playerService.toggleShuffle() }
             }
             queuePill(systemImage: playerState.repeatMode.systemImage, isActive: playerState.repeatMode != .off,
-                      label: "Repeat") {
+                      label: "Repeat",
+                      value: playerState.repeatMode == .one ? "одна песня" : playerState.repeatMode == .off ? "выключен" : "всё") {
                 Task { await container?.playerService.setRepeatMode(playerState.repeatMode.next) }
             }
-            queuePill(systemImage: "waveform", isActive: playerState.continuesWithWave, label: "Потом волна") {
+            queuePill(systemImage: "waveform", isActive: playerState.continuesWithWave, label: "Потом волна",
+                      value: playerState.continuesWithWave ? "включено" : "выключено") {
                 Task { await container?.playerService.setContinuesWithWave(!playerState.continuesWithWave) }
             }
         }
     }
 
-    private func queuePill(systemImage: String, isActive: Bool, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func queuePill(systemImage: String, isActive: Bool, label: LocalizedStringKey, value: String = "", action: @escaping () -> Void) -> some View {
         // Active = a fixed deep-vermilion chip (#B92F08, light accentForeground) with a white glyph: white keeps
         // ~6:1 on it, while the scheme-adaptive accent drops below 4.5:1. Constant brand state signal, not
         // tinted by the artwork. Inactive stays adaptive.
@@ -723,38 +716,14 @@ struct FullPlayerView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: value))
     }
 
-    private func upNextHeader(_ playerState: PlayerState) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Up Next")
-                .font(.cassetteSectionTitle)
-                .foregroundStyle(vm.contentColor)
-            if let album = playerState.currentTrack?.albumName, !album.isEmpty {
-                Text(album)
-                    .font(.cassetteCaption)
-                    .foregroundStyle(vm.secondaryContentColor)
-                    .lineLimit(1)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func queueStatusLine(_ playerState: PlayerState) -> some View {
-        let upNextCount = max(playerState.queue.count - playerState.currentIndex - 1, 0)
-        var bits: [String] = ["\(upNextCount) up next"]
-        if playerState.repeatMode == .all {
-            bits.append("Repeating all")
-        } else if playerState.repeatMode == .one {
-            bits.append("Repeating one")
-        }
-        if playerState.isShuffled { bits.append("Shuffled") }
-        if playerState.continuesWithWave, playerState.repeatMode == .off { bits.append("Потом волна") }
-        return Text(bits.joined(separator: " · "))
-            .font(.cassetteCaption)
-            .foregroundStyle(vm.secondaryContentColor)
+    private var upNextHeader: some View {
+        Text("Up Next")
+            .font(.cassetteSectionTitle)
+            .foregroundStyle(vm.contentColor)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .lineLimit(1)
     }
 
     /// Scrubber + transport + volume + bottom toolbar — one instance anchored across both surfaces, so

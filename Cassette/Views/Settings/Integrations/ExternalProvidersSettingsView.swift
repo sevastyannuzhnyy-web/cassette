@@ -115,8 +115,6 @@ struct ExternalProvidersSettingsView: View {
                 } icon: {
                     Image(systemName: "arrow.up.right.square").accessibilityHidden(true)
                 }
-            } description: {
-                Text("Add a custom search provider to open releases in your service of choice. Without a provider, releases fall back to ListenBrainz.")
             } actions: {
                 Button("Add Provider") { showingAdd = true }
                     .buttonStyle(.borderedProminent)
@@ -147,8 +145,6 @@ struct ExternalProvidersSettingsView: View {
                     .onDelete { indexSet in
                         for i in indexSet { vm.delete(vm.providers[i]) }
                     }
-                } footer: {
-                    Text("URL template must contain %s — replaced by \"Artist Album\" when opening a release.")
                 }
 
                 Section {

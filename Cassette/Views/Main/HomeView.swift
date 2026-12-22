@@ -192,22 +192,13 @@ struct HomeView: View {
             }
             if let vm = viewModel {
                 if vm.isLoading && vm.recentAlbums.isEmpty && vm.recentlyPlayed.isEmpty && vm.mostPlayed.isEmpty {
-                    ProgressView("Loading your library...")
+                    ProgressView()
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
                 } else if let error = vm.error, vm.recentAlbums.isEmpty {
-                    EmptyStateView(
-                        systemImage: "exclamationmark.triangle",
-                        title: "Unable to Load",
-                        subtitle: LocalizedStringKey(error.displayMessage),
-                        action: error.retryAction { Task { await vm.load() } }
-                    )
+                    EmptyStateView(error: error) { Task { await vm.load() } }
                 } else if !vm.isLoading && vm.recentAlbums.isEmpty && vm.recentlyPlayed.isEmpty && vm.mostPlayed.isEmpty {
-                    EmptyStateView(
-                        systemImage: "music.note.list",
-                        title: "No music yet",
-                        subtitle: "Add some music to your server to get started"
-                    )
+                    EmptyStateView(systemImage: "music.note.list", title: "No music yet")
                 } else {
                     VStack(alignment: .leading, spacing: 32) {
                         if !vm.recentAlbums.isEmpty {
@@ -254,13 +245,8 @@ struct HomeView: View {
                 Image(systemName: isSmartShuffleActive ? "sparkles" : "shuffle.circle.fill")
                     .font(.title2)
                     .foregroundStyle(Color.cassetteAccent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(isSmartShuffleActive ? "Exit Smart Shuffle" : "Smart Shuffle")
-                        .font(.cassetteCellTitle)
-                    Text("A random mix from your library")
-                        .font(.cassetteCaption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(isSmartShuffleActive ? "Exit Smart Shuffle" : "Smart Shuffle")
+                    .font(.cassetteCellTitle)
                 Spacer(minLength: 0)
                 Image(systemName: isSmartShuffleActive ? "stop.fill" : "play.fill")
                     .font(.system(size: 13, weight: .semibold))
@@ -371,12 +357,7 @@ struct HomeView: View {
     private var recentlySection: some View {
         if isOnline {
             if let vm = viewModel, let error = vm.error, vm.recentAlbums.isEmpty, !vm.isLoading {
-                EmptyStateView(
-                    systemImage: "exclamationmark.triangle",
-                    title: "Главная не загрузилась",
-                    subtitle: LocalizedStringKey(error.displayMessage),
-                    action: error.retryAction { Task { await reload() } }
-                )
+                EmptyStateView(error: error) { Task { await reload() } }
             } else if let vm = viewModel, !vm.recentAlbums.isEmpty || vm.isLoading {
                 VStack(alignment: .leading, spacing: CassetteSpacing.m) {
                     Text(verbatim: "Недавно добавленные")
@@ -402,11 +383,7 @@ struct HomeView: View {
                 Text(verbatim: "Недавно загруженные")
                     .font(.cassetteHomeSectionTitle)
                 if recentDownloadedItems.isEmpty {
-                    EmptyStateView(
-                        systemImage: "arrow.down.circle",
-                        title: "Загрузок пока нет",
-                        subtitle: "Здесь появятся альбомы и плейлисты, которые ты скачаешь"
-                    )
+                    EmptyStateView(systemImage: "arrow.down.circle", title: "Загрузок пока нет")
                 } else {
                     LazyVGrid(columns: recentColumns, spacing: CassetteSpacing.m) {
                         ForEach(recentDownloadedItems) { item in

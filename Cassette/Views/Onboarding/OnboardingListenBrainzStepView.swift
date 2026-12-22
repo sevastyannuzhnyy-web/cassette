@@ -6,7 +6,6 @@
 import SwiftUI
 
 struct OnboardingListenBrainzStepView: View {
-    let onSkip: () -> Void
     let onContinue: () -> Void
 
     @Environment(\.appContainer) private var container
@@ -45,8 +44,6 @@ struct OnboardingListenBrainzStepView: View {
                 Button("Disconnect", role: .destructive) { Task { await vm.resetCredentials() } }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your username will be removed. You can reconnect anytime.")
         }
         // The view model is built before the first frame, so the step opens on its form rather
         // than on a spinner the form then replaces.
@@ -80,12 +77,6 @@ struct OnboardingListenBrainzStepView: View {
                     .multilineTextAlignment(.center)
                     .onboardingEntrance(appeared, delay: 0.05, offset: 24)
 
-                Text("Connect your ListenBrainz account to log your plays and discover your listening stats.")
-                    .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(CassetteColors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(2)
-                    .onboardingEntrance(appeared, delay: 0.1, offset: 24)
             }
             .padding(.horizontal, CassetteSpacing.xxxl)
 
@@ -175,14 +166,9 @@ struct OnboardingListenBrainzStepView: View {
     private func connectedCard(vm: ListenBrainzSettingsViewModel, username: String) -> some View {
         VStack(spacing: CassetteSpacing.m) {
             HStack {
-                VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
-                    Text("Connected as")
-                        .font(.system(.caption, design: .rounded))
-                        .foregroundStyle(CassetteColors.textSecondary)
-                    Text(username)
-                        .font(.system(.callout, design: .rounded, weight: .semibold))
-                        .foregroundStyle(CassetteColors.textPrimary)
-                }
+                Text(username)
+                    .font(.system(.callout, design: .rounded, weight: .semibold))
+                    .foregroundStyle(CassetteColors.textPrimary)
                 Spacer()
                 HStack(spacing: CassetteSpacing.xs) {
                     Circle()
@@ -216,17 +202,13 @@ struct OnboardingListenBrainzStepView: View {
     private var bottomBar: some View {
         VStack(spacing: CassetteSpacing.m) {
             Button(action: onContinue) {
-                Text(vm?.snapshot.isEnabled == true ? "Continue" : "Set Up Later")
+                Text(vm?.snapshot.isEnabled == true ? "Continue" : "Skip")
                     .font(.system(.body, design: .rounded, weight: .semibold))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(CassetteColors.accent)
-
-            Button("Skip", action: onSkip)
-                .font(.subheadline)
-                .foregroundStyle(CassetteColors.textSecondary)
         }
         .padding(.horizontal, CassetteSpacing.xxxl)
         .padding(.top, CassetteSpacing.l)

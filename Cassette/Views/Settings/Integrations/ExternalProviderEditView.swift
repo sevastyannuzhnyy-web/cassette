@@ -112,7 +112,7 @@ struct ExternalProviderEditView: View {
             } header: {
                 Text("URL Template")
             } footer: {
-                Text("Use %s as a placeholder — replaced by \"Artist Album\" when opening a release.")
+                Text("%s becomes \"Artist Album\"")
             }
 
             if case .edit = mode, onDelete != nil {
@@ -155,8 +155,6 @@ struct ExternalProviderEditView: View {
                 dismiss()
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This action cannot be undone.")
         }
     }
 }

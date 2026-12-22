@@ -49,17 +49,11 @@ struct ListenBrainzSettingsView: View {
 
     private func aboutSection() -> some View {
         Section {
-            Text("ListenBrainz is an open-source music scrobbling and recommendation service by the MetaBrainz Foundation. Moozig can submit your listening history and surface personalized fresh releases and similar artists.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
             Button("Visit ListenBrainz →") {
                 ExternalLinkOpener.open(CassetteURLs.listenBrainz)
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.accentColor)
-            .font(.footnote)
-        } header: {
-            Text("About ListenBrainz")
         }
     }
 
@@ -115,8 +109,6 @@ struct ListenBrainzSettingsView: View {
         } footer: {
             if let error = vm.usernameInputValidationError {
                 Text(error).foregroundStyle(.red)
-            } else {
-                Text("Enter your ListenBrainz username to enable music recommendations.")
             }
         }
     }
@@ -170,8 +162,6 @@ struct ListenBrainzSettingsView: View {
         .alert("Forget ListenBrainz Account?", isPresented: $showForgetAlert) {
             Button("Forget", role: .destructive) { Task { await vm.resetCredentials() } }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your username will be removed. You can reconnect anytime.")
         }
     }
 
@@ -209,8 +199,6 @@ struct ListenBrainzSettingsView: View {
         .alert("Forget ListenBrainz Account?", isPresented: $showForgetAlert) {
             Button("Forget", role: .destructive) { Task { await vm.resetCredentials() } }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your username will be removed. You can reconnect anytime.")
         }
     }
 
@@ -228,7 +216,7 @@ struct ListenBrainzSettingsView: View {
         } header: {
             Text("Scrobbling")
         } footer: {
-            Text("If your server already relays listens to ListenBrainz, leave this disabled to avoid duplicate scrobbles.")
+            Text("Leave off if your server already scrobbles: listens would double.")
         }
     }
 
@@ -280,7 +268,7 @@ struct ListenBrainzSettingsView: View {
         } header: {
             Text("Token")
         } footer: {
-            Text("Find your user token at listenbrainz.org → Profile → Music Services & API.")
+            Text("listenbrainz.org → Profile → Music Services & API")
         }
     }
 
@@ -310,8 +298,6 @@ struct ListenBrainzSettingsView: View {
         .alert("Forget Scrobbling Credentials?", isPresented: $showForgetScrobblingAlert) {
             Button("Forget", role: .destructive) { Task { await vm.resetScrobblingToken() } }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your token will be removed and scrobbling disabled. You can reconnect anytime.")
         }
     }
 

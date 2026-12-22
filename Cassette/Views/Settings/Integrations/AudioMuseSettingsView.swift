@@ -59,22 +59,7 @@ struct AudioMuseSettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            Text("AudioMuse-AI analyses how your music actually sounds, which lets Moozig build a playlist for a mood rather than for a tag.")
-                .font(.cassetteCaption)
-                .foregroundStyle(.secondary)
-            // Said up front, because the moods appear whether or not the user connects anything, and
-            // somebody seeing them without AudioMuse deserves to know they are on the weaker path.
-            Text("Without it, mood playlists still work, built from your library's genre, BPM and mood tags. The match is rougher.")
-                .font(.cassetteCaption)
-                .foregroundStyle(.secondary)
-            // Pre-empts a common confusion: Instant Mix looks like it should use this connection but
-            // does not. It goes through the server's own AudioMuse plugin (getSimilarSongs), so it
-            // works — and is unaffected by whether this is connected.
-            Text("This connection is only for mood playlists. Instant Mix and similar-song features use your server's own AudioMuse plugin, separately.")
-                .font(.cassetteCaption)
-                .foregroundStyle(.secondary)
             Link("Learn about AudioMuse-AI →", destination: URL(string: "https://github.com/NeptuneHub/AudioMuse-AI")!)
-                .font(.cassetteCaption)
         }
     }
 
@@ -120,10 +105,6 @@ struct AudioMuseSettingsView: View {
             }
         } header: {
             Text("Server")
-        } footer: {
-            // The token is genuinely optional: an instance started with AUTH_ENABLED=false accepts
-            // unauthenticated requests, and saying so saves the user hunting for a token they have not got.
-            Text("Leave the token empty if your AudioMuse instance runs without authentication.")
         }
     }
 
@@ -149,16 +130,12 @@ struct AudioMuseSettingsView: View {
             if isConnected {
                 Button("Disconnect", role: .destructive) { showDisconnectAlert = true }
             }
-        } footer: {
-            // Not "every Wednesday": iOS decides when background work runs, so the honest promise is
-            // the weekday it targets plus the fact that opening the app catches up.
-            Text("Mood playlists refresh once a week, from Wednesday onwards, the next time you open Moozig.")
         }
         .alert("Disconnect AudioMuse?", isPresented: $showDisconnectAlert) {
             Button("Disconnect", role: .destructive) { Task { await disconnect() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The mood playlists already on your server are left untouched. They will keep updating from your library tags instead.")
+            Text("Playlists will stay.")
         }
     }
 

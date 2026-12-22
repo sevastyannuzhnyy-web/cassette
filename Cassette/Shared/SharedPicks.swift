@@ -58,7 +58,7 @@ nonisolated struct SharedPicks: Codable, Hashable, Sendable {
 
     // MARK: - Время
 
-    /// «Вторник, день»: те же части суток, что у `WavePicksText.moment` (его в виджете нет, сверяет тест).
+    /// «Вторник, день».
     static func moment(_ date: Date, calendar: Calendar = .current) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "ru_RU")

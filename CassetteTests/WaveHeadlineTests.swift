@@ -41,7 +41,7 @@ struct WaveHeadlineTests {
         let head = WaveHeadline(data)
         #expect(data.current?.id == queue[1].id)
         #expect(head.artist == "Начнёт с\u{00A0}" + WaveText.nextLine(queue[1]).replacingOccurrences(of: "-", with: "-\u{2060}"))
-        #expect(head.meta == "В очереди \(queue.count - 1) \(WaveHeadline.songs(queue.count - 1))")
+        #expect(head.meta == "")
         #expect(!data.upNext.contains { $0.id == disliked.id })
     }
 

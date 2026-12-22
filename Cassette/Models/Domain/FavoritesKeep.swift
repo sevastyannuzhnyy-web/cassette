@@ -68,15 +68,15 @@ nonisolated enum FavoritesKeep {
 
     // MARK: - Подписи
 
-    /// «412 песен, около 3,1 ГБ».
+    /// «412 песен · 3,1 ГБ».
     static func caption(songs: Int, bytes: Int64) -> String {
-        guard songs > 0 else { return "В Любимом пока нет песен" }
-        return "\(songsText(songs)), около \(sizeText(bytes))"
+        guard songs > 0 else { return "Пока пусто" }
+        return "\(songsText(songs)) · \(sizeText(bytes))"
     }
 
-    /// Подпись переключателя: размер, как только список звёзд известен (и до включения), иначе без цифр.
+    /// Подпись переключателя: размер, как только список звёзд известен (и до включения), иначе пусто.
     static func toggleCaption(knowsStarred: Bool, songs: Int, bytes: Int64) -> String {
-        knowsStarred ? caption(songs: songs, bytes: bytes) : "Скачает всё Любимое и новые лайки"
+        knowsStarred ? caption(songs: songs, bytes: bytes) : ""
     }
 
     /// «Удалить 412 песен из телефона?»

@@ -63,7 +63,7 @@ struct ServerFormView: View {
     @ViewBuilder
     private var httpWarning: some View {
         if viewModel.isHTTP {
-            Label("Unencrypted connection — make sure you are on a trusted network.", systemImage: "exclamationmark.triangle")
+            Label("Unencrypted connection", systemImage: "exclamationmark.triangle")
                 .font(.footnote)
                 .foregroundStyle(.orange)
         }
@@ -102,9 +102,6 @@ struct ServerFormView: View {
                     Label("Add Header", systemImage: "plus")
                 }
             }
-        } footer: {
-            Text("Optional headers sent with every request — useful for Cloudflare Access or other reverse-proxy authentication.")
-                .font(.footnote)
         }
     }
 

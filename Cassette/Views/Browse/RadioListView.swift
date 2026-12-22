@@ -21,18 +21,9 @@ struct RadioListView: View {
                 // Mapped rather than shown raw: localizedDescription on a transport error is
                 // written for a developer, and it can't say whether retrying is worth offering.
                 let userError = UserFacingError.from(error)
-                EmptyStateView(
-                    systemImage: "exclamationmark.triangle",
-                    title: "Unable to Load Radios",
-                    subtitle: LocalizedStringKey(userError.displayMessage),
-                    action: userError.retryAction { Task { await load(forceRefresh: true) } }
-                )
+                EmptyStateView(error: userError) { Task { await load(forceRefresh: true) } }
             } else if stations.isEmpty {
-                EmptyStateView(
-                    systemImage: "antenna.radiowaves.left.and.right",
-                    title: "No Radio Stations",
-                    subtitle: "No internet radio stations are configured on this server."
-                )
+                EmptyStateView(systemImage: "antenna.radiowaves.left.and.right", title: "No Radio Stations")
             } else {
                 List(stations, id: \.id) { station in
                     Button {

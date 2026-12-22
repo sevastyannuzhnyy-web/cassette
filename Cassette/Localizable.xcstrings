@@ -363,25 +363,25 @@
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Включу %lld песни следующими, потом вернусь к волне"
+                  "value" : "%lld песни следующими, потом волна"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Включу %lld песен следующими, потом вернусь к волне"
+                  "value" : "%lld песен следующими, потом волна"
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Включу %lld песню следующей, потом вернусь к волне"
+                  "value" : "%lld песня следующей, потом волна"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Включу %lld песни следующими, потом вернусь к волне"
+                  "value" : "%lld песни следующими, потом волна"
                 }
               }
             }
@@ -416,40 +416,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld песни"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld tracks%@" : {
-      "localizations" : {
-        "ru" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld песни%@"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld песен%@"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld песня%@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld песни%@"
                 }
               }
             }
@@ -513,17 +479,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ошибка сети. Проверь подключение и попробуй ещё раз."
-          }
-        }
-      }
-    },
-    "A random mix from your library" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Случайный микс из медиатеки"
+            "value" : "Ошибка сети"
           }
         }
       }
@@ -544,16 +500,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "О приложении"
-          }
-        }
-      }
-    },
-    "About ListenBrainz" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "О ListenBrainz"
           }
         }
       }
@@ -628,26 +574,6 @@
         }
       }
     },
-    "Add a custom search provider to open releases in your service of choice. Without a provider, releases fall back to ListenBrainz." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавь свой сервис поиска, чтобы открывать релизы там, где удобно. Без него релизы открываются в ListenBrainz."
-          }
-        }
-      }
-    },
-    "Add a provider to look up albums on Discogs, MusicBrainz, or anywhere you like." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавь сервис, чтобы искать альбомы в Discogs, MusicBrainz или где угодно."
-          }
-        }
-      }
-    },
     "Add all (%lld)" : {
       "localizations" : {
         "ru" : {
@@ -664,16 +590,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавить все песни (%lld)"
-          }
-        }
-      }
-    },
-    "Add some music to your server to get started" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавь музыку на сервер, и она появится здесь"
           }
         }
       }
@@ -798,16 +714,6 @@
         }
       }
     },
-    "Albums and playlists you download will be available here, even offline." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скачанные альбомы и плейлисты будут здесь, даже без сети."
-          }
-        }
-      }
-    },
     "All Libraries" : {
       "localizations" : {
         "ru" : {
@@ -828,16 +734,6 @@
         }
       }
     },
-    "Allow caching when not on Wi‑Fi" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Кэшировать без Wi‑Fi"
-          }
-        }
-      }
-    },
     "Already in Playlist" : {
       "localizations" : {
         "ru" : {
@@ -854,16 +750,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Что-то пошло не так."
-          }
-        }
-      }
-    },
-    "App" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Приложение"
           }
         }
       }
@@ -943,7 +829,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AudioMuse нашёл песни, но в медиатеке их нет. Он анализирует ту же коллекцию?"
+            "value" : "AudioMuse нашёл песни не из этой медиатеки"
           }
         }
       }
@@ -953,17 +839,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AudioMuse ещё не проанализировал медиатеку. Запусти анализ и попробуй снова."
-          }
-        }
-      }
-    },
-    "AudioMuse-AI analyses how your music actually sounds, which lets Moozig build a playlist for a mood rather than for a tag." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AudioMuse-AI слушает, как звучит музыка, и Moozig собирает плейлист под настроение, а не по тегам."
+            "value" : "Сначала запусти анализ в AudioMuse"
           }
         }
       }
@@ -1088,16 +964,6 @@
         }
       }
     },
-    "Cached tracks let recently-played music load instantly without re-fetching from the server. Cache is automatic, sliding window — the oldest track is replaced when the limit is reached." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Кэш держит недавно игравшие песни, и они включаются сразу, без загрузки с сервера. Работает сам: когда место кончается, самая старая песня уступает новой."
-          }
-        }
-      }
-    },
     "Cancel" : {
       "localizations" : {
         "ru" : {
@@ -1168,26 +1034,6 @@
         }
       }
     },
-    "Moozig is free, forever." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moozig бесплатен навсегда."
-          }
-        }
-      }
-    },
-    "Moozig uses your system appearance setting. Per-app theme override is planned for a future release." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moozig следует оформлению системы. Своя тема для приложения появится позже."
-          }
-        }
-      }
-    },
     "Certificate Error" : {
       "localizations" : {
         "ru" : {
@@ -1204,36 +1050,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверь формат (например, https://music.example.com)."
-          }
-        }
-      }
-    },
-    "Check your connection and storage, then try again." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверь подключение и свободное место и попробуй снова."
-          }
-        }
-      }
-    },
-    "Check your connection and try again." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверь подключение и попробуй снова."
-          }
-        }
-      }
-    },
-    "Check your server's logs, then try again." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Посмотри логи сервера и попробуй снова."
           }
         }
       }
@@ -1383,67 +1199,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Подключи ListenBrainz в настройках, чтобы видеть новинки по твоей истории прослушиваний."
-          }
-        }
-      }
-    },
-    "Connect to a server to manage downloads." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключись к серверу, чтобы управлять загрузками."
-          }
-        }
-      }
-    },
-    "Connect to your server to browse albums." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключись к серверу, чтобы смотреть альбомы."
-          }
-        }
-      }
-    },
-    "Connect to your server to browse all songs." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключись к серверу, чтобы смотреть все песни."
-          }
-        }
-      }
-    },
-    "Connect to your server to browse artists." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключись к серверу, чтобы смотреть исполнителей."
-          }
-        }
-      }
-    },
-    "Connect to your server to browse playlists." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключись к серверу, чтобы смотреть плейлисты."
-          }
-        }
-      }
-    },
-    "Connect your ListenBrainz account to log your plays and discover your listening stats." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключи ListenBrainz, чтобы записывать прослушивания и смотреть статистику."
+            "value" : "Подключи ListenBrainz"
           }
         }
       }
@@ -1497,7 +1253,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Подключено, но поиск ничего не нашёл. Звуковой анализ уже запускали?"
+            "value" : "Подключено, но песен не нашлось"
           }
         }
       }
@@ -1755,16 +1511,6 @@
         }
       }
     },
-    "Create playlists on your server to see them here." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Создай плейлисты на сервере, и они появятся здесь."
-          }
-        }
-      }
-    },
     "Creating public link…" : {
       "localizations" : {
         "ru" : {
@@ -1840,7 +1586,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Адрес не найден в DNS или нет доступа к локальной сети."
+            "value" : "Адрес не найден или закрыт доступ к локальной сети"
           }
         }
       }
@@ -2159,16 +1905,6 @@
         }
       }
     },
-    "Download this content first, or reconnect to your server." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сначала скачай это или снова подключись к серверу."
-          }
-        }
-      }
-    },
     "Downloaded Albums" : {
       "localizations" : {
         "ru" : {
@@ -2195,29 +1931,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скачанные плейлисты"
-          }
-        }
-      }
-    },
-    "Downloaded tracks are stored permanently and available offline." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скачанные песни хранятся на устройстве и играют без сети."
-          }
-        }
-      }
-    },
-    "Downloaded tracks are stored permanently and available offline. Format sets the quality new downloads are fetched at." : {
-      "comment" : "A description of the downloads section.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скачанные песни хранятся на устройстве и играют без сети. Формат задаёт качество новых загрузок."
           }
         }
       }
@@ -2366,32 +2079,12 @@
         }
       }
     },
-    "Enter your ListenBrainz username to enable music recommendations." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Введи логин ListenBrainz, чтобы получать рекомендации."
-          }
-        }
-      }
-    },
     "Error code %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Код ошибки %@"
-          }
-        }
-      }
-    },
-    "Every playlist is hidden by the current filter." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Фильтр скрыл все плейлисты."
           }
         }
       }
@@ -2558,26 +2251,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Найти в медиатеке"
-          }
-        }
-      }
-    },
-    "Find songs, albums, artists, and playlists from your server." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ищи песни, альбомы, исполнителей и плейлисты на сервере."
-          }
-        }
-      }
-    },
-    "Find your user token at listenbrainz.org → Profile → Music Services & API." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Токен есть на listenbrainz.org → Profile → Music Services & API."
           }
         }
       }
@@ -2792,16 +2465,6 @@
         }
       }
     },
-    "If your server already relays listens to ListenBrainz, leave this disabled to avoid duplicate scrobbles." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если сервер сам отправляет прослушивания в ListenBrainz, оставь выключенным, чтобы они не дублировались."
-          }
-        }
-      }
-    },
     "Incorrect username or password." : {
       "localizations" : {
         "ru" : {
@@ -2887,7 +2550,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Возможно, это не сервер Subsonic или он поддерживает только часть API."
+            "value" : "Возможно, это не сервер Subsonic."
           }
         }
       }
@@ -2908,16 +2571,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Продолжить"
-          }
-        }
-      }
-    },
-    "Keep your recent tracks ready instantly,\neven on a slow connection." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Недавние песни включаются сразу,\nдаже при медленной сети."
           }
         }
       }
@@ -2968,16 +2621,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Об AudioMuse-AI →"
-          }
-        }
-      }
-    },
-    "Leave the token empty if your AudioMuse instance runs without authentication." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Оставь токен пустым, если AudioMuse работает без входа."
           }
         }
       }
@@ -3072,16 +2715,6 @@
         }
       }
     },
-    "ListenBrainz is an open-source music scrobbling and recommendation service by the MetaBrainz Foundation. Moozig can submit your listening history and surface personalized fresh releases and similar artists." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ListenBrainz: открытый сервис скробблинга и рекомендаций от MetaBrainz Foundation. Moozig может отправлять туда историю прослушиваний и показывать новинки и похожих исполнителей под тебя."
-          }
-        }
-      }
-    },
     "ListenBrainz username" : {
       "localizations" : {
         "ru" : {
@@ -3108,16 +2741,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Загружаю песни…"
-          }
-        }
-      }
-    },
-    "Loading your library..." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Загружаю медиатеку…"
           }
         }
       }
@@ -3188,16 +2811,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Для тебя"
-          }
-        }
-      }
-    },
-    "Make sure your server is running and reachable." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверь, что сервер запущен и доступен."
           }
         }
       }
@@ -3283,16 +2896,6 @@
         }
       }
     },
-    "Mood playlists refresh once a week, from Wednesday onwards, the next time you open Moozig." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Плейлисты настроений обновляются раз в неделю: начиная со среды, при следующем запуске Moozig."
-          }
-        }
-      }
-    },
     "Moods" : {
       "localizations" : {
         "ru" : {
@@ -3369,7 +2972,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "В имени «%@» есть символы, запрещённые RFC 7230."
+            "value" : "Недопустимые символы: «%@»"
           }
         }
       }
@@ -3584,46 +3187,6 @@
         }
       }
     },
-    "No downloaded albums available. Download albums while online to listen offline." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скачанных альбомов нет. Скачай альбомы, пока есть сеть, чтобы слушать без неё."
-          }
-        }
-      }
-    },
-    "No downloaded content." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скачанного нет."
-          }
-        }
-      }
-    },
-    "No downloaded music available. Download albums or playlists while online to listen offline." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скачанной музыки нет. Скачай альбомы или плейлисты, пока есть сеть, чтобы слушать без неё."
-          }
-        }
-      }
-    },
-    "No downloaded playlists available. Download playlists while online to listen offline." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скачанных плейлистов нет. Скачай плейлисты, пока есть сеть, чтобы слушать без неё."
-          }
-        }
-      }
-    },
     "No downloads yet" : {
       "localizations" : {
         "ru" : {
@@ -3644,16 +3207,6 @@
         }
       }
     },
-    "No frequent plays yet — your top tracks will appear here." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Здесь появятся песни, которые ты слушаешь чаще всего."
-          }
-        }
-      }
-    },
     "No fresh releases found based on your recent listening history." : {
       "localizations" : {
         "ru" : {
@@ -3664,32 +3217,12 @@
         }
       }
     },
-    "No history yet — start playing some tracks." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Истории пока нет. Включи что-нибудь."
-          }
-        }
-      }
-    },
     "No internet connection." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет подключения к интернету."
-          }
-        }
-      }
-    },
-    "No internet radio stations are configured on this server." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На сервере нет интернет-радиостанций."
           }
         }
       }
@@ -3744,16 +3277,6 @@
         }
       }
     },
-    "No providers yet" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сервисов пока нет"
-          }
-        }
-      }
-    },
     "No results" : {
       "localizations" : {
         "ru" : {
@@ -3790,7 +3313,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Для мгновенного микса пока нет похожих песен."
+            "value" : "Похожих песен не нашлось"
           }
         }
       }
@@ -3800,7 +3323,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Похожих песен для мгновенного микса нет. Возможно, у сервера пока нет данных о похожести."
+            "value" : "Похожих песен не нашлось"
           }
         }
       }
@@ -3821,16 +3344,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Песен пока нет"
-          }
-        }
-      }
-    },
-    "No tracks from this album have been downloaded." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Из этого альбома ничего не скачано."
           }
         }
       }
@@ -3875,16 +3388,6 @@
         }
       }
     },
-    "Not every Subsonic server implements every feature. The rest of your library still works." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не каждый сервер Subsonic умеет всё. Остальная медиатека работает."
-          }
-        }
-      }
-    },
     "Not in your library" : {
       "localizations" : {
         "ru" : {
@@ -3925,22 +3428,12 @@
         }
       }
     },
-    "Nothing from this artist is downloaded. Download albums while online to browse them here." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "У этого исполнителя ничего не скачано. Скачай альбомы, пока есть сеть, и они будут здесь."
-          }
-        }
-      }
-    },
     "Nothing in the past 3 months from artists you listen to." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "У твоих исполнителей за 3 месяца ничего не вышло."
+            "value" : "За 3 месяца ничего нового"
           }
         }
       }
@@ -3976,26 +3469,6 @@
         }
       }
     },
-    "Oldest track replaced when limit is reached" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Когда место кончается, старая песня уступает новой"
-          }
-        }
-      }
-    },
-    "Only downloaded music can be searched while offline." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Без сети ищется только скачанная музыка."
-          }
-        }
-      }
-    },
     "Open" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4023,16 +3496,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открывай релизы где удобно"
-          }
-        }
-      }
-    },
-    "Optional headers sent with every request — useful for Cloudflare Access or other reverse-proxy authentication." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Необязательные заголовки к каждому запросу. Нужны для Cloudflare Access и других прокси со входом."
           }
         }
       }
@@ -4474,16 +3937,6 @@
         }
       }
     },
-    "Rediscover Your Library" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открой медиатеку заново"
-          }
-        }
-      }
-    },
     "Release Date" : {
       "localizations" : {
         "ru" : {
@@ -4500,16 +3953,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Год выхода"
-          }
-        }
-      }
-    },
-    "Releases open in ListenBrainz by default." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "По умолчанию релизы открываются в ListenBrainz."
           }
         }
       }
@@ -4748,26 +4191,6 @@
         }
       }
     },
-    "Search Unavailable" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поиск недоступен"
-          }
-        }
-      }
-    },
-    "Search your library" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поиск по медиатеке"
-          }
-        }
-      }
-    },
     "See All" : {
       "localizations" : {
         "ru" : {
@@ -4844,16 +4267,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Адрес сервера"
-          }
-        }
-      }
-    },
-    "Set Up Later" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Настроить позже"
           }
         }
       }
@@ -5073,7 +4486,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Что-то пошло не так. Потяни вниз, чтобы обновить."
+            "value" : "Не удалось. Потяни вниз"
           }
         }
       }
@@ -5084,26 +4497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Песни"
-          }
-        }
-      }
-    },
-    "Songs you favorite from this artist will appear here." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Здесь появятся любимые песни этого исполнителя."
-          }
-        }
-      }
-    },
-    "Songs, albums, and artists you favorite will appear here." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Здесь появятся любимые песни, альбомы и исполнители."
           }
         }
       }
@@ -5188,16 +4581,6 @@
         }
       }
     },
-    "Start playing music to see your queue here." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Включи музыку, и очередь появится здесь."
-          }
-        }
-      }
-    },
     "Started with %@ · Ended with %@" : {
       "localizations" : {
         "ru" : {
@@ -5234,17 +4617,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поток недоступен: радио может быть выключено или вещать в неподдерживаемом формате."
-          }
-        }
-      }
-    },
-    "Stream your library from your own server.\nNo subscriptions. No big tech." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Слушай медиатеку со своего сервера.\nБез подписок и корпораций."
+            "value" : "Радио не отвечает"
           }
         }
       }
@@ -5349,16 +4722,6 @@
         }
       }
     },
-    "Thank you to everyone who supports Moozig on Ko-fi. Only public supporters are listed." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Спасибо всем, кто поддерживает Moozig на Ko-fi. Здесь только те, кто открыл своё имя."
-          }
-        }
-      }
-    },
     "Thanks for\nlistening." : {
       "localizations" : {
         "ru" : {
@@ -5384,7 +4747,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Это не похоже на логин: проверь пробелы и слэши."
+            "value" : "Проверь пробелы и слэши"
           }
         }
       }
@@ -5463,22 +4826,12 @@
         }
       }
     },
-    "The mood playlists already on your server are left untouched. They will keep updating from your library tags instead." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Плейлисты настроений на сервере останутся. Дальше они будут обновляться по тегам медиатеки."
-          }
-        }
-      }
-    },
     "The operation timed out. Please check your connection and try again." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Время ожидания вышло. Проверь подключение и попробуй снова."
+            "value" : "Сервер не ответил"
           }
         }
       }
@@ -5498,7 +4851,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер не принимает подключения. Проверь порт и запущен ли сервер."
+            "value" : "Сервер не принимает подключения. Проверь порт."
           }
         }
       }
@@ -5508,7 +4861,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер переадресовал на другой домен. Проверь его настройки."
+            "value" : "Сервер переадресовал на другой домен."
           }
         }
       }
@@ -5548,7 +4901,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер долго не отвечает. Проверь сеть и попробуй снова."
+            "value" : "Сервер не ответил"
           }
         }
       }
@@ -5558,7 +4911,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не удалось проверить TLS-сертификат сервера. Проверь настройки SSL."
+            "value" : "Сертификат сервера не прошёл проверку"
           }
         }
       }
@@ -5623,86 +4976,12 @@
         }
       }
     },
-    "This action cannot be undone." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Это нельзя отменить."
-          }
-        }
-      }
-    },
-    "This album doesn't have any tracks yet." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В альбоме пока нет песен."
-          }
-        }
-      }
-    },
-    "This artist has no albums in the library." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Альбомов этого исполнителя в медиатеке нет."
-          }
-        }
-      }
-    },
-    "This connection is only for mood playlists. Instant Mix and similar-song features use your server's own AudioMuse plugin, separately." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Это подключение только для плейлистов настроений. Мгновенный микс и похожие песни идут через плагин AudioMuse на сервере, отдельно."
-          }
-        }
-      }
-    },
     "This content isn't available offline." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без сети это недоступно."
-          }
-        }
-      }
-    },
-    "This downloads %lld tracks to this device. Keep Moozig open until it finishes." : {
-      "localizations" : {
-        "ru" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "На устройство скачаются %lld песни. Не закрывай Moozig до конца."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "На устройство скачается %lld песен. Не закрывай Moozig до конца."
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "На устройство скачается %lld песня. Не закрывай Moozig до конца."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "На устройство скачается %lld песни. Не закрывай Moozig до конца."
-                }
-              }
-            }
           }
         }
       }
@@ -5732,17 +5011,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Плейлист удалится с сервера навсегда. Это нельзя отменить."
-          }
-        }
-      }
-    },
-    "This playlist doesn't have any tracks yet." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В плейлисте пока нет песен."
+            "value" : "Он удалится с сервера навсегда."
           }
         }
       }
@@ -5753,7 +5022,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Это радио вещает в неподдерживаемом формате. Moozig играет потоки MP3 и AAC."
+            "value" : "Формат не поддерживается: нужны MP3 или AAC"
           }
         }
       }
@@ -5773,17 +5042,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Плейлист удалится с сервера. Скачанные файлы на этом устройстве можно оставить или тоже удалить. Это нельзя отменить."
-          }
-        }
-      }
-    },
-    "This will remove all your recent searches. This action cannot be undone." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Все недавние запросы удалятся. Это нельзя отменить."
+            "value" : "Он удалится с сервера навсегда. Скачанное можно оставить."
           }
         }
       }
@@ -5866,25 +5125,25 @@
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Слишком много запросов. Подожди %lld секунды и попробуй снова."
+                  "value" : "Подожди %lld секунды"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Слишком много запросов. Подожди %lld секунд и попробуй снова."
+                  "value" : "Подожди %lld секунд"
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Слишком много запросов. Подожди %lld секунду и попробуй снова."
+                  "value" : "Подожди %lld секунду"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Слишком много запросов. Подожди %lld секунды и попробуй снова."
+                  "value" : "Подожди %lld секунды"
                 }
               }
             }
@@ -5972,122 +5231,12 @@
         }
       }
     },
-    "Tracks you add to the queue appear here." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Здесь появятся песни, добавленные в очередь."
-          }
-        }
-      }
-    },
-    "Try a different search term." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Попробуй другой запрос."
-          }
-        }
-      }
-    },
-    "Try again or skip to another track." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Попробуй ещё раз или включи другую песню."
-          }
-        }
-      }
-    },
     "URL Template" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Шаблон адреса"
-          }
-        }
-      }
-    },
-    "URL template must contain %s — replaced by \"Artist Album\" when opening a release." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В шаблоне нужен %s: при открытии релиза туда подставится «Исполнитель Альбом»."
-          }
-        }
-      }
-    },
-    "Unable to Load" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить"
-          }
-        }
-      }
-    },
-    "Unable to Load Album" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить альбом"
-          }
-        }
-      }
-    },
-    "Unable to Load Albums" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить альбомы"
-          }
-        }
-      }
-    },
-    "Unable to Load Artist" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить исполнителя"
-          }
-        }
-      }
-    },
-    "Unable to Load Artists" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить исполнителей"
-          }
-        }
-      }
-    },
-    "Unable to Load Favorites" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить любимое"
-          }
-        }
-      }
-    },
-    "Unable to Load Playlist" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить плейлист"
           }
         }
       }
@@ -6102,32 +5251,12 @@
         }
       }
     },
-    "Unable to Load Radios" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить радио"
-          }
-        }
-      }
-    },
     "Unable to Load Recap" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось загрузить итоги"
-          }
-        }
-      }
-    },
-    "Unable to Load Songs" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось загрузить песни"
           }
         }
       }
@@ -6148,7 +5277,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не удалось загрузить песни исполнителя. Проверь подключение и попробуй снова."
+            "value" : "Не удалось загрузить песни"
           }
         }
       }
@@ -6158,7 +5287,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не удалось загрузить песни исполнителя. Проверь подключение и попробуй снова."
+            "value" : "Не удалось загрузить песни"
           }
         }
       }
@@ -6180,16 +5309,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось включить станцию."
-          }
-        }
-      }
-    },
-    "Unencrypted connection — make sure you are on a trusted network." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключение без шифрования. Используй только доверенную сеть."
           }
         }
       }
@@ -6277,16 +5396,6 @@
         }
       }
     },
-    "Use %s as a placeholder — replaced by \"Artist Album\" when opening a release." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%s подставится как «Исполнитель Альбом» при открытии релиза."
-          }
-        }
-      }
-    },
     "Use cellular data" : {
       "localizations" : {
         "ru" : {
@@ -6352,7 +5461,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "В значении есть CR, LF или NUL, в заголовках HTTP они запрещены."
+            "value" : "В значении перенос строки или NUL"
           }
         }
       }
@@ -6467,36 +5576,6 @@
         }
       }
     },
-    "Wait a moment and try again." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подожди немного и попробуй снова."
-          }
-        }
-      }
-    },
-    "When Moozig opens or becomes active while paused, load the queue, song, and position from the same server account. Playback remains paused until you press Play. This setting applies only to this device." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Когда Moozig открывается на паузе, он берёт очередь, песню и позицию из того же аккаунта на сервере. Музыка не заиграет, пока не нажмёшь «Слушать». Настройка только для этого устройства."
-          }
-        }
-      }
-    },
-    "Without it, mood playlists still work, built from your library's genre, BPM and mood tags. The match is rougher." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Без него плейлисты настроений тоже работают, по тегам жанра, BPM и настроения, но подбор грубее."
-          }
-        }
-      }
-    },
     "Workout" : {
       "localizations" : {
         "ru" : {
@@ -6553,16 +5632,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ТВОЙ ЗВУК"
-          }
-        }
-      }
-    },
-    "You can adjust everything anytime in Settings." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Всё это можно поменять в настройках."
           }
         }
       }
@@ -6642,17 +5711,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Изменения сохранены и уйдут на сервер, когда он станет доступен."
-          }
-        }
-      }
-    },
-    "Your library appears to be empty." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Медиатека пуста."
+            "value" : "Сохранено, уйдёт на сервер позже."
           }
         }
       }
@@ -6662,17 +5721,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Для умного перемешивания мало музыки. Скачай ещё или сначала послушай что-нибудь."
-          }
-        }
-      }
-    },
-    "Your library is waiting.\nTime to press play." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Медиатека ждёт.\nЖми «Слушать»."
+            "value" : "Для умного перемешивания мало музыки"
           }
         }
       }
@@ -6767,32 +5816,12 @@
         }
       }
     },
-    "Your token will be removed and scrobbling disabled. You can reconnect anytime." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Токен удалится, скробблинг выключится. Подключить снова можно в любой момент."
-          }
-        }
-      }
-    },
     "Your unsaved changes will be lost." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Несохранённые изменения пропадут."
-          }
-        }
-      }
-    },
-    "Your username will be removed. You can reconnect anytime." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Логин удалится. Подключить снова можно в любой момент."
           }
         }
       }
@@ -6914,7 +5943,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS заблокировала подключение: используй HTTPS или добавь исключение ATS в настройки приложения."
+            "value" : "iOS требует HTTPS"
           }
         }
       }
@@ -7027,6 +6056,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Только иконки"
+          }
+        }
+      }
+    },
+    "Leave off if your server already scrobbles: listens would double." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не включай, если скробблит сам сервер: будут дубли."
+          }
+        }
+      }
+    },
+    "listenbrainz.org → Profile → Music Services & API" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "listenbrainz.org → Profile → Music Services & API"
+          }
+        }
+      }
+    },
+    "Playlists will stay." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плейлисты останутся."
+          }
+        }
+      }
+    },
+    "%s becomes \"Artist Album\"" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%s заменится на «Исполнитель Альбом»"
+          }
+        }
+      }
+    },
+    "Unencrypted connection" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Соединение без шифрования"
+          }
+        }
+      }
+    },
+    "Your library from your own server" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твоя библиотека с твоего сервера"
+          }
+        }
+      }
+    },
+    "Keep Moozig open until it finishes." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не закрывай Moozig, пока не скачается."
           }
         }
       }

@@ -138,7 +138,6 @@ struct WaveVibeSheet: View {
                         EmptyStateView(
                             systemImage: "exclamationmark.triangle",
                             title: "Вайбы не загрузились",
-                            subtitle: "Сервер не ответил.",
                             action: .init(label: "Повторить") { Task { await model.loadVibes() } }
                         )
                         .frame(minHeight: 200)

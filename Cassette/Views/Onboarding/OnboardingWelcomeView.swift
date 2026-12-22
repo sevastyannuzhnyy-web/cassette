@@ -36,9 +36,10 @@ struct OnboardingWelcomeView: View {
                             .foregroundStyle(CassetteColors.textPrimary)
                             .multilineTextAlignment(.center)
                             .lineSpacing(4)
+                            .minimumScaleFactor(0.7)
                             .onboardingEntrance(appeared, delay: 0.25, offset: 24)
 
-                        Text("Stream your library from your own server.\nNo subscriptions. No big tech.")
+                        Text("Your library from your own server")
                             .font(.system(.body, design: .rounded))
                             .foregroundStyle(CassetteColors.textSecondary)
                             .multilineTextAlignment(.center)

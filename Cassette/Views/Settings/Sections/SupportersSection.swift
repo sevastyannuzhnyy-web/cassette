@@ -20,8 +20,6 @@ struct SupportersSection: View {
             } header: {
                 Text("Supporters")
                     .accessibilityAddTraits(.isHeader)
-            } footer: {
-                Text("Thank you to everyone who supports Moozig on Ko-fi. Only public supporters are listed.")
             }
         }
     }

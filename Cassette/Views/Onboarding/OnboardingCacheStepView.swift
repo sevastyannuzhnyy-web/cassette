@@ -6,7 +6,6 @@
 import SwiftUI
 
 struct OnboardingCacheStepView: View {
-    let onSkip: () -> Void
     let onContinue: () -> Void
 
     @Environment(\.appContainer) private var container
@@ -49,12 +48,6 @@ struct OnboardingCacheStepView: View {
                     .multilineTextAlignment(.center)
                     .onboardingEntrance(appeared, delay: 0.05, offset: 24)
 
-                Text("Keep your recent tracks ready instantly,\neven on a slow connection.")
-                    .font(.system(.subheadline, design: .rounded))
-                    .foregroundStyle(CassetteColors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(2)
-                    .onboardingEntrance(appeared, delay: 0.1, offset: 24)
             }
             .padding(.horizontal, CassetteSpacing.xxxl)
 
@@ -130,9 +123,6 @@ struct OnboardingCacheStepView: View {
                 .disabled(settings.maxTracks >= CacheSettings.maxMaxTracks)
             }
 
-            Text("Oldest track replaced when limit is reached")
-                .font(.system(.caption2, design: .rounded))
-                .foregroundStyle(CassetteColors.textTertiary)
         }
         .padding(.vertical, CassetteSpacing.xl)
         .frame(maxWidth: .infinity)
@@ -180,14 +170,9 @@ struct OnboardingCacheStepView: View {
 
     private func cellularToggle(settings: CacheSettings) -> some View {
         HStack {
-            VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
-                Text("Use cellular data")
-                    .font(.system(.callout, design: .rounded, weight: .medium))
-                    .foregroundStyle(CassetteColors.textPrimary)
-                Text("Allow caching when not on Wi‑Fi")
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(CassetteColors.textSecondary)
-            }
+            Text("Use cellular data")
+                .font(.system(.callout, design: .rounded, weight: .medium))
+                .foregroundStyle(CassetteColors.textPrimary)
             Spacer()
             Toggle(
                 "",
@@ -218,10 +203,6 @@ struct OnboardingCacheStepView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(CassetteColors.accent)
-
-            Button("Skip", action: onSkip)
-                .font(.subheadline)
-                .foregroundStyle(CassetteColors.textSecondary)
         }
         .padding(.horizontal, CassetteSpacing.xxxl)
         .padding(.top, CassetteSpacing.l)

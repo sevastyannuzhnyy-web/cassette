@@ -54,18 +54,9 @@ struct ArtistBestOfView: View {
         Group {
             if let vm = viewModel, !vm.isLoading, songs.isEmpty {
                 if let error = vm.error {
-                    EmptyStateView(
-                        systemImage: "exclamationmark.triangle",
-                        title: "Unable to Load Favorites",
-                        subtitle: LocalizedStringKey(error.displayMessage),
-                        action: error.retryAction { Task { await vm.load() } }
-                    )
+                    EmptyStateView(error: error) { Task { await vm.load() } }
                 } else {
-                    EmptyStateView(
-                        systemImage: "star",
-                        title: "No Liked Songs",
-                        subtitle: "Songs you favorite from this artist will appear here."
-                    )
+                    EmptyStateView(systemImage: "star", title: "No Liked Songs")
                 }
             } else {
                 trackList

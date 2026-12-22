@@ -42,8 +42,7 @@ private struct WavePicksWired: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                subtitleRow.id(Self.topRowID)
-                steerRow
+                steerRow.id(Self.topRowID)
                 vibeRow
                 content
             }
@@ -106,22 +105,11 @@ private struct WavePicksWired: View {
 
     // MARK: - Шапка
 
-    /// Строкой списка, а не navigationSubtitle: на крупном шрифте переносится, а не режется, и есть на iOS 18.
-    private var subtitleRow: some View {
-        Text(verbatim: fallbackText(WaveDevicePicksText.subtitle) ?? subtitle)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-    }
-
     /// «Скажи словами» во всю ширину и «Точнее»: оба открывают лист курса. Не влезают в строку
     /// (крупный шрифт) — стопкой, каждая во всю ширину, подпись не ломается внутри слова.
-    /// Подборка из телефона: курс задаёт сервер, кнопки неактивны и под ними почему.
+    /// Подборка из телефона: курс задаёт сервер, кнопки неактивны и под ними коротко почему.
     private var steerRow: some View {
-        let blocked = fallbackText(WaveDevicePicksText.steer)
-        return VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
+        VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CassetteSpacing.s) {
                     askButton(inRow: true)
@@ -132,12 +120,16 @@ private struct WavePicksWired: View {
                     courseButton(fullWidth: true)
                 }
             }
-            .disabled(blocked != nil)
-            .opacity(blocked == nil ? 1 : 0.5)
-            if let blocked {
-                Text(verbatim: blocked)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            .disabled(model.picksFallback != nil)
+            .opacity(model.picksFallback == nil ? 1 : 0.5)
+            if let notice = fallbackText(WaveDevicePicksText.notice) {
+                HStack(spacing: 6) {
+                    Image(systemName: model.picksFallback == .authFailed ? "key" : "wifi.slash")
+                        .accessibilityHidden(true)
+                    Text(verbatim: notice)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
         .buttonStyle(.plain)
@@ -164,7 +156,7 @@ private struct WavePicksWired: View {
                 .background(CassetteColors.backgroundSecondary, in: pillShape)
                 .contentShape(pillShape)
         }
-        .accessibilityHint(Text(verbatim: "Описать, что хочется послушать"))
+        .accessibilityHint(Text(verbatim: fallbackText(WaveDevicePicksText.steer) ?? "Описать, что хочется послушать"))
     }
 
     // MARK: - Вайбы
@@ -198,7 +190,7 @@ private struct WavePicksWired: View {
                 .background(CassetteColors.backgroundSecondary, in: pillShape)
                 .contentShape(pillShape)
         }
-        .accessibilityHint(Text(verbatim: "Курс волны на карте и ручки"))
+        .accessibilityHint(Text(verbatim: fallbackText(WaveDevicePicksText.steer) ?? "Курс волны на карте и ручки"))
     }
 
     /// Подпись подборки из телефона по причине; nil, пока подборка с сервера.
@@ -208,13 +200,6 @@ private struct WavePicksWired: View {
 
     /// В одну строку капсула, на крупном шрифте в две — скруглённый прямоугольник с тем же радиусом.
     private var pillShape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
-
-    private var subtitle: String {
-        if model.isPlayingWave, let label = model.pendingCourse?.label ?? model.state?.course.label, !label.isEmpty {
-            return label.hasPrefix("от ") ? "Волна идёт \(WavePicksText.course(label))" : "Волна · \(label)"
-        }
-        return "\(WavePicksText.moment(Date())) · волна пойдёт от трека"  // check-ru: ok (имена в подстановке)
-    }
 
     // MARK: - Список и состояния
 
@@ -229,10 +214,10 @@ private struct WavePicksWired: View {
             case .failed(let message):
                 stateRow(message, showsShuffle: true)
             case .ready:
-                if let empty = fallbackText(WaveDevicePicksText.empty) {
-                    emptyDeviceRow(empty)
+                if model.picksFallback != nil {
+                    emptyDeviceRow
                 } else {
-                    stateRow("Пока нечего предложить. Обнови или скажи словами, что хочется.", showsShuffle: false)
+                    stateRow("Подборка пустая", showsShuffle: false)
                 }
             case .idle, .loading:
                 ProgressView()
@@ -265,9 +250,9 @@ private struct WavePicksWired: View {
     }
 
     /// Сервер не ответил, а в телефоне ничего: переключатель «Держать Любимое в телефоне» в «Загрузках».
-    private func emptyDeviceRow(_ message: String) -> some View {
+    private var emptyDeviceRow: some View {
         VStack(spacing: CassetteSpacing.m) {
-            Text(verbatim: message)
+            Text(verbatim: "Скачанного нет")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -366,7 +351,6 @@ private struct WavePicksWired: View {
                     } label: {
                         Label {
                             Text(verbatim: "Не в волну")
-                            Text(verbatim: "Файл и звезда остаются")
                         } icon: {
                             Image(systemName: "eye.slash")
                         }

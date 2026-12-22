@@ -153,7 +153,7 @@ struct UserFacingErrorMappingTests {
         }
     }
 
-    @Test("every case says something, and only .unexpected has nothing to suggest")
+    @Test("every case says something; advice only where Retry can't help")
     func messagesExist() {
         let all: [UserFacingError] = [
             .noNetwork, .serverUnreachable, .authenticationFailed, .contentUnavailableOffline,
@@ -163,7 +163,8 @@ struct UserFacingErrorMappingTests {
         ]
         for error in all {
             #expect(error.errorDescription?.isEmpty == false, "\(error.id) has no message")
-            #expect(error.displayMessage.isEmpty == false)
+            // A failed sync also says the change isn't lost.
+            #expect(!error.isRetryable || error.recoverySuggestion == nil || error == .syncFailed, "\(error.id)")
         }
         #expect(Set(all.map(\.id)).count == all.count, "two cases share an id")
     }

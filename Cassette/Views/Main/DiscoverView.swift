@@ -163,11 +163,7 @@ struct DiscoverView: View {
         Group {
             if vm.isInitialLoading {
                 section(title: "Recently Played") { skeletonScroll() }
-            } else if vm.recentlyPlayed.isEmpty {
-                section(title: "Recently Played") {
-                    emptyStateMessage("No history yet — start playing some tracks.")
-                }
-            } else {
+            } else if !vm.recentlyPlayed.isEmpty {
                 CarouselSection(title: "Recently Played") {
                     ForEach(vm.recentlyPlayed, id: \.id) { album in
                         CarouselAlbumCard(album: album)
@@ -176,13 +172,15 @@ struct DiscoverView: View {
             }
         }
         #else
-        section(title: "Recently Played") {
-            if vm.isInitialLoading {
-                skeletonScroll()
-            } else if vm.recentlyPlayed.isEmpty {
-                emptyStateMessage("No history yet — start playing some tracks.")
-            } else {
-                horizontalAlbumScroll(albums: vm.recentlyPlayed)
+        Group {
+            if vm.isInitialLoading || !vm.recentlyPlayed.isEmpty {
+                section(title: "Recently Played") {
+                    if vm.isInitialLoading {
+                        skeletonScroll()
+                    } else {
+                        horizontalAlbumScroll(albums: vm.recentlyPlayed)
+                    }
+                }
             }
         }
         #endif
@@ -193,11 +191,7 @@ struct DiscoverView: View {
         Group {
             if vm.isInitialLoading {
                 section(title: "Most Played") { skeletonScroll() }
-            } else if vm.mostPlayed.isEmpty {
-                section(title: "Most Played") {
-                    emptyStateMessage("No frequent plays yet — your top tracks will appear here.")
-                }
-            } else {
+            } else if !vm.mostPlayed.isEmpty {
                 CarouselSection(title: "Most Played") {
                     ForEach(vm.mostPlayed, id: \.id) { album in
                         CarouselAlbumCard(album: album)
@@ -206,13 +200,15 @@ struct DiscoverView: View {
             }
         }
         #else
-        section(title: "Most Played") {
-            if vm.isInitialLoading {
-                skeletonScroll()
-            } else if vm.mostPlayed.isEmpty {
-                emptyStateMessage("No frequent plays yet — your top tracks will appear here.")
-            } else {
-                horizontalAlbumScroll(albums: vm.mostPlayed)
+        Group {
+            if vm.isInitialLoading || !vm.mostPlayed.isEmpty {
+                section(title: "Most Played") {
+                    if vm.isInitialLoading {
+                        skeletonScroll()
+                    } else {
+                        horizontalAlbumScroll(albums: vm.mostPlayed)
+                    }
+                }
             }
         }
         #endif
@@ -221,34 +217,27 @@ struct DiscoverView: View {
     private var isSmartShuffleActive: Bool { container?.playerState.isSmartShuffleActive == true }
 
     private var smartShuffleSection: some View {
-        section(title: "Smart Shuffle") {
-            Button {
-                Task { await SmartShuffleControl.toggle(container) }
-            } label: {
-                HStack(spacing: CassetteSpacing.s) {
-                    Image(systemName: isSmartShuffleActive ? "sparkles" : "shuffle.circle.fill")
-                        .font(.title2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isSmartShuffleActive ? "Exit Smart Shuffle" : "Rediscover Your Library")
-                            .font(.cassetteCellTitle)
-                        Text("A random mix from your library")
-                            .font(.cassetteCaption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(CassetteSpacing.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.cassetteAccent.opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.standard, style: .continuous))
-                .foregroundStyle(.primary)
+        Button {
+            Task { await SmartShuffleControl.toggle(container) }
+        } label: {
+            HStack(spacing: CassetteSpacing.s) {
+                Image(systemName: isSmartShuffleActive ? "sparkles" : "shuffle.circle.fill")
+                    .font(.title2)
+                Text(isSmartShuffleActive ? "Exit Smart Shuffle" : "Smart Shuffle")
+                    .font(.cassetteCellTitle)
+                Spacer(minLength: 0)
+                Image(systemName: isSmartShuffleActive ? "stop.fill" : "play.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, CassetteLayout.discoverEdge)
+            .padding(CassetteSpacing.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.cassetteAccent.opacity(0.1))
+            .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.standard, style: .continuous))
+            .foregroundStyle(.primary)
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, CassetteLayout.discoverEdge)
     }
 
     private var wrappedSection: some View {
@@ -305,14 +294,16 @@ struct DiscoverView: View {
                 Text("Internet Radio")
                     .font(.cassetteSectionTitle)
                 Spacer(minLength: 0)
-                NavigationLink {
-                    RadioListView()
-                } label: {
-                    Text("See all")
-                        .font(.cassetteCaption)
-                        .foregroundStyle(Color.cassetteAccent)
+                if !radioStations.isEmpty {
+                    NavigationLink {
+                        RadioListView()
+                    } label: {
+                        Text("See all")
+                            .font(.cassetteCaption)
+                            .foregroundStyle(Color.cassetteAccent)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, CassetteLayout.discoverEdge)
 
@@ -397,12 +388,6 @@ struct DiscoverView: View {
                 Text("Unable to load Discover")
                     .font(.cassetteCellTitle)
             }
-            if let message = vm.loadError?.localizedDescription {
-                Text(message)
-                    .font(.cassetteCaption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-            }
             Button {
                 Task { await vm.load(forceRefresh: true) }
             } label: {
@@ -438,15 +423,5 @@ struct DiscoverView: View {
             .padding(.horizontal, CassetteLayout.discoverEdge)
         }
         .allowsHitTesting(false)
-    }
-
-    private func emptyStateMessage(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(.cassetteCaption)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CassetteSpacing.l)
-            .padding(.horizontal, CassetteLayout.discoverEdge)
     }
 }

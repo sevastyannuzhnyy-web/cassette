@@ -54,25 +54,12 @@ struct ArtistListView: View {
             if let serverId = container?.serverState.activeServer?.id {
                 OfflineBrowseContent(serverId: serverId)
             } else {
-                EmptyStateView(
-                    systemImage: "wifi.slash",
-                    title: "You're Offline",
-                    subtitle: "Connect to your server to browse artists."
-                )
+                EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
             }
         } else if let error = vm.error, vm.indexes.isEmpty {
-            EmptyStateView(
-                systemImage: "exclamationmark.triangle",
-                title: "Unable to Load Artists",
-                subtitle: LocalizedStringKey(error.displayMessage),
-                action: error.retryAction { Task { await vm.load() } }
-            )
+            EmptyStateView(error: error) { Task { await vm.load() } }
         } else if vm.indexes.isEmpty {
-            EmptyStateView(
-                systemImage: "music.mic",
-                title: "No Artists",
-                subtitle: "Your library appears to be empty."
-            )
+            EmptyStateView(systemImage: "music.mic", title: "No Artists")
         } else if gridLayout {
             artistsGrid(vm)
         } else if artistSort == .name {
@@ -130,7 +117,7 @@ struct ArtistListView: View {
     private func flatList(_ vm: ArtistListViewModel) -> some View {
         List(artistSort.sorted(vm.indexes.flatMap(\.artist))) { artist in
             NavigationLink(value: HomeDestination.artist(artist)) {
-                ArtistRow(artist: artist)
+                ArtistRow(artist: artist, showAlbumCount: artistSort == .albumCount)
             }
         }
         .listStyle(.plain)
@@ -144,7 +131,7 @@ struct ArtistListView: View {
             LazyVGrid(columns: gridColumns, spacing: CassetteSpacing.l) {
                 ForEach(artistSort.sorted(vm.indexes.flatMap(\.artist))) { artist in
                     NavigationLink(value: HomeDestination.artist(artist)) {
-                        ArtistGridCard(artist: artist)
+                        ArtistGridCard(artist: artist, showAlbumCount: artistSort == .albumCount)
                     }
                     .buttonStyle(.plain)
                 }
@@ -234,11 +221,7 @@ private struct OfflineBrowseContent: View {
 
     var body: some View {
         if tracks.isEmpty {
-            EmptyStateView(
-                systemImage: "wifi.slash",
-                title: "You're Offline",
-                subtitle: "No downloaded music available. Download albums or playlists while online to listen offline."
-            )
+            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
         } else {
             List {
                 Section("Downloaded Artists") {
@@ -275,9 +258,6 @@ private struct OfflineArtistRow: View {
                 Text(artist.name)
                     .font(.cassetteCellTitle)
                     .lineLimit(1)
-                Text("\(artist.albums.count) albums")
-                    .font(.cassetteCaption)
-                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }

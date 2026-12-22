@@ -102,8 +102,6 @@ private struct GeneralSettingsTab: View {
                 }
             } header: {
                 Text("Appearance")
-            } footer: {
-                Text("Moozig uses your system appearance setting. Per-app theme override is planned for a future release.")
             }
         }
         .formStyle(.grouped)

@@ -14,11 +14,7 @@ struct DownloadedView: View {
             if let serverId = container?.serverState.activeServer?.id {
                 DownloadedContent(serverId: serverId, keeper: container?.favoritesKeeper)
             } else {
-                EmptyStateView(
-                    systemImage: "arrow.down.circle",
-                    title: "No Server",
-                    subtitle: "Connect to a server to manage downloads."
-                )
+                EmptyStateView(systemImage: "arrow.down.circle", title: "No Server")
             }
         }
         .cassetteContentWidth()
@@ -117,11 +113,7 @@ private struct DownloadedContent: View {
 
     private var emptyState: some View {
         Section {
-            EmptyStateView(
-                systemImage: "arrow.down.circle",
-                title: "Nothing downloaded",
-                subtitle: "Albums and playlists you download will be available here, even offline."
-            )
+            EmptyStateView(systemImage: "arrow.down.circle", title: "Nothing downloaded")
             .padding(.vertical, CassetteSpacing.xxl)
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
@@ -150,9 +142,6 @@ private struct DownloadedContent: View {
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(1)
                                         }
-                                        Text("\(display.downloadedTracksCount) tracks")
-                                            .font(.cassetteCaption)
-                                            .foregroundStyle(.tertiary)
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -173,9 +162,11 @@ private struct DownloadedContent: View {
                                         Text(PlaylistDisplayName.of(playlist.name))
                                             .font(.cassetteCellTitle)
                                             .lineLimit(1)
-                                        Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (не полностью)")")
-                                            .font(.cassetteCaption)
-                                            .foregroundStyle(.secondary)
+                                        if !playlist.isComplete {
+                                            Text(verbatim: "Не полностью")
+                                                .font(.cassetteCaption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -211,9 +202,6 @@ private struct DownloadedContent: View {
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(1)
                                         }
-                                        Text("\(display.downloadedTracksCount) tracks")
-                                            .font(.cassetteCaption)
-                                            .foregroundStyle(.tertiary)
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -234,9 +222,11 @@ private struct DownloadedContent: View {
                                         Text(PlaylistDisplayName.of(playlist.name))
                                             .font(.cassetteCellTitle)
                                             .lineLimit(1)
-                                        Text("\(playlist.tracksCount) tracks\(playlist.isComplete ? "" : " (не полностью)")")
-                                            .font(.cassetteCaption)
-                                            .foregroundStyle(.secondary)
+                                        if !playlist.isComplete {
+                                            Text(verbatim: "Не полностью")
+                                                .font(.cassetteCaption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
                                     Spacer(minLength: 0)
                                 }

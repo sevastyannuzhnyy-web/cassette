@@ -113,31 +113,19 @@ enum WaveDevicePicks {
 
 /// Подписи подборки из телефона. Нет сети и сервер не отвечает пишутся по-разному.
 nonisolated enum WaveDevicePicksText {
-    static func subtitle(_ fallback: WavePicksFallback, isOnline: Bool) -> String {
-        "\(lead(fallback, isOnline: isOnline)) · из того, что в телефоне"
-    }
-
-    static func empty(_ fallback: WavePicksFallback, isOnline: Bool) -> String {
-        let lead = switch fallback {
-        case .authFailed: "Пароль от сервера сменился, а скачанного нет"
-        case .unreachable: "\(self.lead(fallback, isOnline: isOnline)) и без скачанного"
+    static func notice(_ fallback: WavePicksFallback, isOnline: Bool) -> String {
+        switch fallback {
+        case .authFailed: "Пароль от сервера сменился"
+        case .unreachable: isOnline ? "Без сервера" : "Без сети"
         }
-        return "\(lead). Включи «Держать Любимое в телефоне»"
     }
 
-    /// Под «Скажи словами» и «Точнее»: курс задаёт сервер.
+    /// Для VoiceOver на «Скажи словами» и «Точнее»: курс задаёт сервер.
     static func steer(_ fallback: WavePicksFallback, isOnline: Bool) -> String {
         switch fallback {
         case .authFailed: "Курс получится задать после нового пароля"
         case .unreachable: isOnline ? "Курс получится задать, когда сервер ответит"
                                     : "Курс получится задать, когда появится сеть"
-        }
-    }
-
-    private static func lead(_ fallback: WavePicksFallback, isOnline: Bool) -> String {
-        switch fallback {
-        case .authFailed: "Пароль от сервера сменился"
-        case .unreachable: isOnline ? "Без сервера" : "Без сети"
         }
     }
 }

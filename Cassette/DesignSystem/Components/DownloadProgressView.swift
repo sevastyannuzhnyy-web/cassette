@@ -43,19 +43,15 @@ struct DownloadProgressView: View {
     var body: some View {
         VStack(spacing: CassetteSpacing.xs) {
             if downloaded == 0 {
-                HStack(spacing: CassetteSpacing.s) {
-                    ProgressView().scaleEffect(0.8)
-                    Text("Starting download…")
-                        .font(.cassetteCaption)
-                        .foregroundStyle(secondaryColor)
-                }
+                ProgressView()
             } else {
                 ProgressView(value: Double(downloaded), total: Double(max(total, 1)))
                     .progressViewStyle(.linear)
                     .tint(tint)
                     .frame(maxWidth: 280)
-                Text("Downloading \(downloaded)/\(total) tracks")
+                Text(verbatim: "\(downloaded) / \(total)")
                     .font(.cassetteCaption)
+                    .monospacedDigit()
                     .foregroundStyle(secondaryColor)
             }
         }

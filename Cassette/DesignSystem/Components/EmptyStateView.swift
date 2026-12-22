@@ -10,10 +10,9 @@ import SwiftUI
 /// Usage examples:
 /// ```swift
 /// EmptyStateView(systemImage: "music.mic", title: "No Artists")
-/// EmptyStateView(systemImage: "wifi.slash", title: "You're Offline",
-///                subtitle: "Downloaded content is still available.",
-///                action: .init(label: "Retry") { Task { await vm.load() } })
+/// EmptyStateView(error: error) { Task { await vm.load() } }
 /// ```
+/// The title alone should do: a subtitle is for the rare case where the reader has to act on it.
 struct EmptyStateView: View {
     struct Action {
         let label: LocalizedStringKey
@@ -62,6 +61,20 @@ struct EmptyStateView: View {
     }
 }
 
+// MARK: - Errors
+
+extension EmptyStateView {
+    /// What happened and one button. The advice shows only where Retry can't help and the reader has to do it.
+    init(error: UserFacingError, retry: @escaping () -> Void) {
+        self.init(
+            systemImage: "exclamationmark.triangle",
+            title: LocalizedStringKey(error.errorDescription ?? ""),
+            subtitle: error.recoverySuggestion.map { LocalizedStringKey($0) },
+            action: error.retryAction(retry)
+        )
+    }
+}
+
 // MARK: - Retry
 
 extension UserFacingError {
@@ -80,7 +93,6 @@ extension UserFacingError {
     EmptyStateView(
         systemImage: "magnifyingglass",
         title: "No Results",
-        subtitle: "Try a different search term.",
         action: .init(label: "Clear") {}
     )
 }

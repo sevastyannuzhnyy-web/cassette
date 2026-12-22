@@ -42,13 +42,6 @@ struct WidgetPicksTests {
         #expect(SharedPicks.moment(tuesday(24), calendar: calendar) == "Среда, ночь")
     }
 
-    @Test("шапка виджета и подпись экрана подборки говорят одно и то же")
-    func sameMomentAsScreen() {
-        for hour in 0..<24 {
-            #expect(SharedPicks.moment(tuesday(hour), calendar: calendar) == WavePicksText.moment(tuesday(hour), calendar: calendar))
-        }
-    }
-
     @Test("подборка устаревает ровно через 6 часов")
     func staleness() {
         let picks = picks(3, builtAt: tuesday(9))

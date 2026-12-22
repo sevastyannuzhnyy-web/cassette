@@ -184,28 +184,16 @@ struct AlbumDetailView: View {
                 } else if let vm = viewModel {
                     if songs.isEmpty {
                         if mode == .downloadedOnly {
-                            EmptyStateView(
-                                systemImage: "arrow.down.circle.slash",
-                                title: "No Downloaded Tracks",
-                                subtitle: "No tracks from this album have been downloaded."
-                            )
+                            EmptyStateView(systemImage: "arrow.down.circle.slash", title: "No Downloaded Tracks")
                         } else if let error = vm.error {
-                            EmptyStateView(
-                                systemImage: "exclamationmark.triangle",
-                                title: "Unable to Load Album",
-                                subtitle: LocalizedStringKey(error.displayMessage),
-                                action: error.retryAction { Task { await vm.load() } }
-                            )
+                            EmptyStateView(error: error) { Task { await vm.load() } }
                         } else {
-                            EmptyStateView(
-                                systemImage: "music.note",
-                                title: "No Tracks",
-                                subtitle: "This album doesn't have any tracks yet."
-                            )
+                            EmptyStateView(systemImage: "music.note", title: "No Tracks")
                         }
                     } else if let serverId = container?.serverState.activeServer?.id {
                         AlbumSongRows(
                             songs: songs,
+                            albumArtist: vm.artistName,
                             albumId: albumId,
                             serverId: serverId,
                             downloadingIds: vm.downloadingIds,
@@ -592,19 +580,17 @@ struct AlbumDetailView: View {
                 let downloaded = downloadedCount
                 VStack(spacing: CassetteSpacing.xs) {
                     if downloaded == 0 {
-                        HStack(spacing: CassetteSpacing.s) {
-                            ProgressView().scaleEffect(0.8)
-                            Text("Starting download…")
-                                .font(.cassetteCaption)
-                                .foregroundStyle(headerSecondaryColor)
-                        }
+                        ProgressView()
+                            .accessibilityLabel("Starting download…")
                     } else {
                         ProgressView(value: Double(downloaded), total: Double(max(total, 1)))
                             .progressViewStyle(.linear)
                             .tint(CassetteColors.accentForeground(on: theme.dominantColor))
                             .frame(maxWidth: 280)
-                        Text("Downloading \(downloaded)/\(total) tracks")
-                            .font(.cassetteCaption)
+                            .accessibilityHidden(true)
+                        Text(verbatim: "\(downloaded) / \(total)")
+                            .font(.cassetteCaption.monospacedDigit())
+                            .accessibilityLabel("Downloading \(downloaded)/\(total) tracks")
                             .foregroundStyle(headerSecondaryColor)
                     }
                 }
@@ -629,6 +615,8 @@ private nonisolated enum AlbumDownloadState {
 /// overriding the isDownloaded flag per row without requiring a VM reload.
 struct AlbumSongRows: View {
     let songs: [DisplayableSong]
+    /// Уже стоит в шапке: под песней пишется только другой исполнитель (гость, сборник).
+    let albumArtist: String?
     let downloadingIds: Set<String>
     let titleColor: Color
     let secondaryColor: Color
@@ -644,8 +632,9 @@ struct AlbumSongRows: View {
         Set(allFavorites.map(\.id))
     }
 
-    init(songs: [DisplayableSong], albumId: String, serverId: UUID, downloadingIds: Set<String> = [], titleColor: Color = .primary, secondaryColor: Color = .secondary, onTap: @escaping (Int) -> Void, onDownload: ((String) -> Void)? = nil, onRemoveDownload: ((String) -> Void)? = nil, onAddToPlaylist: ((DisplayableSong) -> Void)? = nil) {
+    init(songs: [DisplayableSong], albumArtist: String?, albumId: String, serverId: UUID, downloadingIds: Set<String> = [], titleColor: Color = .primary, secondaryColor: Color = .secondary, onTap: @escaping (Int) -> Void, onDownload: ((String) -> Void)? = nil, onRemoveDownload: ((String) -> Void)? = nil, onAddToPlaylist: ((DisplayableSong) -> Void)? = nil) {
         self.songs = songs
+        self.albumArtist = albumArtist
         self.downloadingIds = downloadingIds
         self.titleColor = titleColor
         self.secondaryColor = secondaryColor
@@ -674,14 +663,14 @@ struct AlbumSongRows: View {
             let downloadAction: (() -> Void)? = (liveDownloaded || isDownloading) ? nil : onDownload.map { action in { action(song.id) } }
             let removeAction: (() -> Void)? = liveDownloaded ? onRemoveDownload.map { action in { action(song.id) } } : nil
             #if os(macOS)
-            SongRow(song: liveSong, index: index + 1, isFavorite: favoriteSongIds.contains("song:\(song.id)"), titleColor: titleColor, secondaryColor: secondaryColor, onDownload: downloadAction, onRemoveDownload: removeAction, isDownloading: isDownloading, onAddToPlaylist: onAddToPlaylist)
+            SongRow(song: liveSong, index: index + 1, showArtist: song.artist != albumArtist, isFavorite: favoriteSongIds.contains("song:\(song.id)"), titleColor: titleColor, secondaryColor: secondaryColor, onDownload: downloadAction, onRemoveDownload: removeAction, isDownloading: isDownloading, onAddToPlaylist: onAddToPlaylist)
                 .padding(.horizontal, CassetteSpacing.l)
                 .onTapGesture { onTap(index) }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             #else
             VStack(spacing: 0) {
-                SongRow(song: liveSong, index: index + 1, isFavorite: favoriteSongIds.contains("song:\(song.id)"), titleColor: titleColor, secondaryColor: secondaryColor, onDownload: downloadAction, onRemoveDownload: removeAction, isDownloading: isDownloading, onAddToPlaylist: onAddToPlaylist)
+                SongRow(song: liveSong, index: index + 1, showArtist: song.artist != albumArtist, isFavorite: favoriteSongIds.contains("song:\(song.id)"), titleColor: titleColor, secondaryColor: secondaryColor, onDownload: downloadAction, onRemoveDownload: removeAction, isDownloading: isDownloading, onAddToPlaylist: onAddToPlaylist)
                     .padding(.horizontal, CassetteSpacing.l)
                     .contentShape(Rectangle())
                     .onTapGesture { onTap(index) }

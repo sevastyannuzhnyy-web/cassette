@@ -56,11 +56,7 @@ struct QueueView: View {
         if let playerState = container?.playerState, !playerState.queue.isEmpty {
             queueList(playerState)
         } else {
-            EmptyStateView(
-                systemImage: "list.bullet",
-                title: "Queue is empty",
-                subtitle: "Start playing music to see your queue here."
-            )
+            EmptyStateView(systemImage: "list.bullet", title: "Queue is empty")
         }
     }
 
@@ -379,14 +375,10 @@ struct InlineQueueList: View {
         let mine = wave?.isPlayingWave == true ? Set(wave?.userQueued ?? []) : nil
 
         if upNext.isEmpty, playerState.continuesWithWave, playerState.repeatMode == .off, !playerState.isLiveStream {
-            EmptyStateView(systemImage: "waveform", title: "Дальше волна", subtitle: "Пойдёт от этой песни.")
+            EmptyStateView(systemImage: "waveform", title: "Дальше волна")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if upNext.isEmpty {
-            EmptyStateView(
-                systemImage: "list.bullet",
-                title: "Nothing up next",
-                subtitle: "Tracks you add to the queue appear here."
-            )
+            EmptyStateView(systemImage: "list.bullet", title: "Nothing up next")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {

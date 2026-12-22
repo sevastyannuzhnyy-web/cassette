@@ -77,25 +77,12 @@ struct AlbumsListView: View {
             if let serverId = container?.serverState.activeServer?.id {
                 OfflineAlbumsContent(serverId: serverId)
             } else {
-                EmptyStateView(
-                    systemImage: "wifi.slash",
-                    title: "You're Offline",
-                    subtitle: "Connect to your server to browse albums."
-                )
+                EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
             }
         } else if let error = vm.error, vm.albums.isEmpty {
-            EmptyStateView(
-                systemImage: "exclamationmark.triangle",
-                title: "Unable to Load Albums",
-                subtitle: LocalizedStringKey(error.displayMessage),
-                action: error.retryAction { Task { await vm.load() } }
-            )
+            EmptyStateView(error: error) { Task { await vm.load() } }
         } else if vm.albums.isEmpty {
-            EmptyStateView(
-                systemImage: "square.stack",
-                title: "No Albums",
-                subtitle: "Your library appears to be empty."
-            )
+            EmptyStateView(systemImage: "square.stack", title: "No Albums")
         } else if gridLayout {
             albumsGrid(vm)
         } else {
@@ -218,11 +205,7 @@ private struct OfflineAlbumsContent: View {
 
     var body: some View {
         if displayAlbums.isEmpty {
-            EmptyStateView(
-                systemImage: "wifi.slash",
-                title: "You're Offline",
-                subtitle: "No downloaded albums available. Download albums while online to listen offline."
-            )
+            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
         } else {
             List {
                 Section("Downloaded Albums") {

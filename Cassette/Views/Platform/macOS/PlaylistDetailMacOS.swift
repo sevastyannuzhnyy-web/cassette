@@ -134,12 +134,7 @@ struct PlaylistDetailMacOS: View {
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                 } else if songs.isEmpty, let error = vm.error {
-                    EmptyStateView(
-                        systemImage: "exclamationmark.triangle",
-                        title: "Unable to Load Playlist",
-                        subtitle: LocalizedStringKey(error.displayMessage),
-                        action: error.retryAction { Task { await vm.load() } }
-                    )
+                    EmptyStateView(error: error) { Task { await vm.load() } }
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 } else if let serverId = container?.serverState.activeServer?.id {

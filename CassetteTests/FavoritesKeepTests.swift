@@ -116,12 +116,12 @@ struct FavoritesKeepCaptionTests {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file).replacingOccurrences(of: " ", with: nbsp)
     }
 
-    @Test("«412 песен, около 3,1 ГБ»: объём как в Настройках, с неразрывным пробелом")
+    @Test("«412 песен · 3,1 ГБ»: объём как в Настройках, с неразрывным пробелом")
     func caption() {
-        #expect(FavoritesKeep.caption(songs: 412, bytes: 3_140_000_000) == "412 песен, около \(settingsSize(3_140_000_000))")
-        #expect(FavoritesKeep.caption(songs: 1, bytes: 8_000_000) == "1 песня, около \(settingsSize(8_000_000))")
-        #expect(FavoritesKeep.caption(songs: 22, bytes: 2_000_000_000) == "22 песни, около \(settingsSize(2_000_000_000))")
-        #expect(FavoritesKeep.caption(songs: 0, bytes: 0) == "В Любимом пока нет песен")
+        #expect(FavoritesKeep.caption(songs: 412, bytes: 3_140_000_000) == "412 песен · \(settingsSize(3_140_000_000))")
+        #expect(FavoritesKeep.caption(songs: 1, bytes: 8_000_000) == "1 песня · \(settingsSize(8_000_000))")
+        #expect(FavoritesKeep.caption(songs: 22, bytes: 2_000_000_000) == "22 песни · \(settingsSize(2_000_000_000))")
+        #expect(FavoritesKeep.caption(songs: 0, bytes: 0) == "Пока пусто")
         let size = FavoritesKeep.sizeText(3_140_000_000)
         #expect(size.contains(nbsp))
         #expect(!size.contains(" "))
@@ -132,7 +132,7 @@ struct FavoritesKeepCaptionTests {
     func toggleCaption() {
         #expect(FavoritesKeep.toggleCaption(knowsStarred: true, songs: 412, bytes: 3_140_000_000)
                 == FavoritesKeep.caption(songs: 412, bytes: 3_140_000_000))
-        #expect(FavoritesKeep.toggleCaption(knowsStarred: false, songs: 0, bytes: 0) == "Скачает всё Любимое и новые лайки")
+        #expect(FavoritesKeep.toggleCaption(knowsStarred: false, songs: 0, bytes: 0).isEmpty)
     }
 
     @Test("строки докачки говорят реальные числа")
@@ -263,8 +263,7 @@ struct FavoritesKeeperTests {
         starred.songs = starredSongs("a", "b", "c")
         downloads.onDisk = ["b"]
         let keeper = makeKeeper()
-        #expect(FavoritesKeep.toggleCaption(knowsStarred: keeper.knowsStarred, songs: keeper.starredCount, bytes: keeper.estimatedBytes)
-                == "Скачает всё Любимое и новые лайки")
+        #expect(FavoritesKeep.toggleCaption(knowsStarred: keeper.knowsStarred, songs: keeper.starredCount, bytes: keeper.estimatedBytes).isEmpty)
 
         await keeper.previewIfNeeded()
         #expect(starred.calls == 1)

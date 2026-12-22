@@ -39,18 +39,9 @@ struct ArtistsListMacOS: View {
         if vm.isLoading && vm.indexes.isEmpty {
             LoadingStateView()
         } else if let error = vm.error, vm.indexes.isEmpty {
-            EmptyStateView(
-                systemImage: "exclamationmark.triangle",
-                title: "Unable to Load Artists",
-                subtitle: LocalizedStringKey(error.displayMessage),
-                action: error.retryAction { Task { await vm.load() } }
-            )
+            EmptyStateView(error: error) { Task { await vm.load() } }
         } else if vm.indexes.isEmpty {
-            EmptyStateView(
-                systemImage: "music.mic",
-                title: "No Artists",
-                subtitle: "Your library appears to be empty."
-            )
+            EmptyStateView(systemImage: "music.mic", title: "No Artists")
         } else {
             let allArtists = artistSort.sorted(vm.indexes.flatMap(\.artist))
             GeometryReader { geo in
@@ -62,7 +53,7 @@ struct ArtistsListMacOS: View {
                         LazyVGrid(columns: columns, spacing: 32) {
                             ForEach(allArtists) { artist in
                                 NavigationLink(value: HomeDestination.artist(artist)) {
-                                    ArtistGridCard(artist: artist)
+                                    ArtistGridCard(artist: artist, showAlbumCount: artistSort == .albumCount)
                                 }
                                 .buttonStyle(.plain)
                                 .id(artist.id)

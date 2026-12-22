@@ -195,8 +195,8 @@ struct WavePicksTests {
         #expect(h.model.picks.count == 20)
         #expect(h.model.picksRevision == 1)
         #expect(h.toast.current == nil)
-        #expect(WaveDevicePicksText.subtitle(.unreachable, isOnline: true) == "Без сервера · из того, что в телефоне")
-        #expect(WaveDevicePicksText.subtitle(.unreachable, isOnline: false) == "Без сети · из того, что в телефоне")
+        #expect(WaveDevicePicksText.notice(.unreachable, isOnline: true) == "Без сервера")
+        #expect(WaveDevicePicksText.notice(.unreachable, isOnline: false) == "Без сети")
         #expect(WaveDevicePicksText.steer(.unreachable, isOnline: true) == "Курс получится задать, когда сервер ответит")
         #expect(WaveDevicePicksText.steer(.unreachable, isOnline: false) == "Курс получится задать, когда появится сеть")
     }
@@ -210,11 +210,11 @@ struct WavePicksTests {
 
         #expect(h.model.picksFallback == .authFailed)
         #expect(h.model.picks.count == 20)
-        #expect(WaveDevicePicksText.subtitle(.authFailed, isOnline: true) == "Пароль от сервера сменился · из того, что в телефоне")
+        #expect(WaveDevicePicksText.notice(.authFailed, isOnline: true) == "Пароль от сервера сменился")
         #expect(WaveDevicePicksText.steer(.authFailed, isOnline: true) == "Курс получится задать после нового пароля")
     }
 
-    @Test("в телефоне пусто: пустой список и подсказка про «Держать Любимое в телефоне»")
+    @Test("в телефоне пусто: пустой список, не ошибка")
     func emptyDevice() async {
         let h = makeHarness()
         h.server.setOffline(true)
@@ -224,10 +224,6 @@ struct WavePicksTests {
         #expect(h.model.picksPhase == .ready)
         #expect(h.model.picksFallback == .unreachable)
         #expect(h.model.picks.isEmpty)
-        #expect(WaveDevicePicksText.empty(.unreachable, isOnline: true)
-                == "Без сервера и без скачанного. Включи «Держать Любимое в телефоне»")
-        #expect(WaveDevicePicksText.empty(.unreachable, isOnline: false)
-                == "Без сети и без скачанного. Включи «Держать Любимое в телефоне»")
     }
 
     @Test("тап из телефона: волна выключается, событий ей нет; сервер вернулся — список настоящий, песня играет дальше")

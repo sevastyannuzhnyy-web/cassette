@@ -57,14 +57,4 @@ struct WavePicksTextTests {
         #expect(WavePicksText.reason("Из «»", loved: false) == "Из «»")
         #expect(WavePicksText.reason("", loved: false) == nil)
     }
-
-    @Test("подзаголовок: день недели и время суток")
-    func moment() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        let monday19 = Date(timeIntervalSince1970: 1_796_670_000)
-        #expect(WavePicksText.moment(monday19, calendar: calendar) == "Понедельник, вечер")
-        #expect(WavePicksText.moment(monday19.addingTimeInterval(-12 * 3600), calendar: calendar) == "Понедельник, утро")
-        #expect(WavePicksText.moment(monday19.addingTimeInterval(5 * 3600), calendar: calendar) == "Вторник, ночь")
-    }
 }

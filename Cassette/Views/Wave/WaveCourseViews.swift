@@ -53,7 +53,7 @@ struct WaveCourseSheet: View {
                         .onTapGesture { askFocused = false }
                         HStack(spacing: CassetteSpacing.m) {
                             WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
-                                         enabled: data.canSteer, height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
+                                         blocked: WaveCourseText.blocked(data), height: 46, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                             // Как у поля поиска: «Отменить» закрывает поле, черновик остаётся.
                             if askFocused {
                                 Button { askFocused = false } label: {

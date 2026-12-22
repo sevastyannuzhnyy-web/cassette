@@ -25,7 +25,6 @@ struct OnboardingView: View {
                     ))
             case .cache:
                 OnboardingCacheStepView(
-                    onSkip: { step = .listenBrainz },
                     onContinue: { step = .listenBrainz }
                 )
                 .transition(.asymmetric(
@@ -34,7 +33,6 @@ struct OnboardingView: View {
                 ))
             case .listenBrainz:
                 OnboardingListenBrainzStepView(
-                    onSkip: { step = .externalProviders },
                     onContinue: { step = .externalProviders }
                 )
                 .transition(.asymmetric(
@@ -43,7 +41,6 @@ struct OnboardingView: View {
                 ))
             case .externalProviders:
                 OnboardingExternalProvidersStepView(
-                    onSkip: { step = .complete },
                     onContinue: { step = .complete }
                 )
                 .transition(.asymmetric(

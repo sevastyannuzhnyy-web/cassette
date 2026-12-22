@@ -127,14 +127,6 @@ struct PlaylistDetailView: View {
         #endif
     }
 
-    /// Header metadata line, Apple-Music style: "N songs · Updated <relative date>".
-    private func metadataLine(count: Int, updated: Date?) -> String {
-        var parts = [String(localized: "\(count) songs")]
-        if let updated {
-            parts.append("обновлён \(updated.formatted(.relative(presentation: .named)))")
-        }
-        return parts.joined(separator: " · ")
-    }
     private var heroIconColor: Color {
         colorScheme == .dark ? Color.cassetteAccentSecondary : CassetteColors.accentForeground(on: theme.dominantColor)
     }
@@ -175,20 +167,11 @@ struct PlaylistDetailView: View {
     @ViewBuilder
     private func loadedRows(_ vm: PlaylistDetailViewModel, songs: [DisplayableSong]) -> some View {
         if songs.isEmpty, let error = vm.error {
-            EmptyStateView(
-                systemImage: "exclamationmark.triangle",
-                title: "Unable to Load Playlist",
-                subtitle: LocalizedStringKey(error.displayMessage),
-                action: error.retryAction { Task { await vm.load() } }
-            )
+            EmptyStateView(error: error) { Task { await vm.load() } }
             .listRowSeparator(.hidden)
             .listRowBackground(bodyColor)
         } else if songs.isEmpty {
-            EmptyStateView(
-                systemImage: "music.note.list",
-                title: "Empty Playlist",
-                subtitle: "This playlist doesn't have any tracks yet."
-            )
+            EmptyStateView(systemImage: "music.note.list", title: "Empty Playlist")
             .listRowSeparator(.hidden)
             .listRowBackground(bodyColor)
         } else if let serverId = container?.serverState.activeServer?.id {
@@ -865,7 +848,7 @@ struct PlaylistDetailView: View {
                 if vm == nil {
                     SkeletonTextLine(font: .callout.weight(.semibold), width: 140, barHeight: 18)
                         .padding(.bottom, CassetteSpacing.s)
-                } else if let owner = vm?.owner {
+                } else if let owner = vm?.owner, owner != container?.serverState.activeServer?.username {
                     Text("by \(owner)")
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(headerSecondaryColor)
@@ -875,7 +858,7 @@ struct PlaylistDetailView: View {
                     SkeletonTextLine(font: .cassetteCaption, width: 100, barHeight: 14)
                 } else if vm != nil {
                     let count = resolvedSongs(vm).count
-                    Text(metadataLine(count: count, updated: vm?.playlistDetail?.changed))
+                    Text("\(count) songs")
                         .font(.cassetteCaption)
                         .foregroundStyle(theme.tertiaryContentColor)
                 }

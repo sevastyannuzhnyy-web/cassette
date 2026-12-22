@@ -10,6 +10,8 @@ import SwiftSonic
 /// The circle fills the cell width up to a cap, so it adapts to different column counts.
 struct ArtistGridCard: View {
     let artist: ArtistID3
+    /// Число нужно, только когда список по нему и отсортирован.
+    var showAlbumCount = false
     #if os(macOS)
     @State private var isHovered = false
     #endif
@@ -35,7 +37,7 @@ struct ArtistGridCard: View {
                 .lineLimit(1)
                 .multilineTextAlignment(.center)
 
-            if let count = artist.albumCount {
+            if showAlbumCount, let count = artist.albumCount {
                 Text("\(count) albums")
                     .font(.cassetteCaption)
                     .foregroundStyle(.secondary)

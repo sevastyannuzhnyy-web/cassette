@@ -15,16 +15,12 @@ struct CatalogSearchSection: View {
         switch model.search {
         case .idle:   // каталогов нет (офлайн, сервер без сервиса): пустая библиотека говорит сама
             if libraryEmpty {
-                EmptyStateView(systemImage: "magnifyingglass", title: "Ничего не нашлось",
-                               subtitle: "В библиотеке такого нет. Попробуй написать иначе.")
+                EmptyStateView(systemImage: "magnifyingglass", title: "Ничего не нашлось")
                     .listRowSeparator(.hidden)
             }
         case .loading:
             SearchResultsSection(Self.title, spinner: true) {
-                Text("Ищу в каталогах…")
-                    .font(.cassetteCaption)
-                    .foregroundStyle(.secondary)
-                    .listRowSeparator(.hidden)
+                EmptyView()
             }
         case .failed:
             SearchResultsSection(Self.title) {
@@ -52,12 +48,8 @@ struct CatalogSearchSection: View {
                     }
                 }
             } else if libraryEmpty, !refreshing {
-                EmptyStateView(
-                    systemImage: "magnifyingglass",
-                    title: "Ничего не нашлось",
-                    subtitle: "Ни в библиотеке, ни в Яндекс Музыке и Apple Music. Попробуй написать иначе."
-                )
-                .listRowSeparator(.hidden)
+                EmptyStateView(systemImage: "magnifyingglass", title: "Ничего не нашлось")
+                    .listRowSeparator(.hidden)
             }
         }
     }
@@ -70,15 +62,21 @@ private struct CatalogTrackRow: View {
 
     private var isActive: Bool { [.queued, .downloading, .importing].contains(row) }
 
+    /// Альбом у нескачанной: по нему отличают студийную версию от концертной.
     private var subtitle: String {
+        if row == .failed { return "Не скачалось" }
+        return track.songId != nil ? track.artist : [track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Состояние глазами видно по кольцу и стрелке справа, словами его слышит только VoiceOver.
+    private var spokenState: String {
         switch row {
-        case .queued: "В очереди…"
-        case .downloading: "Скачиваю на сервер…"
-        case .importing: "Добавляю в библиотеку…"
-        case .ready: "В библиотеке · " + track.artist
-        case .failed: "Не скачалось · нажми, чтобы повторить"
-        case nil: track.songId != nil ? "В библиотеке · " + track.artist
-            : [track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " · ")
+        case .queued: "В очереди"
+        case .downloading: "Скачиваю на сервер"
+        case .importing: "Добавляю в библиотеку"
+        case .ready: "В библиотеке"
+        case .failed: "Не скачалось. Нажми, чтобы повторить"
+        case nil: track.songId != nil ? "В библиотеке" : ""
         }
     }
 
@@ -106,6 +104,8 @@ private struct CatalogTrackRow: View {
                     .foregroundStyle(row == .failed ? Color.red : Color.secondary)
                     .lineLimit(1)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(Text(verbatim: spokenState))
 
             Spacer(minLength: 0)
 

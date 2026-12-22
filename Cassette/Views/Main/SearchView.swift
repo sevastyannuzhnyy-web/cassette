@@ -267,12 +267,7 @@ struct SearchView: View {
             .padding(.vertical, CassetteSpacing.xl)
         case .failed:
             if let error = vm.searchError {
-                EmptyStateView(
-                    systemImage: "exclamationmark.triangle",
-                    title: "Search Unavailable",
-                    subtitle: LocalizedStringKey(error.localizedDescription),
-                    action: error.retryAction { Task { await vm.search(query: searchQuery) } }
-                )
+                EmptyStateView(error: error) { Task { await vm.search(query: searchQuery) } }
                 .listRowSeparator(.hidden)
                 // The server is unreachable while the device still has a path (server down, off-VPN):
                 // downloads are the only thing we can still answer with.
@@ -320,59 +315,62 @@ struct SearchView: View {
     }
 
     /// While a newer query is in flight the previous results stay in place, dimmed, with a small
-    /// spinner in the first section's title row: the list never blanks out between keystrokes.
+    /// spinner in the first title row: the list never blanks out between keystrokes.
     @ViewBuilder
     private func resultsContent(_ layout: SearchLayout, vm: SearchViewModel, refreshing: Bool) -> some View {
-        bestMatchSection(layout.best, refreshing: refreshing)
+        bestMatchSection(
+            layout.best,
+            refreshing: refreshing,
+            spinner: refreshing && layout.songs.isEmpty && layout.albums.isEmpty && layout.artists.isEmpty
+        )
         SearchSongResultsSection(
             songs: layout.topSongs.map { DisplayableSong(from: $0) },
             onAddToPlaylist: { s in songToAddToPlaylist = s },
             playsWave: true,
             dimmed: refreshing,
-            spinner: refreshing && layout.best == nil,
+            spinner: refreshing,
             more: layout.hasMoreSongs ? SearchMoreTarget(query: vm.resultsQuery, kind: .songs) : nil
         )
         albumResultsSection(
             layout.topAlbums,
             refreshing: refreshing,
-            spinner: refreshing && layout.best == nil && layout.songs.isEmpty,
+            spinner: refreshing && layout.songs.isEmpty,
             more: layout.hasMoreAlbums ? SearchMoreTarget(query: vm.resultsQuery, kind: .albums) : nil
         )
         artistResultsSection(
             layout.artists,
             refreshing: refreshing,
-            spinner: refreshing && layout.best == nil && layout.songs.isEmpty && layout.albums.isEmpty
+            spinner: refreshing && layout.songs.isEmpty && layout.albums.isEmpty
         )
         playlistResultsSection(layout.playlists, vm: vm, refreshing: refreshing)
         catalogSection(libraryEmpty: false, hiddenSongIds: Set((vm.searchResults?.song ?? []).map(\.id)))
     }
 
+    /// No title: being first and alone says it.
     @ViewBuilder
-    private func bestMatchSection(_ best: SearchLayout.Best?, refreshing: Bool) -> some View {
+    private func bestMatchSection(_ best: SearchLayout.Best?, refreshing: Bool, spinner: Bool) -> some View {
         switch best {
         case .artist(let artist):
-            SearchResultsSection(Self.bestMatchTitle, dimmed: refreshing, spinner: refreshing) {
+            SearchResultsSection(nil, dimmed: refreshing, spinner: spinner) {
                 NavigationLink(value: artist) { ArtistRow(artist: artist) }
             }
         case .album(let album):
-            SearchResultsSection(Self.bestMatchTitle, dimmed: refreshing, spinner: refreshing) {
+            SearchResultsSection(nil, dimmed: refreshing, spinner: spinner) {
                 NavigationLink(value: album) { SearchAlbumRow(album: album) }
             }
         case .song(let song):
             SearchSongResultsSection(
-                title: Self.bestMatchTitle,
+                title: nil,
                 songs: [DisplayableSong(from: song)],
                 onAddToPlaylist: { s in songToAddToPlaylist = s },
                 playsWave: true,
                 dimmed: refreshing,
-                spinner: refreshing
+                spinner: spinner
             )
         case nil:
             EmptyView()
         }
     }
-
-    private static let bestMatchTitle: LocalizedStringKey = "Лучшее совпадение"
 
     @ViewBuilder
     private func artistResultsSection(_ artists: [ArtistID3], refreshing: Bool, spinner: Bool) -> some View {
@@ -509,11 +507,7 @@ struct SearchView: View {
                 .map { DisplayableSong(from: $0) }
             if songs.isEmpty && artists.isEmpty && albums.isEmpty {
                 if showsEmptyState {
-                    EmptyStateView(
-                        systemImage: "wifi.slash",
-                        title: "No Downloaded Matches",
-                        subtitle: "Only downloaded music can be searched while offline."
-                    )
+                    EmptyStateView(systemImage: "wifi.slash", title: "No Downloaded Matches")
                     .listRowSeparator(.hidden)
                 }
             } else {
@@ -548,7 +542,7 @@ struct SearchView: View {
     // MARK: - Song results section (isolated to prevent @Query re-renders in SearchView body)
 
     private struct SearchSongResultsSection: View {
-        var title: LocalizedStringKey = "Songs"
+        var title: LocalizedStringKey? = "Songs"
         let songs: [DisplayableSong]
         let onAddToPlaylist: (DisplayableSong) -> Void
         /// Online: a tap plays that song alone and the wave continues from it, like a tap in «Что включить?».
@@ -634,11 +628,12 @@ struct SearchView: View {
             let _ = Logger.ui.debug("[SEARCH-OPEN] SearchHistoryListView.body — @Query:\(historyEntries.count) server-filtered:\(history.count) filter:\(filterMs)ms")
             let _ = { if filterMs > 16 { Logger.ui.warning("[BODY-SLOW] SearchHistoryListView filter=\(filterMs)ms (main thread)") } }()
             if history.isEmpty {
-                EmptyStateView(
-                    systemImage: "magnifyingglass",
-                    title: "Search your library",
-                    subtitle: "Find songs, albums, artists, and playlists from your server."
-                )
+                // The title and the field below already say «Поиск».
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 48, weight: .light))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     Section {
@@ -698,8 +693,6 @@ struct SearchView: View {
                         Task { await container?.searchHistoryService.clear(serverId: serverId) }
                     }
                     Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("This will remove all your recent searches. This action cannot be undone.")
                 }
             }
         }
@@ -737,14 +730,15 @@ private struct ConnectionProbe: View {
 /// A results section whose title scrolls away with its rows. A plain list pins section headers,
 /// and on iOS 26 the pinned header has no background, so it is drawn over the row under it.
 struct SearchResultsSection<Content: View>: View {
-    let title: LocalizedStringKey
+    /// `nil`: rows without a title row.
+    let title: LocalizedStringKey?
     /// The rows belong to an older query while a newer one is in flight.
     let dimmed: Bool
     /// Small spinner in the title row: a newer query is in flight.
     let spinner: Bool
     @ViewBuilder let content: Content
 
-    init(_ title: LocalizedStringKey, dimmed: Bool = false, spinner: Bool = false, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey?, dimmed: Bool = false, spinner: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
         self.dimmed = dimmed
         self.spinner = spinner
@@ -753,20 +747,25 @@ struct SearchResultsSection<Content: View>: View {
 
     var body: some View {
         Section {
-            HStack {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if spinner {
-                    ProgressView()
-                        .controlSize(.small)
+            if let title {
+                HStack {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if spinner {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
                 }
+                .listRowSeparator(.hidden)
             }
-            .listRowSeparator(.hidden)
             content
                 .opacity(dimmed ? 0.5 : 1)
+                .overlay(alignment: .trailing) {
+                    if title == nil, spinner { ProgressView().controlSize(.small) }
+                }
         }
     }
 }

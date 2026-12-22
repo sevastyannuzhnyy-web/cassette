@@ -31,19 +31,6 @@ struct OnboardingCompleteView: View {
                         .foregroundStyle(CassetteColors.textPrimary)
                         .multilineTextAlignment(.center)
                         .onboardingEntrance(appeared, delay: 0.2, offset: 24)
-
-                    Text("Your library is waiting.\nTime to press play.")
-                        .font(.system(.body, design: .rounded))
-                        .foregroundStyle(CassetteColors.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .onboardingEntrance(appeared, delay: 0.3, offset: 24)
-
-                    Text("You can adjust everything anytime in Settings.")
-                        .font(.system(.footnote, design: .rounded))
-                        .foregroundStyle(CassetteColors.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .onboardingEntrance(appeared, delay: 0.4, offset: 24)
                 }
                 .padding(.horizontal, CassetteSpacing.xxxl)
 

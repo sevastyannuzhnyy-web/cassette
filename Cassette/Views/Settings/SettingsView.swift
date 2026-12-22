@@ -112,16 +112,13 @@ struct SettingsView: View {
     private func aboutSection() -> some View {
         Section("About") {
             LabeledContent {
-                Text("Moozig")
+                Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
             } label: {
                 Label {
-                    Text("App")
+                    Text(verbatim: "Moozig")
                 } icon: {
                     SettingsIcon(systemImage: "info.circle.fill")
                 }
-            }
-            LabeledContent("Version") {
-                Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
             }
             LabeledContent("License") {
                 Text("Mozilla Public License 2.0")
@@ -270,8 +267,6 @@ struct CacheSectionView: View {
 
         } header: {
             Text("Cache")
-        } footer: {
-            Text("Cached tracks let recently-played music load instantly without re-fetching from the server. Cache is automatic, sliding window — the oldest track is replaced when the limit is reached.")
         }
         .task {
             await refreshUsage()
@@ -462,16 +457,8 @@ struct DownloadsSectionView: View {
                 }
             }
 
-            if vm.displayAlbums.isEmpty && vm.downloadedPlaylists.isEmpty {
-                Text("No downloaded content.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
-            }
-
         } header: {
             Text("Downloads")
-        } footer: {
-            Text("Downloaded tracks are stored permanently and available offline. Format sets the quality new downloads are fetched at.")
         }
 
         if vm.isClearingAll || !vm.displayAlbums.isEmpty || !vm.downloadedPlaylists.isEmpty {
