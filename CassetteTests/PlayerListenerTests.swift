@@ -60,7 +60,7 @@ private struct Rig {
 @MainActor
 private func makeRig(
     index: Int = 0, playback: PlaybackState = .playing, offline: Set<String> = [],
-    held: Set<String> = [], retries: [Duration] = [.seconds(3600)]
+    held: Set<String> = [], retries: [Duration] = [.seconds(3600)], library: (any LibraryServiceProtocol)? = nil
 ) throws -> Rig {
     let container = try AppContainer(inMemory: true)
     container.serverState.activeServer = ServerSnapshot(from: ServerConfig(
@@ -71,7 +71,7 @@ private func makeRig(
     let player = PlayerService(
         state: state, mediaResolver: resolver, serverService: container.serverService,
         sessionService: container.sessionService, artworkImageCache: container.artworkImageCache,
-        libraryService: container.libraryService, audioStreamCache: container.audioStreamCache,
+        libraryService: library ?? container.libraryService, audioStreamCache: container.audioStreamCache,
         downloadService: container.downloadService, cacheSettings: container.cacheSettings,
         replayGainSettings: container.replayGainSettings, crossfadeSettings: container.crossfadeSettings,
         toastService: container.toastService, statsService: container.statsService,
@@ -346,15 +346,208 @@ struct PlayerListenerTests {
         #expect(rig.state.queue.map(\.id) == ["a", "c"])
     }
 
-    @Test("своя песня, вставленная перед автохвостом, не считается хвостом")
-    func insertedSongMovesTheExtensionBoundary() async throws {
-        let rig = try makeRig()
-        rig.state.originalQueueEndIndex = 2
-        await rig.player.playNext(song("d"))
-        #expect(rig.state.originalQueueEndIndex == 3)
+    // MARK: Скачанная из каталога (GET-01)
 
-        await rig.player.removeFromQueue(at: 1)
-        #expect(rig.state.originalQueueEndIndex == 2)
+    @Test("докачалась, пока играет другая: встаёт сразу за ней, играющая не сбита, своего тоста у вставки нет")
+    func fetchedSongGoesNext() async throws {
+        let rig = try makeRig(index: 1)
+        #expect(AppContainer.placeForFetched(in: rig.state) == .next)
+
+        await rig.player.insertNext([song("new")])
+
+        #expect(rig.state.queue.map(\.id) == ["a", "b", "new", "c"])
+        #expect(rig.state.currentTrack?.id == "b" && rig.state.playbackState == .playing)
+        #expect(rig.container.toastService.current == nil)
+    }
+
+    @Test("докачалась в тишине: играет сразу; под радио станцию не рвёт")
+    func fetchedSongPlaysInSilenceAndSparesRadio() throws {
+        #expect(AppContainer.placeForFetched(in: PlayerState()) == .alone)
+        #expect(AppContainer.placeForFetched(in: try makeRig(playback: .paused).state) == .now)
+        let radio = try makeRig().state
+        radio.currentRadio = try JSONDecoder().decode(
+            InternetRadioStation.self, from: Data(#"{"id": "r", "name": "R", "streamUrl": "http://127.0.0.1:9/r"}"#.utf8))
+        #expect(AppContainer.placeForFetched(in: radio) == .libraryOnly)
+    }
+
+    @Test("докачалась на паузе: играет сразу, альбом остаётся за ней")
+    func fetchedSongOnPauseKeepsTheAlbum() async throws {
+        let rig = try makeRig(index: 1, playback: .paused)
+        await rig.player.insertNext([song("new")])
+        try await rig.player.skipToNext()
+        #expect(rig.state.queue.map(\.id) == ["a", "b", "new", "c"] && rig.state.currentIndex == 2)
+        await rig.player.stop()
+    }
+
+    // MARK: Волна после очереди (MEX-02)
+
+    /// Песни, от которых плеер просил волну; пока `gate` закрыт, волна молчит.
+    @MainActor
+    private final class WaveProbe {
+        var asked: [String] = []
+        var gate: WaveGate?
+    }
+
+    private func answer(_ rig: Rig, _ outcome: WaveAfterQueue, held: Bool = false) async -> WaveProbe {
+        let probe = WaveProbe()
+        if held { probe.gate = WaveGate() }
+        rig.state.continuesWithWave = true
+        await rig.player.setWaveAfterQueue { song in
+            probe.asked.append(song.id)
+            await probe.gate?.pass()
+            return outcome
+        }
+        return probe
+    }
+
+    @Test("альбом кончился: волна спрошена от последней песни; не ответила, стоим в конце")
+    func endedQueueAsksTheWave() async throws {
+        let rig = try makeRig(index: 2)
+        let probe = await answer(rig, .unavailable)
+
+        try await rig.player.skipToNext()
+        await rig.player.waveAfterQueueTask?.value
+
+        #expect(probe.asked == ["c"])
+        #expect(rig.state.playbackState == .paused)
+        #expect(rig.state.position == 300)
+        await rig.player.stop()
+    }
+
+    @Test("волну после очереди не зовут: выключено, не конец, волна уже играет")
+    func noWaveWhenNotWanted() async throws {
+        let off = try makeRig(index: 2)
+        let offProbe = await answer(off, .started)
+        off.state.continuesWithWave = false
+        try await off.player.skipToNext()
+        #expect(offProbe.asked.isEmpty && off.state.playbackState == .paused)
+        await off.player.stop()
+
+        let middle = try makeRig(index: 1)
+        let middleProbe = await answer(middle, .started)
+        try await middle.player.skipToNext()
+        #expect(middleProbe.asked.isEmpty && middle.state.currentIndex == 2)
+        await middle.player.stop()
+
+        let wave = try makeRig(index: 2)
+        let waveProbe = await answer(wave, .started)
+        await wave.player.setWavePlaying(true)
+        try await wave.player.skipToNext()
+        #expect(waveProbe.asked.isEmpty && wave.state.playbackState == .paused)
+        await wave.player.stop()
+    }
+
+    @Test("пауза, пока волна отвечает: стоим в конце, поздний ответ ничего не меняет")
+    func pauseEndsTheWait() async throws {
+        let rig = try makeRig(index: 2)
+        let probe = await answer(rig, .unavailable, held: true)
+        try await rig.player.skipToNext()
+        await probe.gate?.arrived()
+        #expect(rig.state.playbackState == .loading)
+
+        await rig.player.pause()
+        #expect(rig.state.playbackState == .paused)
+
+        rig.state.position = 10
+        probe.gate?.open()
+        await rig.player.waveAfterQueueTask?.value
+        #expect(rig.state.position == 10)
+        await rig.player.stop()
+    }
+
+    @Test("включил другую песню, пока волна отвечает: отказ волны её не глушит")
+    func anotherSongEndsTheWait() async throws {
+        let rig = try makeRig(index: 2)
+        let probe = await answer(rig, .unavailable, held: true)
+        try await rig.player.skipToNext()
+        await probe.gate?.arrived()
+
+        try await rig.player.play(tracks: [song("x")], startIndex: 0)
+        probe.gate?.open()
+        await rig.player.waveAfterQueueTask?.value
+
+        #expect(rig.state.queue.map(\.id) == ["x"])
+        #expect(rig.state.playbackState != .paused)
+        await rig.player.stop()
+    }
+
+    @Test("включил волну сам, пока та отвечает: поздний отказ её не глушит")
+    func anotherWaveEndsTheWait() async throws {
+        let rig = try makeRig(index: 2)
+        let probe = await answer(rig, .overtaken, held: true)
+        try await rig.player.skipToNext()
+        await probe.gate?.arrived()
+
+        await rig.player.setWavePlaying(true)
+        try await rig.player.play(tracks: [song("x"), song("y")], startIndex: 0)
+        probe.gate?.open()
+        await rig.player.waveAfterQueueTask?.value
+
+        #expect(rig.state.queue.map(\.id) == ["x", "y"] && rig.state.currentIndex == 0)
+        #expect(rig.state.playbackState != .paused)
+        await rig.player.stop()
+    }
+
+    @Test("волна ответила, когда уже включили другое: её старт отменён; без этого он проходит", arguments: [true, false])
+    func lateWaveDoesNotStart(isOvertaken: Bool) async throws {
+        let rig = try makeRig(index: 2)
+        let gate = WaveGate()
+        rig.state.continuesWithWave = true
+        let wave = [song("w")]
+        await rig.player.setWaveAfterQueue { [player = rig.player] _ in
+            await gate.pass()
+            do {
+                try await player.play(tracks: wave, startIndex: 0)
+                return .started
+            } catch {
+                return .overtaken
+            }
+        }
+        try await rig.player.skipToNext()
+        await gate.arrived()
+        if isOvertaken { try await rig.player.play(tracks: [song("x")], startIndex: 0) }
+        gate.open()
+        await rig.player.waveAfterQueueTask?.value
+
+        #expect(rig.state.queue.map(\.id) == [isOvertaken ? "x" : "w"])
+        #expect(rig.state.playbackState != .paused)
+        await rig.player.stop()
+    }
+
+    @Test("микс ещё собирается, песня кончилась: волна его не выбрасывает, он встаёт в очередь")
+    func mixBeingBuiltComesBeforeTheWave() async throws {
+        let library = CoverTestLibraryService()
+        let gate = WaveGate()
+        let mix = [song("m1")]
+        library.mix = { await gate.pass(); return mix }
+        let rig = try makeRig(library: library)
+        let probe = await answer(rig, .started)
+
+        try await rig.player.playInstantMix(from: .song(id: "x"), startingWith: song("x"))
+        await gate.arrived()
+        try await rig.player.skipToNext()
+        #expect(probe.asked.isEmpty)
+
+        gate.open()
+        await rig.player.mixTask?.value
+        #expect(rig.state.queue.map(\.id) == ["x", "m1"])
+        await rig.player.stop()
+    }
+
+    @Test("добавил песню, пока волна отвечает: играет добавленная")
+    func addedSongGoesBeforeTheWave() async throws {
+        let rig = try makeRig(index: 2)
+        let probe = await answer(rig, .overtaken, held: true)
+        try await rig.player.skipToNext()
+        await probe.gate?.arrived()
+
+        await rig.player.insertNext([song("new")])
+        probe.gate?.open()
+        await rig.player.waveAfterQueueTask?.value
+
+        #expect(rig.state.currentIndex == 3)
+        #expect(await rig.resolver.asked.last == "new")
+        await rig.player.stop()
     }
 
     #if os(iOS)
@@ -376,6 +569,23 @@ struct PlayerListenerTests {
 
         #expect(rig.state.playbackState == .paused)
         #expect(await rig.resolver.asked.isEmpty)
+    }
+
+    @Test("звонок, пока волна отвечает: посреди звонка она не включается")
+    func callEndsTheWaitForTheWave() async throws {
+        let rig = try makeRig(index: 2)
+        let probe = await answer(rig, .unavailable, held: true)
+        try await rig.player.skipToNext()
+        await probe.gate?.arrived()
+
+        await rig.player.handleAudioSessionInterruption(interruption(.began))
+        #expect(rig.state.playbackState == .paused)
+
+        rig.state.position = 10
+        probe.gate?.open()
+        await rig.player.waveAfterQueueTask?.value
+        #expect(rig.state.position == 10)
+        await rig.player.stop()
     }
 
     @Test("звонок посреди песни: после отбоя музыка возвращается")

@@ -378,4 +378,54 @@ struct WavePicksTests {
         #expect(!r1.downloaded && r1.loved)
         #expect(r1.song.title == "Song r1")
     }
+
+    // MARK: - Свои фразы (FUN-07)
+
+    @Test("«Недавно»: понятая фраза запоминается, свежая первой, повтор без копии, не больше пяти, переживает запуск")
+    func recentAsks() async {
+        let store = Self.makeStore()
+        let h = makeHarness(store: store)
+        await h.model.prepare()
+        #expect(h.model.recentAsks.isEmpty)
+
+        for (i, text) in ["один", "два", "три", "четыре", "пять", "шесть", "Три"].enumerated() {
+            h.server.askCourse = (y: 0.1 + Double(i) / 10, tail: ["t20"])
+            #expect(await h.model.ask(text))
+        }
+
+        #expect(h.model.recentAsks == ["Три", "шесть", "пять", "четыре", "два"])
+        #expect(makeHarness(store: store).model.recentAsks == h.model.recentAsks)
+    }
+
+    @Test("«Недавно»: непонятая и неотправленная фразы не запоминаются")
+    func recentAsksSkipsFailures() async {
+        let h = makeHarness()
+        await h.model.prepare()
+
+        #expect(await h.model.ask("бла-бла")) // ответ пришёл, курс тот же
+        h.server.setOffline(true)
+        #expect(await h.model.ask("злее") == false)
+
+        #expect(h.model.recentAsks.isEmpty)
+    }
+
+    @Test("Подсказки под полем: без своих фраз «Например», со своими «Недавно»")
+    func suggestionsPreferRecent() {
+        var data = WaveFixtures.start
+        let examples = WaveSay.make(data, isDragging: false, suggesting: true)
+        #expect(examples.label == "Например")
+        #expect(!examples.suggestsRecent)
+
+        data.recentAsks = ["злее, но без крика"]
+        let recent = WaveSay.make(data, isDragging: false, suggesting: true)
+        #expect(recent.label == "Недавно")
+        #expect(recent.suggestions == ["злее, но без крика"])
+        #expect(recent.suggestsRecent)
+    }
+
+    @Test("Длинная фраза в чипе режется по слову")
+    func chipTextCutsByWord() {
+        #expect(WaveSayView.chipText("тихо, под книгу") == "тихо, под книгу")
+        #expect(WaveSayView.chipText("что-нибудь спокойное и длинное, чтобы ехать ночью") == "что-нибудь спокойное и длинное…")
+    }
 }

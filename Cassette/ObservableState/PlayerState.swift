@@ -39,21 +39,13 @@ final class PlayerState {
     /// True when the current playback session was started via Smart Shuffle.
     /// Survives skips and pauses; resets on new explicit play, radio, stop, or cold start.
     var isSmartShuffleActive: Bool = false
-    /// User preference: when enabled, the player automatically appends a fresh smart shuffle batch
-    /// when ≤15 tracks remain. Suppressed by loop mode and live stream mode. Persisted in UserDefaults.
-    var isAutoExtendEnabled: Bool = PlayerState.savedAutoExtend
+    /// After the last song of a queue the wave goes on from it (MEX-02). The listener's own choice.
+    var continuesWithWave: Bool = PlayerState.savedContinuesWithWave
 
-    /// The listener's own choice. A new key: the old one also held what every Instant Mix switched on.
-    static var savedAutoExtend: Bool {
-        get { UserDefaults.standard.bool(forKey: "cassette.player.endlessPlay") }
-        set { UserDefaults.standard.set(newValue, forKey: "cassette.player.endlessPlay") }
+    static var savedContinuesWithWave: Bool {
+        get { UserDefaults.standard.object(forKey: "cassette.player.waveAfterQueue") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "cassette.player.waveAfterQueue") }
     }
-    /// Boundary between user-intentional queue tracks and auto-extended tracks.
-    /// `nil` when no auto-extend has occurred in the current session.
-    /// When set, indices `[0..<originalQueueEndIndex]` are user-intentional (album, playlist, or initial
-    /// smart shuffle batch), and indices `[originalQueueEndIndex...]` are added by auto-extend.
-    /// Reset to `nil` on play(tracks:), playRadio(), stop().
-    var originalQueueEndIndex: Int?
 
     // MARK: - Derived UI state
 

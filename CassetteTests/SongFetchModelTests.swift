@@ -3,11 +3,12 @@ import SwiftSonic
 import Testing
 @testable import Cassette
 
-// Поиск любой песни: клиент /get/api/v1 и модель скачивания (готово, ошибка, отмена, последний тап играет).
+// Поиск любой песни: клиент /get/api/v1 и модель скачивания (готово, ошибка, отмена, докачанная встаёт следующей).
 
 @MainActor
 private final class Played {
     var songs: [(id: String, inLibrary: Bool)] = []
+    var next: [String] = []
     var errors: [String] = []
 }
 
@@ -26,6 +27,7 @@ private func makeModel(_ transport: WaveStubTransport, played: Played, online: B
         client: SongFetchClient(transport: transport, endpoint: { WaveAPIFixtures.endpoint }),
         isOnline: { online },
         play: { song, inLibrary in played.songs.append((song.id, inLibrary)) },
+        arrived: { played.next.append($0.id) },
         showError: { played.errors.append($0) },
         debounce: .zero, pollInterval: .milliseconds(1)
     )
@@ -80,7 +82,7 @@ private func track() throws -> CatalogTrack {
     @Test func loadingShowsBeforeDebounceEnds() async throws {
         let model = SongFetchModel(
             client: SongFetchClient(transport: WaveStubTransport { _ in json(#"{"results":[]}"#) }, endpoint: { WaveAPIFixtures.endpoint }),
-            isOnline: { true }, play: { _, _ in }, showError: { _ in },
+            isOnline: { true }, play: { _, _ in }, arrived: { _ in }, showError: { _ in },
             debounce: .seconds(60), pollInterval: .milliseconds(1)
         )
         let task = Task { await model.search(query: "x") }
@@ -89,7 +91,8 @@ private func track() throws -> CatalogTrack {
         task.cancel()
     }
 
-    @Test func downloadWalksStatesThenPlaysAlone() async throws {
+    @Test("докачалась: встаёт следующей, песню слушателя не сбивает; повторный тап играет её сразу")
+    func downloadWalksStatesThenGoesNext() async throws {
         let states = ["downloading", "importing", "ready"]
         let counter = Counter()
         let transport = WaveStubTransport { req in
@@ -105,13 +108,16 @@ private func track() throws -> CatalogTrack {
         model.tap(t)   // второй тап во время загрузки ничего не начинает
         await model.pollTasks[t.id]?.value
         #expect(model.rows[t.id] == .ready)
-        #expect(played.songs.map(\.id) == ["nd-7"] && played.songs.first?.inLibrary == false)
+        #expect(played.next == ["nd-7"])
+        #expect(played.songs.isEmpty)
         #expect(transport.requests.filter { $0.httpMethod == "POST" }.count == 1)
         let body = try #require(transport.requests.first?.httpBody)
         #expect(String(decoding: body, as: UTF8.self).contains(#""source":"yandex""#))
 
         model.tap(t)   // уже скачана: играет снова без сервера
-        await Task.yield()
+        while played.songs.isEmpty { await Task.yield() }
+        #expect(played.songs.map(\.id) == ["nd-7"] && played.songs.first?.inLibrary == false)
+        #expect(played.next == ["nd-7"])
         #expect(transport.requests.filter { $0.httpMethod == "POST" }.count == 1)
     }
 
@@ -172,7 +178,7 @@ private func track() throws -> CatalogTrack {
         #expect(model.rows[t.id] == nil)
         await model.pollTasks[t.id]?.value
         #expect(model.rows[t.id] == nil)
-        #expect(played.songs.isEmpty)
+        #expect(played.songs.isEmpty && played.next.isEmpty)
         #expect(cancelled.isSet)
     }
 
@@ -197,7 +203,7 @@ private func track() throws -> CatalogTrack {
         await model.pollTasks[t.id]?.value
         #expect(cancelled.isSet)
         #expect(model.rows[t.id] == nil)
-        #expect(played.songs.isEmpty)
+        #expect(played.songs.isEmpty && played.next.isEmpty)
     }
 
     @Test("отменил и сразу нажал снова: прежний опрос не стирает новую загрузку")
@@ -255,7 +261,8 @@ private func track() throws -> CatalogTrack {
         #expect(model.rows[t.id] == .ready)
     }
 
-    @Test func onlyLastTapPlays() async throws {
+    @Test("нажал две подряд: следующей встаёт каждая, ни одна не теряется")
+    func everyDownloadGoesNext() async throws {
         let other = try JSONDecoder().decode(CatalogTrack.self, from: Data(trackJSON.replacingOccurrences(of: #""id":"42""#, with: #""id":"43""#).utf8))
         let transport = WaveStubTransport { req in
             req.httpMethod == "POST" ? json(job("queued")) : json(job("ready", song: true))
@@ -267,7 +274,8 @@ private func track() throws -> CatalogTrack {
         model.tap(other)
         await model.pollTasks[first.id]?.value
         await model.pollTasks[other.id]?.value
-        #expect(played.songs.count == 1)
+        #expect(played.next.count == 2)
+        #expect(played.songs.isEmpty)
         #expect(model.rows[first.id] == .ready && model.rows[other.id] == .ready)
     }
     @Test func realServerJobDecodes() throws {

@@ -1008,16 +1008,6 @@
         }
       }
     },
-    "Auto-extend with Smart Shuffle" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Продолжать умным перемешиванием"
-          }
-        }
-      }
-    },
     "Awards" : {
       "localizations" : {
         "ru" : {
@@ -3460,17 +3450,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет скачанных песен"
-          }
-        }
-      }
-    },
-    "No Instant Mix data for this track — continuing from your library." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для этой песни нет мгновенного микса, играю дальше из медиатеки."
           }
         }
       }

@@ -132,19 +132,22 @@ actor PlayerService: PlayerServiceProtocol {
     private var isFadingOut = false
     // Saved before a shuffle activation; nil when shuffle is off.
     private var originalQueueOrder: [DisplayableSong]?
-    /// Single-slot guard preventing concurrent auto-extend fetches.
-    private var autoExtendFetchTask: Task<Void, Never>?
-    /// True while an Instant Mix is still assembling its tracks behind the already-playing seed.
-    /// While set, auto-extend is suppressed: the seed plays as a one-track queue, and without this an
-    /// already-enabled endless mode would see "0 remaining" and immediately backfill 50 generic
-    /// library tracks — racing the mix, duplicating the queue, and jumping ahead of the real similar
-    /// songs. Cleared the moment the mix lands (or its build fails / is abandoned).
-    private var isBuildingInstantMix = false
-    /// Set while the Wave owns the queue tail: the wave server refills it, library extensions must not.
-    /// Runtime only, the user's endless preference is untouched.
-    private var isAutoExtendSuspended = false
-    /// Endless mode was switched on by an Instant Mix, not by the listener: it ends with that mix.
-    private var isAutoExtendFromMix = false
+    /// The wave plays: it refills its own queue, and its end is not the end of an album.
+    private var isWavePlaying = false
+    /// Goes on with the wave after the last song (MEX-02); the wave itself lives in WaveModel.
+    private var waveAfterQueue: (@MainActor (DisplayableSong) async -> WaveAfterQueue)?
+    /// The `playRequest` of the wait for that wave; a pause, a stop, the radio or another song ends the wait.
+    private var waveWait: Int?
+    /// Set inside that wave's own start: any other play ends the wait, this one belongs to it.
+    /// Tasks the wave leaves behind inherit it, so it counts only until the answer is in (`openWaveAnswer`).
+    @TaskLocal private static var waveAnswer: Int?
+    private var openWaveAnswer: Int?
+    /// The song an Instant Mix is being built behind: its end is not the end of the queue yet.
+    private var mixSeedId: String?
+    /// The build itself: tests await it, not the clock.
+    private(set) var mixTask: Task<Void, Never>?
+    /// The wait itself: tests await it, not the clock.
+    private(set) var waveAfterQueueTask: Task<Void, Never>?
 
     /// Wall-clock time when the current track first started (used as event timestamp). Nil before first track.
     private var trackPlayStartDate: Date?
@@ -288,10 +291,14 @@ actor PlayerService: PlayerServiceProtocol {
         tracks: [DisplayableSong], startIndex: Int, markShuffled: Bool, from position: TimeInterval = 0
     ) async throws {
         guard tracks.indices.contains(startIndex) else { return }
+        // The wave answers a wait that is over: something else was started meanwhile.
+        let isWaveAnswer = Self.waveAnswer != nil && Self.waveAnswer == openWaveAnswer
+        if isWaveAnswer, waveWait != openWaveAnswer || waveWait != playRequest { throw CancellationError() }
         // Newest play wins: a request overtaken by a later one (fast taps on next/previous) stops
         // before it starts audio, so the sound always matches the last tap.
         playRequest &+= 1
         let request = playRequest
+        if !isWaveAnswer { waveWait = nil }
 
         // Resolve the target server BEFORE mutating any queue/shuffle state, so an early failure
         // leaves the current session fully intact (no half-applied shuffle/smart-shuffle flags).
@@ -345,11 +352,7 @@ actor PlayerService: PlayerServiceProtocol {
         // Reset shuffle only here, not on internal skips (skipToNext/skipToPrevious pass state.queue
         // unchanged, so IDs match). markShuffled makes this the shuffle entry point: the new queue is
         // already shuffled, so adopt isShuffled=true (playShuffled records the original order after).
-        let endsMix = isNewQueue && isAutoExtendFromMix
-        if isNewQueue {
-            originalQueueOrder = nil
-            isAutoExtendFromMix = false
-        }
+        if isNewQueue { originalQueueOrder = nil }
         await MainActor.run {
             if state.currentRadio != nil {
                 Logger.player.debug("Ending live stream session — switching to queue playback")
@@ -359,8 +362,6 @@ actor PlayerService: PlayerServiceProtocol {
             state.queue = tracks
             state.currentIndex = startIndex
             state.isShuffled = markShuffled
-            state.originalQueueEndIndex = nil
-            if endsMix { state.isAutoExtendEnabled = PlayerState.savedAutoExtend }
             if state.isSmartShuffleActive {
                 state.isSmartShuffleActive = false
                 Logger.player.debug("Ending Smart Shuffle session — starting new explicit queue")
@@ -544,7 +545,6 @@ actor PlayerService: PlayerServiceProtocol {
         await saveSession()
         startPositionSaveTimer()
         preloadNextTrackArtwork()
-        await evaluateAutoExtend()
         if let ws = widgetSyncService {
             Task { await ws.onTrackStarted(song) }
         }
@@ -590,6 +590,7 @@ actor PlayerService: PlayerServiceProtocol {
         pendingRestoreInfo = nil
         // The queue that ended is behind: play after a pause returns to the radio, not to the album.
         stoppedAtEndOfQueue = false
+        waveWait = nil
         // Same recovery as startPlayback(): a radio start can interrupt a muted
         // parking play — cancel the deferred pause and unmute before playing.
         restorePauseTask?.cancel()
@@ -607,7 +608,6 @@ actor PlayerService: PlayerServiceProtocol {
             state.currentTrack = nil
             state.currentRadio = station
             state.isSmartShuffleActive = false
-            state.originalQueueEndIndex = nil
             state.playbackState = .loading
             state.position = 0
             state.duration = 0
@@ -723,8 +723,7 @@ actor PlayerService: PlayerServiceProtocol {
     // MARK: - Smart Shuffle
 
     /// Everything needed to put playback back exactly where it was before Smart Shuffle replaced
-    /// the queue. `originalQueueOrder` and `originalQueueEndIndex` travel with it because
-    /// `play(tracks:)` clears both on the way in, and a restored queue that had a regular shuffle
+    /// the queue. `originalQueueOrder` travels with it because `play(tracks:)` clears it on the way in, and a restored queue that had a regular shuffle
     /// applied must still be able to un-shuffle itself afterwards.
     /// `nonisolated` + `Sendable` stated rather than inferred: it is built inside `MainActor.run`
     /// and stored on the actor, so it crosses an isolation boundary, and this module defaults to
@@ -737,7 +736,6 @@ actor PlayerService: PlayerServiceProtocol {
         let wasPlaying: Bool
         let isShuffled: Bool
         let originalQueueOrder: [DisplayableSong]?
-        let originalQueueEndIndex: Int?
     }
 
     func playSmartShuffle() async throws {
@@ -762,8 +760,7 @@ actor PlayerService: PlayerServiceProtocol {
                 position: state.position,
                 wasPlaying: state.playbackState == .playing,
                 isShuffled: state.isShuffled,
-                originalQueueOrder: queueOrderBeforeSmartShuffle,
-                originalQueueEndIndex: state.originalQueueEndIndex
+                originalQueueOrder: queueOrderBeforeSmartShuffle
             )
         }
 
@@ -792,11 +789,6 @@ actor PlayerService: PlayerServiceProtocol {
     /// Restoring re-resolves and restarts the audio, so the exit is audible. That is inherent —
     /// the current track is being replaced — and acceptable for an explicit undo.
     private func exitSmartShuffle() async {
-        // (C) An auto-extend fetch in flight would append smart-similar tracks and a boundary
-        // belonging to the queue being torn down, straight into the restored one.
-        autoExtendFetchTask?.cancel()
-        autoExtendFetchTask = nil
-
         guard let snapshot = smartShuffleSnapshot else {
             // Entered from a radio or from nothing playing: there is no queue to go back to, so
             // just leave the mode and let whatever is playing carry on.
@@ -826,13 +818,12 @@ actor PlayerService: PlayerServiceProtocol {
             pendingRestoreInfo = (seekTime: snapshot.position, pause: !snapshot.wasPlaying)
         }
 
-        // (A) play(tracks:) treats this as a new queue and clears all three; they describe the
+        // (A) play(tracks:) treats this as a new queue and clears both; they describe the
         // queue being restored, so they go back afterwards, the way playSmartShuffle sets its own
         // flag after play() rather than before.
         originalQueueOrder = snapshot.originalQueueOrder
         await MainActor.run {
             state.isShuffled = snapshot.isShuffled
-            state.originalQueueEndIndex = snapshot.originalQueueEndIndex
             state.isSmartShuffleActive = false
         }
         await saveSession()
@@ -860,20 +851,19 @@ actor PlayerService: PlayerServiceProtocol {
             try await buildThenPlayInstantMix(from: seed)
             return
         }
-        // Set BEFORE play(): starting a one-track queue re-evaluates auto-extend at once, and if
-        // endless mode is already on from an earlier mix it would fire a library backfill into the
-        // gap. The flag suppresses that until the mix itself has landed. Cleared inside appendInstantMix.
-        isBuildingInstantMix = true
+        mixSeedId = starter.id
         do {
             try await play(tracks: [starter], startIndex: 0)
         } catch {
-            isBuildingInstantMix = false
+            mixSeedId = nil
             throw error
         }
+        // A repeat left on from an album would keep the mix on its first song.
+        await setRepeatMode(.off)
         Logger.player.info("[MIX-TIMING] seed '\(starter.id, privacy: .public)' playing immediately — mix building behind it")
         // The seed is already playing, so the audio background mode covers this on its own — the
         // assertion is the safety net for the user who hits pause while the mix is still building.
-        Task { await BackgroundActivity.run("instant-mix") { await self.appendInstantMix(from: seed, behind: starter) } }
+        mixTask = Task { await BackgroundActivity.run("instant-mix") { await self.appendInstantMix(from: seed, behind: starter) } }
     }
 
     /// A track to start on when the caller had none. Album and artist mixes are offered from menus and
@@ -901,9 +891,7 @@ actor PlayerService: PlayerServiceProtocol {
 
     /// Builds the mix off the critical path and grafts it behind the already-playing seed.
     private func appendInstantMix(from seed: InstantMixSeed, behind seedTrack: DisplayableSong) async {
-        // Whatever the outcome — appended, empty, abandoned, or thrown — the build is over, so stop
-        // suppressing auto-extend. Safety net for the paths that return before the explicit clears below.
-        defer { isBuildingInstantMix = false }
+        defer { if mixSeedId == seedTrack.id { mixSeedId = nil } }
         do {
             let tracks = try await libraryService.instantMix(from: seed, count: 100)
             // The build takes tens of seconds. If the user moved on in the meantime, appending would
@@ -915,26 +903,17 @@ actor PlayerService: PlayerServiceProtocol {
             let repeats = SameSong.repeatedIds(in: tracks.map(\.sameSong), after: [seedTrack.sameSong])
             let fresh = tracks.filter { $0.id != seedTrack.id && !repeats.contains($0.id) }
             guard !fresh.isEmpty else {
-                // A server with no similarity data (no AudioMuse, no Navidrome agent) answers empty.
-                // Endless play still works there — it is built on listening history, discographies and
-                // genres, not on the similarity endpoints — so fall through to it rather than leaving
-                // the seed to play alone and stop. Clear the guard FIRST: here we *want* the immediate
-                // re-evaluation to backfill the otherwise-lone seed.
-                isBuildingInstantMix = false
-                Logger.player.info("[INSTANT-MIX] no similarity data for seed — continuing with the library-based endless queue")
-                await setAutoExtendEnabled(true, fromMix: true)
+                // A server with no similarity data (no AudioMuse, no Navidrome agent) answers empty: the
+                // seed plays to its end, then the queue ends like any other.
+                Logger.player.info("[INSTANT-MIX] no similarity data for seed")
                 await MainActor.run {
-                    toastService.show(String(localized: "No Instant Mix data for this track — continuing from your library."), style: .info, duration: 4.0)
+                    toastService.show(state.continuesWithWave ? "Похожих песен нет, дальше пойдёт волна" : "Похожих песен нет",
+                                      style: .info, duration: 4.0)
                 }
                 return
             }
             await appendToQueue(fresh)
-            // Mix is in the queue now; re-enable evaluation before turning auto-extend on. With ~100
-            // tracks queued, the immediate re-evaluation sees plenty remaining and will not fetch —
-            // the library backfill only fires later, once the mix is nearly spent.
-            isBuildingInstantMix = false
-            await setAutoExtendEnabled(true, fromMix: true)
-            Logger.player.info("[INSTANT-MIX] appended \(fresh.count, privacy: .public) tracks behind the seed (auto-extend on)")
+            Logger.player.info("[INSTANT-MIX] appended \(fresh.count, privacy: .public) tracks behind the seed")
         } catch {
             Logger.player.error("[INSTANT-MIX] background build failed: \(error.logText, privacy: .public)")
             await MainActor.run { toastService.showError("Не удалось собрать мгновенный микс.") }
@@ -956,10 +935,8 @@ actor PlayerService: PlayerServiceProtocol {
         let tPlay = Date()
         try await play(tracks: tracks, startIndex: 0)
         Logger.player.info("[MIX-TIMING] end-to-end=\(Int(Date().timeIntervalSince(tStart) * 1000), privacy: .public)ms (build=\(buildMs, privacy: .public)ms, start=\(Int(Date().timeIntervalSince(tPlay) * 1000), privacy: .public)ms)")
-        // An Instant Mix is meant to be endless — turn on auto-extend so the queue keeps growing with
-        // similar tracks (same mechanism as the automix) instead of running in circles on a short seed set.
-        await setAutoExtendEnabled(true, fromMix: true)
-        Logger.player.info("Started Instant Mix with \(tracks.count) tracks (auto-extend on)")
+        await setRepeatMode(.off)
+        Logger.player.info("Started Instant Mix with \(tracks.count) tracks")
     }
 
     func setVolume(_ volume: Float) async {
@@ -980,179 +957,67 @@ actor PlayerService: PlayerServiceProtocol {
         crossfadeConfig = await MainActor.run { crossfadeSettings.config }
     }
 
-    func setAutoExtendEnabled(_ enabled: Bool) async {
-        await setAutoExtendEnabled(enabled, fromMix: false)
+    // MARK: - Wave after the queue
+
+    func setWaveAfterQueue(_ start: @escaping @MainActor (DisplayableSong) async -> WaveAfterQueue) {
+        waveAfterQueue = start
     }
 
-    private func setAutoExtendEnabled(_ enabled: Bool, fromMix: Bool) async {
-        if enabled {
-            // Endless play owns the queue order, so loop and shuffle are turned off rather than left
-            // to conflict with it. Repeat especially: evaluateAutoExtend refuses to run while a loop
-            // mode is active, which used to leave the infinity toggle lit and doing nothing. Clearing
-            // them here makes the exclusivity visible in the UI instead of silent.
-            // Done BEFORE the flag is set so setRepeatMode's own re-evaluation still sees it disabled
-            // and cannot fire a fetch early.
-            if await MainActor.run(body: { state.repeatMode != .off }) {
-                await setRepeatMode(.off)
-            }
-            if await MainActor.run(body: { state.isShuffled }) {
-                await toggleShuffle()
-            }
-        }
-        isAutoExtendFromMix = fromMix
+    func setWavePlaying(_ playing: Bool) async { isWavePlaying = playing }
+
+    func setContinuesWithWave(_ enabled: Bool) async {
         await MainActor.run {
-            state.isAutoExtendEnabled = enabled
-            // The iPhone has no switch for endless play: saved by a mix, it would never let an album end again.
-            if !fromMix { PlayerState.savedAutoExtend = enabled }
-        }
-        if enabled {
-            // State is updated before re-evaluation so the guards inside read fresh values.
-            await evaluateAutoExtend()
-        } else {
-            await truncateExtensions()
-        }
-        Logger.player.info("Auto-extend \(enabled ? "enabled" : "disabled", privacy: .public)")
-    }
-
-    // MARK: - Auto-extend
-
-    func setAutoExtendSuspended(_ suspended: Bool) async {
-        isAutoExtendSuspended = suspended
-        if suspended {
-            // A fetch already in flight would append library tracks into the tail the wave now owns.
-            autoExtendFetchTask?.cancel()
-            autoExtendFetchTask = nil
-        } else {
-            // Lifting it re-evaluates, so a queue started while suspended still gets extended.
-            await evaluateAutoExtend()
+            state.continuesWithWave = enabled
+            PlayerState.savedContinuesWithWave = enabled
         }
     }
 
-    /// The pure trigger decision, factored out so it can be tested without driving the whole actor
-    /// (same rationale as `truncationTarget`). The single-slot fetch guard stays in the caller: it is
-    /// live runtime state, not a property of the queue.
-    ///
-    /// `isBuildingInstantMix` is the key addition — it holds back the fetch while a mix assembles
-    /// behind its lone seed, so an already-enabled endless mode cannot backfill generic library
-    /// tracks into the gap ahead of the real similar songs.
-    nonisolated static func shouldAutoExtend(
-        isEnabled: Bool,
-        repeatMode: RepeatMode,
-        hasRadio: Bool,
-        isBuildingInstantMix: Bool,
-        isSuspended: Bool = false,
-        remaining: Int
-    ) -> Bool {
-        guard isEnabled, repeatMode == .off, !hasRadio, !isBuildingInstantMix, !isSuspended else { return false }
-        // Trigger threshold : 15 or fewer tracks remaining (including zero — covers singles
-        // and starting from the last track of an album).
-        return remaining <= 15
+    private var isAwaitingWave: Bool { waveWait == playRequest }
+
+    /// The queue is over: the wave goes on from its last song. False when there is nothing to go on with.
+    private func startWaveAfterQueue() async -> Bool {
+        if isAwaitingWave { return true }
+        guard let waveAfterQueue, !isWavePlaying else { return false }
+        if let mixSeedId, await MainActor.run(body: { state.currentTrack?.id }) == mixSeedId { return false }
+        let last = await MainActor.run { () -> DisplayableSong? in
+            guard state.continuesWithWave, state.repeatMode == .off, !state.isLiveStream,
+                  state.queue.indices.contains(state.currentIndex) else { return nil }
+            state.playbackState = .loading
+            return state.queue[state.currentIndex]
+        }
+        guard let last else { return false }
+        playRequest &+= 1
+        let request = playRequest
+        waveWait = request
+        openWaveAnswer = request
+        // The last song may still be starting: the watchdog must neither ask for it again nor pause the wait.
+        stopWatchingStart()
+        beginAwaitingSound()
+        // Nothing sounds until the wave answers: without the assertion iOS suspends the app right here.
+        waveAfterQueueTask = Task {
+            await BackgroundActivity.run("wave-after-queue") {
+                let outcome = await Self.$waveAnswer.withValue(request) { await waveAfterQueue(last) }
+                await self.finishWaveWait(request, outcome: outcome)
+            }
+        }
+        return true
     }
 
-    /// Reads queue position and fires a background fetch + append when ≤15 tracks remain.
-    /// Called at the end of every startPlayback(). Guarded by a single-slot task to prevent
-    /// parallel fetches when tracks advance rapidly. Errors are swallowed — natural queue
-    /// end is the graceful fallback.
-    private func evaluateAutoExtend() async {
-        let (isEnabled, repeatMode, currentRadio, remaining, queueIds, seedTrackId) = await MainActor.run {
-            let remaining = state.queue.count - state.currentIndex - 1
-            return (state.isAutoExtendEnabled, state.repeatMode, state.currentRadio, remaining, Set(state.queue.map(\.id)), state.currentTrack?.id)
-        }
-        guard Self.shouldAutoExtend(
-            isEnabled: isEnabled,
-            repeatMode: repeatMode,
-            hasRadio: currentRadio != nil,
-            isBuildingInstantMix: isBuildingInstantMix,
-            isSuspended: isAutoExtendSuspended,
-            remaining: remaining
-        ) else { return }
-        guard autoExtendFetchTask == nil else { return }
-
-        Logger.player.info("Auto-extend triggered: \(remaining) tracks remaining, fetching 50 similar")
-
-        autoExtendFetchTask = Task { [libraryService, weak self] in
-            // A cancelled fetch was already cleared by whoever cancelled it; clearing again could
-            // free the slot held by a newer fetch.
-            defer { if !Task.isCancelled { Task { await self?.clearAutoExtendFetchTask() } } }
+    private func finishWaveWait(_ request: Int, outcome: WaveAfterQueue) async {
+        if openWaveAnswer == request { openWaveAnswer = nil }
+        guard waveWait == request else { return }
+        waveWait = nil
+        guard outcome != .started else { return }
+        // A song added while the wave was asked goes first.
+        if await MainActor.run(body: { state.currentIndex + 1 < state.queue.count }) {
             do {
-                // Seed on the track playing now: the extension is a sonic Instant Mix of it, with the
-                // library heuristic as fallback. No current track (edge case) uses the heuristic directly.
-                let tracks: [DisplayableSong]
-                if let seedTrackId {
-                    tracks = try await libraryService.endlessExtension(seedTrackId: seedTrackId, targetSize: 50, excludedIds: queueIds)
-                } else {
-                    tracks = try await libraryService.similarBackfillQueue(targetSize: 50, excludedIds: queueIds)
-                }
-                guard !tracks.isEmpty else {
-                    Logger.player.debug("Auto-extend fetch returned empty — library exhausted or offline without downloads")
-                    return
-                }
-                await self?.appendAutoExtension(tracks)
+                try await skipToNext()
+                return
             } catch {
-                Logger.player.debug("Auto-extend fetch failed: \(error.logText, privacy: .public)")
+                await showPlaybackError(error)
             }
         }
-    }
-
-    private func clearAutoExtendFetchTask() {
-        autoExtendFetchTask = nil
-    }
-
-    /// Appends a finished fetch unless it was cancelled or the wave took the tail while it ran.
-    private func appendAutoExtension(_ tracks: [DisplayableSong]) async {
-        guard !Task.isCancelled, !isAutoExtendSuspended else {
-            Logger.player.debug("Auto-extend result dropped: cancelled or suspended while fetching")
-            return
-        }
-        // The same recording under another id (library duplicates) is not a new track.
-        let queue = await MainActor.run { state.queue.map(\.sameSong) }
-        let repeats = SameSong.repeatedIds(in: tracks.map(\.sameSong), after: queue)
-        let fresh = tracks.filter { !repeats.contains($0.id) }
-        guard !fresh.isEmpty else { return }
-        await anchorOriginalQueueBoundaryIfNeeded()
-        await appendToQueue(fresh)
-        Logger.player.info("Auto-extend appended \(fresh.count) tracks to queue")
-    }
-
-    /// Records the current queue count as the boundary between user-intentional and
-    /// auto-extended tracks. No-op if the boundary is already set (first extend wins).
-    private func anchorOriginalQueueBoundaryIfNeeded() async {
-        let alreadySet = await MainActor.run { state.originalQueueEndIndex != nil }
-        guard !alreadySet else { return }
-        let queueCount = await MainActor.run { state.queue.count }
-        await MainActor.run { state.originalQueueEndIndex = queueCount }
-        Logger.player.debug("Auto-extend boundary anchored at \(queueCount)")
-    }
-
-    /// New queue count after dropping the auto-extended tail, or `nil` when there is nothing to drop.
-    ///
-    /// Turning endless play off means "stop growing my queue", and the tracks it already grew are just
-    /// as unwanted as the ones it would have added next — so they go too. The one thing never removed is
-    /// the track currently playing: yanking it out mid-listen would stop the music on a toggle that says
-    /// nothing about stopping. So inside the original zone the whole tail goes; inside the extended zone
-    /// the current track survives as the new last entry and playback ends naturally after it.
-    nonisolated static func truncationTarget(boundary: Int?, currentIndex: Int, queueCount: Int) -> Int? {
-        guard let boundary, boundary < queueCount else { return nil }
-        let target = currentIndex < boundary ? boundary : currentIndex + 1
-        return target < queueCount ? target : nil
-    }
-
-    /// Drops the tracks auto-extend appended, keeping whatever is playing right now.
-    private func truncateExtensions() async {
-        let (boundary, currentIndex, queueCount) = await MainActor.run {
-            (state.originalQueueEndIndex, state.currentIndex, state.queue.count)
-        }
-        guard let target = Self.truncationTarget(boundary: boundary, currentIndex: currentIndex, queueCount: queueCount) else {
-            // Still clear the boundary: with endless play off it no longer marks anything, and leaving it
-            // set would make a later re-enable anchor onto a stale index.
-            await MainActor.run { state.originalQueueEndIndex = nil }
-            return
-        }
-        await MainActor.run {
-            state.queue = Array(state.queue[0..<target])
-            state.originalQueueEndIndex = nil
-        }
-        Logger.player.info("Auto-extend tail truncated to \(target) of \(queueCount) (currentIndex=\(currentIndex), boundary=\(boundary ?? -1))")
+        await pauseAtEndOfQueue()
     }
 
     // MARK: - Pause / Resume
@@ -1162,6 +1027,11 @@ actor PlayerService: PlayerServiceProtocol {
         #if os(iOS)
         interruptedWhilePlaying = false
         #endif
+        if isAwaitingWave {
+            waveWait = nil
+            await pauseAtEndOfQueue()
+            return
+        }
         stopWatchingStart()
         cancelFadeTasks()
         finalizePlaySegment()
@@ -1191,6 +1061,8 @@ actor PlayerService: PlayerServiceProtocol {
         #if os(iOS)
         interruptedWhilePlaying = false
         #endif
+        // The queue is over and the wave is on its way: there is nothing else to resume.
+        guard !isAwaitingWave else { return }
         let restoredPosition = pendingRestoreInfo?.seekTime
         // User explicitly pressed play — cancel any pending restore auto-pause and lift eof guard.
         restorePauseTask?.cancel()
@@ -1321,7 +1193,7 @@ actor PlayerService: PlayerServiceProtocol {
 
     func togglePlayPause() async {
         let isPlaying = await MainActor.run { state.playbackState == .playing }
-        if isPlaying { await pause() } else { await resume() }
+        if isPlaying || isAwaitingWave { await pause() } else { await resume() }
     }
 
     /// Diagnostics only (AudioSessionLog): who asked, the engine state now, and again about 500 ms later, which
@@ -1357,6 +1229,7 @@ actor PlayerService: PlayerServiceProtocol {
         }
         liveStreamStallTask?.cancel()
         liveStreamStallTask = nil
+        waveWait = nil
         audioPlayer.stop()
         _ = await endAwaitingSound()
         let (stoppedTrack, stoppedPosition) = await MainActor.run { (state.currentTrack, state.position) }
@@ -1380,7 +1253,6 @@ actor PlayerService: PlayerServiceProtocol {
             state.currentTrack = nil
             state.currentRadio = nil
             state.isSmartShuffleActive = false
-            state.originalQueueEndIndex = nil
             state.queue = []
             state.position = 0
             state.duration = 0
@@ -1473,6 +1345,7 @@ actor PlayerService: PlayerServiceProtocol {
                 throw error
             }
         case .restart, .endOfQueue:
+            if await startWaveAfterQueue() { return }
             await pauseAtEndOfQueue()
         }
     }
@@ -1528,16 +1401,7 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.debug("setRepeatMode ignored — live stream mode")
             return
         }
-        let previousMode = await MainActor.run { state.repeatMode }
         await MainActor.run { state.repeatMode = mode }
-        // Activating any loop mode while in the original zone truncates the auto-extended tail.
-        if previousMode == .off && mode != .off {
-            await truncateExtensions()
-        }
-        // Deactivating loop may newly satisfy the auto-extend repeat guard — re-evaluate.
-        if previousMode != .off && mode == .off {
-            await evaluateAutoExtend()
-        }
         await saveSession()
     }
 
@@ -1590,8 +1454,20 @@ actor PlayerService: PlayerServiceProtocol {
     }
 
     func playNext(_ songs: [DisplayableSong]) async {
+        // Empty-queue Play Next starts playback immediately, which is its own visible feedback — no
+        // confirmation toast there, matching Play. Radio ignores it altogether.
+        let joinsQueue = await MainActor.run { !state.isLiveStream && !state.queue.isEmpty }
+        await insertNext(songs)
+        guard joinsQueue, !songs.isEmpty else { return }
+        await presentQueueConfirmation(
+            waveQueueConfirmation(songs.count) ?? String(localized: "\(songs.count) songs playing next"),
+            coverArtId: songs.first?.coverArtId
+        )
+    }
+
+    func insertNext(_ songs: [DisplayableSong]) async {
         guard await MainActor.run(body: { !state.isLiveStream }) else {
-            Logger.player.debug("playNext ignored — live stream mode")
+            Logger.player.debug("insertNext ignored — live stream mode")
             return
         }
         let (queue, currentIndex) = await MainActor.run { (state.queue, state.currentIndex) }
@@ -1608,21 +1484,10 @@ actor PlayerService: PlayerServiceProtocol {
                 let current = original.firstIndex { $0.id == queue[currentIndex].id } ?? original.count - 1
                 originalQueueOrder?.insert(contentsOf: songs, at: current + 1)
             }
-            await MainActor.run {
-                state.queue.insert(contentsOf: songs, at: insertAt)
-                if let end = state.originalQueueEndIndex, insertAt <= end { state.originalQueueEndIndex = end + songs.count }
-            }
+            await MainActor.run { state.queue.insert(contentsOf: songs, at: insertAt) }
             Logger.player.info("Inserted \(songs.count) song(s) at queue position \(insertAt)")
             await saveSession()
-            if !songs.isEmpty {
-                await presentQueueConfirmation(
-                    waveQueueConfirmation(songs.count) ?? String(localized: "\(songs.count) songs playing next"),
-                    coverArtId: songs.first?.coverArtId
-                )
-            }
         }
-        // Empty-queue Play Next falls back to play() above and starts playback immediately,
-        // which is its own visible feedback — no confirmation toast there, matching Play.
     }
 
     func playNext(_ song: DisplayableSong) async {
@@ -1631,7 +1496,7 @@ actor PlayerService: PlayerServiceProtocol {
 
     func addToQueue(_ songs: [DisplayableSong]) async {
         await appendToQueue(songs)
-        // appendToQueue is also the silent leaf for background auto-extend, so the confirmation
+        // appendToQueue is also the silent leaf the Instant Mix and the wave use, so the confirmation
         // lives here on the user-facing path. Re-check live stream: appendToQueue no-ops on radio.
         guard !songs.isEmpty,
               await MainActor.run(body: { !state.isLiveStream }) else { return }
@@ -1644,7 +1509,7 @@ actor PlayerService: PlayerServiceProtocol {
     /// While the Wave plays, the user's songs go right after the current one (WaveModel keeps them
     /// there) and the Wave resumes after them — both Play Next and Add to Queue say so.
     private func waveQueueConfirmation(_ count: Int) -> String? {
-        guard isAutoExtendSuspended else { return nil }
+        guard isWavePlaying else { return nil }
         return count == 1
             ? String(localized: "Playing next, then back to the Wave")
             : String(localized: "\(count) songs playing next, then back to the Wave")
@@ -1673,7 +1538,6 @@ actor PlayerService: PlayerServiceProtocol {
         }
         let removed = await MainActor.run {
             if index < state.currentIndex { state.currentIndex -= 1 }
-            if let end = state.originalQueueEndIndex, index < end { state.originalQueueEndIndex = end - 1 }
             return state.queue.remove(at: index)
         }
         if let place = originalQueueOrder?.lastIndex(where: { $0.id == removed.id }) {
@@ -3024,6 +2888,8 @@ extension PlayerService {
             let (playbackState, hasTrack, hasRadio) = await MainActor.run {
                 (state.playbackState, state.currentTrack != nil, state.currentRadio != nil)
             }
+            // The queue is over and the wave is on its way: it must not start in the middle of a call.
+            if isAwaitingWave { await pause() }
             let isPlaying = playbackState == .playing
             AudioSessionLog.log("[INTERRUPTION #\(seq)] began reason=\(AudioSessionLog.describe(interruptionReason: notification.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt)) routeDisconnectFlag=\(interruptionWasRouteDisconnect) playbackState=\(playbackState) track=\(hasTrack) radio=\(hasRadio) engine=\(audioPlayer.state) engineRunning=\(audioPlayer.isEngineRunning) \(AudioSessionLog.activitySummary()) → \(isPlaying ? "pausing" : "early return: not playing, nothing paused")")
             guard isPlaying else { return }

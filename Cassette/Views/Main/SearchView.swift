@@ -300,8 +300,8 @@ struct SearchView: View {
         }
     }
 
-    /// Новая песня играет одна: волна её ещё не знает (/seed ответил бы 400). Песня, что уже была в
-    /// библиотеке, играет как тап в результатах библиотеки: волна дальше идёт от неё.
+    /// Песня, что уже была в библиотеке, играет как тап в результатах библиотеки: волна дальше идёт от неё.
+    /// Скачанную волна ещё не знает (/seed ответил бы 400): она встаёт следующей, повторный тап играет её одну.
     private static func makeFetchModel(_ container: AppContainer) -> SongFetchModel {
         let server = container.serverService
         return SongFetchModel(
@@ -312,13 +312,9 @@ struct SearchView: View {
                     await container.waveModel.play(song: song)
                     return
                 }
-                do {
-                    try await container.playerService.play(tracks: [song], startIndex: 0)
-                } catch {
-                    Logger.player.error("[PLAYBACK] fetched song play failed: \(error.logText, privacy: .public)")
-                    container.toastService.showError("Не удалось включить песню")
-                }
+                await container.play([song])
             },
+            arrived: { await container.playFetched($0) },
             showError: { container.toastService.showError($0) }
         )
     }

@@ -28,6 +28,8 @@ final class WaveModel {
     /// Набранное в «Скажи словами» и не отправленное: одно на лист курса с вкладки, из плеера и Mac,
     /// переживает закрытие листа. Пустеет после ответа сервера на «Отправить» или по «Очистить».
     var askDraft = ""
+    /// Последние свои фразы, которые волна поняла: чипы «Недавно» под полем, свежая первой.
+    private(set) var recentAsks: [String] = []
     /// True, когда текущее воспроизведение запущено волной (а не альбомом/плейлистом).
     private(set) var isPlayingWave = false
     /// prepare не дотянул state или свежую карту: сервер не ответил, recover() дотянет.
@@ -56,6 +58,8 @@ final class WaveModel {
     /// Где лежат id последней подборки сервера: без сервера её песни из телефона идут первыми.
     @ObservationIgnored private let picksStore: UserDefaults
     nonisolated static let lastPicksKey = "wave.lastPicks"
+    nonisolated static let recentAsksKey = "wave.recentAsks"
+    nonisolated static let recentAsksLimit = 5
 
     /// Трек, на котором стоит плеер, пока волна у него. Меняется, как только плеер сдвинул индекс
     /// (до загрузки звука и до ответа сервера), поэтому экран меняется по нажатию и не откатывается.
@@ -193,6 +197,8 @@ final class WaveModel {
     @ObservationIgnored private var userIds: Set<String> = []
     /// Волновые песни, которые человек убрал из «Дальше»: ответ сервера их не возвращает.
     @ObservationIgnored private var removedIds: Set<String> = []
+    /// Очередь, за которой волна пошла сама: её песни только что звучали.
+    @ObservationIgnored private var heardBefore: [DisplayableSong] = []
     /// Очередь плеера, какой волна видела её последней: разница с ней — правка человека.
     @ObservationIgnored private var seenQueue: [String] = []
     /// Волна сама правит хвост: промежуточные очереди не правки человека.
@@ -279,6 +285,7 @@ final class WaveModel {
         self.recoveryInterval = recoveryInterval
         self.now = now
         self.picksStore = picksStore
+        recentAsks = picksStore.stringArray(forKey: Self.recentAsksKey) ?? []
         // Постят с главного потока (FavoritesService через MainActor.run), object всегда nil.
         favoritesObserver = NotificationCenter.default.addObserver(
             forName: .cassetteFavoriteDidChange, object: nil, queue: nil
@@ -425,8 +432,18 @@ final class WaveModel {
         let seq = actionSeq + 1
         guard await perform({ try await $0.ask(text) }) else { return false }
         // Ответ перекрыт новым действием: предлагать уже нечего.
-        if actionSeq == seq { offerCourseNow(since: before) }
+        if actionSeq == seq {
+            offerCourseNow(since: before)
+            // Непонятая фраза курс не меняет (docs/wave-api.md): в «Недавно» ей делать нечего.
+            if state?.course != before { rememberAsk(text) }
+        }
         return true
+    }
+
+    private func rememberAsk(_ text: String) {
+        let rest = recentAsks.filter { $0.localizedCaseInsensitiveCompare(text) != .orderedSame }
+        recentAsks = Array(([text] + rest).prefix(Self.recentAsksLimit))
+        picksStore.set(recentAsks, forKey: Self.recentAsksKey)
     }
 
     /// Курс словами повернул, а песня играет: она доигрывает (запрос мог быть подстройкой), тост
@@ -946,6 +963,64 @@ final class WaveModel {
         }
     }
 
+    /// Очередь кончилась (MEX-02): волна идёт дальше от её последней песни. Плеер молчит в `.loading` и ждёт
+    /// ответа; пауза, другая песня или добавленная в очередь за это время значат, что волна уже не нужна.
+    func continueAfterQueue(from song: DisplayableSong) async -> WaveAfterQueue {
+        guard let client, let player, !isPlayingWave else { return .unavailable }
+        let ended = player.state.queue
+        let index = player.state.currentIndex
+        commitPendingDislike()
+        epoch += 1
+        let startEpoch = epoch
+        do {
+            let (song, fresh) = try await seedAfterQueue([song] + ended.prefix(max(index, 0)).reversed().prefix(2), client: client)
+            let now = player.state
+            guard now.playbackState == .loading, !now.isLiveStream, now.currentIndex == index,
+                  now.queue.map(\.id) == ended.map(\.id)
+            else { return .overtaken }
+            guard startEpoch == epoch else { return .unavailable }   // волну включают иначе, её запрос ещё в пути
+            // Альбом только что звучал: волна от него не должна начаться с него же. В маленькой библиотеке
+            // другого может не быть, тогда не повторяется только последняя песня.
+            var queue: [WaveTrack] = []
+            for heard in [ended, [song]] where queue.isEmpty {
+                heardBefore = heard
+                setState(fresh)
+                queue = fresh.queue.filter { !hiddenOrRepeatIds.contains($0.id) }
+            }
+            try await playWave(queue, after: heardBefore)
+            phase = .ready
+            // Пока волна вставала в плеер, включили другое: тост был бы не о том, что играет.
+            guard player.state.queue.first?.id == queue.first?.id else { return .overtaken }
+            toast?.showConfirmation("Волна от «\(song.title)»", coverArtId: song.coverArtId)
+            return .started
+        } catch is CancellationError {
+            if !isPlayingWave { heardBefore = [] }
+            return .overtaken
+        } catch {
+            Logger.wave.error("Wave after queue failed: \(WaveLog.describe(error), privacy: .public)")
+            if !isPlayingWave { heardBefore = [] }
+            let isWaiting = player.state.playbackState == .loading && startEpoch == epoch
+            switch error as? WaveClientError {
+            case .notConfigured, .server(status: 404): break   // на сервере нет волны
+            case .badRequest: if isWaiting { toast?.show("Волна пока не знает эту песню", style: .info) }
+            case .some: if isWaiting { toast?.showError("Волна не отвечает") }
+            case nil: toast?.showError("Не удалось включить песню")
+            }
+            return .unavailable
+        }
+    }
+
+    /// Только что скачанную песню волна ещё не знает: тогда она идёт от той, что звучала перед ней.
+    private func seedAfterQueue(_ songs: [DisplayableSong], client: WaveClient) async throws -> (DisplayableSong, WaveState) {
+        for song in songs.dropLast() {
+            do {
+                return (song, try await client.seed(trackId: song.id))
+            } catch WaveClientError.badRequest {}
+        }
+        guard let last = songs.last else { throw WaveClientError.invalidResponse }
+        return (last, try await client.seed(trackId: last.id))
+    }
+
     // MARK: - Loading
 
     /// `mayStartPlaying` false (автоповтор): волну, которая не играет, не включает, только state и карта.
@@ -998,11 +1073,13 @@ final class WaveModel {
         }
     }
 
-    /// Ставит очередь волны в плеер и начинает queue[0].
-    private func playWave(_ queue: [WaveTrack]) async throws {
+    /// Ставит очередь волны в плеер и начинает queue[0]. `after`: очередь, за которой волна пошла сама.
+    private func playWave(_ queue: [WaveTrack], after ended: [DisplayableSong] = []) async throws {
         guard let player, !queue.isEmpty else { throw WaveClientError.invalidResponse }
         let songs = queue.map(\.displayableSong)
-        await player.setAutoExtendSuspended(true)
+        heardBefore = ended
+        let startEpoch = epoch
+        await player.setWavePlaying(true)
         waveIds.formUnion(songs.map(\.id))
         anchorId = songs[0].id
         forgetUserQueue()
@@ -1012,7 +1089,8 @@ final class WaveModel {
         do {
             try await player.play(tracks: songs, startIndex: 0)
         } catch {
-            await player.setAutoExtendSuspended(false)
+            // Волну уже включают иначе: признак теперь её.
+            if startEpoch == epoch { await player.setWavePlaying(false) }
             throw error
         }
         // Повтор из альбома гонял бы волну по кругу, а выключить его в листе волны нечем.
@@ -1104,7 +1182,10 @@ final class WaveModel {
         if isPlayingWave, let ps = player?.state, ps.queue.indices.contains(ps.currentIndex) {
             heard = Array(ps.queue[...ps.currentIndex])
         }
-        repeatIds = Self.repeatIds(queue: fresh.queue, heard: heard)
+        // Звучавшее до волны повтор и под тем же id; звучавшее в самой волне нет: там и играющая.
+        let before = Set(heardBefore.map(\.id)).subtracting(heard.map(\.id))
+        repeatIds = Self.repeatIds(queue: fresh.queue, heard: heardBefore + heard)
+            .union(fresh.queue.map(\.id).filter(before.contains))
         state = fresh
     }
 
@@ -1285,8 +1366,10 @@ final class WaveModel {
         for change in changes {
             switch change {
             case let .insert(_, id, associatedWith: nil):
+                // Место своей песни берётся из очереди: «следующей» встаёт перед прежними своими.
                 userQueued.append(id)
                 userIds.insert(id)
+                moved = true
             case let .remove(_, id, associatedWith: nil):
                 if let index = userQueued.firstIndex(of: id) {
                     userQueued.remove(at: index)
@@ -1341,13 +1424,14 @@ final class WaveModel {
         anchorId = nil
         lastTrackId = nil
         dislikedId = nil
+        heardBefore = []
         forgetUserQueue()
         dismissCourseOffer()
         guard let player else { return }
         let previous = tailTask
         tailTask = Task {
             await previous?.value
-            await player.setAutoExtendSuspended(false)
+            await player.setWavePlaying(false)
         }
     }
 

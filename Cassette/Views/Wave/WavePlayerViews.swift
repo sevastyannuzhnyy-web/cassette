@@ -265,7 +265,7 @@ private struct WaveLyricsSheet: View {
 /// Очередь листом: тот же список «Дальше», что в FullPlayerView.
 private struct WaveQueueSheet: View {
     let player: PlayerState
-    /// Шапка «Перемешать» и «Повтор» над списком.
+    /// Шапка с режимами очереди над списком.
     var showsModes = false
 
     @Environment(\.dismiss) private var dismiss
@@ -289,7 +289,7 @@ private struct WaveQueueSheet: View {
     }
 }
 
-/// Шапка листа «Дальше», как в Apple Music: «Перемешать» и «Повтор» (выкл, всё, одна песня).
+/// Шапка листа «Дальше», как в Apple Music: «Перемешать», «Повтор» (выкл, всё, одна песня) и «Потом волна».
 /// Включённая кнопка залита. Состояние держит PlayerService.
 private struct WaveQueueModes: View {
     let player: PlayerState
@@ -309,6 +309,19 @@ private struct WaveQueueModes: View {
                 Task { await service?.setRepeatMode(next) }
             }
         }
+        .padding(.horizontal, CassetteSpacing.l)
+        .padding(.vertical, CassetteSpacing.s)
+
+        // С повтором очередь не кончается, волне идти не после чего.
+        Toggle(isOn: Binding(get: { player.continuesWithWave }, set: { isOn in
+            Task { await service?.setContinuesWithWave(isOn) }
+        })) {
+            Label { Text(verbatim: "Потом волна") } icon: { Image(systemName: "waveform") }
+                .font(.cassetteCellTitle)
+                .foregroundStyle(WaveColors.label)
+        }
+        .tint(CassetteColors.accent)
+        .disabled(player.repeatMode != .off)
         .padding(.horizontal, CassetteSpacing.l)
         .padding(.vertical, CassetteSpacing.s)
     }

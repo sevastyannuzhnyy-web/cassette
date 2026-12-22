@@ -695,9 +695,8 @@ struct FullPlayerView: View {
                       label: "Repeat") {
                 Task { await container?.playerService.setRepeatMode(playerState.repeatMode.next) }
             }
-            queuePill(systemImage: "infinity", isActive: playerState.isAutoExtendEnabled,
-                      label: "Auto-extend with Smart Shuffle") {
-                Task { await container?.playerService.setAutoExtendEnabled(!playerState.isAutoExtendEnabled) }
+            queuePill(systemImage: "waveform", isActive: playerState.continuesWithWave, label: "Потом волна") {
+                Task { await container?.playerService.setContinuesWithWave(!playerState.continuesWithWave) }
             }
         }
     }
@@ -713,7 +712,7 @@ struct FullPlayerView: View {
             Image(systemName: systemImage)
                 .font(.body)
                 .foregroundStyle(isActive ? Color.white : vm.secondaryContentColor)
-                // SF Symbol glyphs differ in height (e.g. infinity vs shuffle/repeat), so without a fixed
+                // SF Symbol glyphs differ in height (e.g. waveform vs shuffle/repeat), so without a fixed
                 // icon height the pills render at different heights. Pin a consistent height across all three.
                 .frame(height: 24)
                 .frame(maxWidth: .infinity)
@@ -750,7 +749,7 @@ struct FullPlayerView: View {
             bits.append("Repeating one")
         }
         if playerState.isShuffled { bits.append("Shuffled") }
-        if playerState.isAutoExtendEnabled { bits.append("Auto-extend on") }
+        if playerState.continuesWithWave, playerState.repeatMode == .off { bits.append("Потом волна") }
         return Text(bits.joined(separator: " · "))
             .font(.cassetteCaption)
             .foregroundStyle(vm.secondaryContentColor)

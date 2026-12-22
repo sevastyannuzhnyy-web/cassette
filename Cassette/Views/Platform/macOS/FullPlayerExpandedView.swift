@@ -597,20 +597,21 @@ struct FullPlayerExpandedView: View {
                     .font(.system(size: 14, weight: .semibold))
                 Spacer()
                 if selectedPanel == .queue, let ps = playerState {
-                    let isAutoExtend = ps.isAutoExtendEnabled
+                    let continuesWithWave = ps.continuesWithWave
                     Button {
-                        Task { await container?.playerService.setAutoExtendEnabled(!isAutoExtend) }
+                        Task { await container?.playerService.setContinuesWithWave(!continuesWithWave) }
                     } label: {
-                        Image(systemName: "infinity")
+                        Image(systemName: "waveform")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(isAutoExtend ? playerAccent : Color.white.opacity(0.6))
+                            .foregroundStyle(continuesWithWave ? playerAccent : Color.white.opacity(0.6))
                             .padding(6)
-                            .background(isAutoExtend ? CassetteColors.accentBackground : .clear)
+                            .background(continuesWithWave ? CassetteColors.accentBackground : .clear)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Auto-extend with Smart Shuffle")
-                    .accessibilityValue(isAutoExtend ? "Enabled" : "Disabled")
+                    .help(Text(verbatim: "Потом волна"))
+                    .accessibilityLabel(Text(verbatim: "Потом волна"))
+                    .accessibilityValue(continuesWithWave ? "Enabled" : "Disabled")
                 }
             }
             .padding(.horizontal, 16)

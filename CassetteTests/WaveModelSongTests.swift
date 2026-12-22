@@ -102,7 +102,7 @@ struct WaveModelSongTests {
         #expect(!h.model.isPlayingWave)
         #expect(h.model.phase == .idle)
         #expect(h.model.pendingCourse == nil)
-        #expect(h.player.suspendCalls.last == false)
+        #expect(h.player.wavePlayingCalls.last == false)
         #expect(h.toast.current?.message == "Волна не ответила · играет одна песня")
         #expect(h.toast.current?.style == .info)
     }

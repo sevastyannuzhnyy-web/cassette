@@ -55,7 +55,6 @@ private final class SearchLibraryStub: LibraryServiceProtocol {
     func songsByGenre(_ genre: String, count: Int) async throws -> [Song] { [] }
     func randomSongs(size: Int) async throws -> [Song] { throw URLError(.unknown) }
     func smartShuffleQueue(targetSize: Int) async throws -> [DisplayableSong] { throw URLError(.unknown) }
-    func similarBackfillQueue(targetSize: Int, excludedIds: Set<String>) async throws -> [DisplayableSong] { throw URLError(.unknown) }
     func savePlayQueue(songIds: [String], currentIndex: Int, positionSeconds: Double) async throws { throw URLError(.unknown) }
     func getPlayQueue() async throws -> SavedPlayQueue? { throw URLError(.unknown) }
     func getArtistInfo(forArtistID artistID: String, count: Int) async throws -> ArtistInfo { throw URLError(.unknown) }

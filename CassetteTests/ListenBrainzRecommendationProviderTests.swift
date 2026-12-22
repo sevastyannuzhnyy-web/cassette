@@ -105,7 +105,6 @@ private final class PRLibraryNullStub: LibraryServiceProtocol {
     func songsByGenre(_ genre: String, count: Int) async throws -> [Song] { [] }
     func randomSongs(size: Int) async throws -> [Song] { throw URLError(.unknown) }
     func smartShuffleQueue(targetSize: Int) async throws -> [DisplayableSong] { throw URLError(.unknown) }
-    func similarBackfillQueue(targetSize: Int, excludedIds: Set<String>) async throws -> [DisplayableSong] { throw URLError(.unknown) }
     func savePlayQueue(songIds: [String], currentIndex: Int, positionSeconds: Double) async throws {}
     func getPlayQueue() async throws -> SavedPlayQueue? { nil }
     func getArtistInfo(forArtistID artistID: String, count: Int) async throws -> ArtistInfo { throw URLError(.unknown) }
@@ -145,7 +144,6 @@ private final class PRLibraryConfigurableStub: LibraryServiceProtocol {
     func songsByGenre(_ genre: String, count: Int) async throws -> [Song] { [] }
     func randomSongs(size: Int) async throws -> [Song] { throw URLError(.unknown) }
     func smartShuffleQueue(targetSize: Int) async throws -> [DisplayableSong] { throw URLError(.unknown) }
-    func similarBackfillQueue(targetSize: Int, excludedIds: Set<String>) async throws -> [DisplayableSong] { throw URLError(.unknown) }
     func savePlayQueue(songIds: [String], currentIndex: Int, positionSeconds: Double) async throws {}
     func getPlayQueue() async throws -> SavedPlayQueue? { nil }
     func getArtistInfo(forArtistID artistID: String, count: Int) async throws -> ArtistInfo { throw URLError(.unknown) }

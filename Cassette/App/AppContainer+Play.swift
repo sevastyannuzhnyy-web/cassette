@@ -18,6 +18,36 @@ extension AppContainer {
         await orTell { try await playerService.playShuffled(tracks: songs) }
     }
 
+    /// Where a song the server has just downloaded goes (GET-01).
+    enum FetchedSongPlace: Equatable { case next, now, alone, libraryOnly }
+
+    /// Something is on: it plays to its end and the new song follows. On a pause it starts right away, the queue
+    /// stays behind it. A station has no queue to join.
+    static func placeForFetched(in state: PlayerState) -> FetchedSongPlace {
+        if state.isLiveStream { return .libraryOnly }
+        guard state.queue.indices.contains(state.currentIndex) else { return .alone }
+        return state.playbackState == .playing || state.playbackState == .loading ? .next : .now
+    }
+
+    func playFetched(_ song: DisplayableSong) async {
+        let title: String
+        switch Self.placeForFetched(in: playerState) {
+        case .alone:
+            await play([song])
+            return
+        case .now:
+            await playerService.insertNext([song])
+            _ = await orTell { try await playerService.skipToNext() }
+            return
+        case .next:
+            await playerService.insertNext([song])
+            title = "Сыграет следующей"
+        case .libraryOnly:
+            title = "Песня в библиотеке"
+        }
+        toastService.showConfirmation(title, subtitle: [song.title, song.artist].compactMap(\.self).joined(separator: " · "), coverArtId: song.coverArtId)
+    }
+
     private func orTell(_ start: () async throws -> Void) async -> Bool {
         do {
             try await start()

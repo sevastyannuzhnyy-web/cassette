@@ -3,7 +3,7 @@ import OSLog
 import SwiftSonic
 
 /// Поиск по каталогам (Яндекс Музыка, Apple Music) под поиском библиотеки и скачивание песни на сервер.
-/// Тап: сервер качает, Navidrome её видит, она играет. Последний тап играет, ранние только докачиваются.
+/// Тап: сервер качает, Navidrome её видит, песня встаёт следующей (GET-01). Повторный тап по готовой играет сразу.
 @Observable
 @MainActor
 final class SongFetchModel {
@@ -35,6 +35,8 @@ final class SongFetchModel {
     private let isOnline: () -> Bool
     /// `inLibrary`: песня была в библиотеке до тапа (волна её знает); свежескачанная играет одна.
     private let play: (DisplayableSong, _ inLibrary: Bool) async -> Void
+    /// Песня докачалась, пока человек слушает своё.
+    private let arrived: (DisplayableSong) async -> Void
     private let showError: (String) -> Void
     private let debounce: Duration
     private let pollInterval: Duration
@@ -47,11 +49,13 @@ final class SongFetchModel {
 
     init(client: SongFetchClient, isOnline: @escaping () -> Bool,
          play: @escaping (DisplayableSong, _ inLibrary: Bool) async -> Void,
+         arrived: @escaping (DisplayableSong) async -> Void,
          showError: @escaping (String) -> Void,
          debounce: Duration = searchDebounce, pollInterval: Duration = pollInterval) {
         self.client = client
         self.isOnline = isOnline
         self.play = play
+        self.arrived = arrived
         self.showError = showError
         self.debounce = debounce
         self.pollInterval = pollInterval
@@ -177,7 +181,7 @@ final class SongFetchModel {
         case .ready:
             guard let song = job.song else { return fail(track) }
             finish(track, song: song)
-            if lastTap == track.id, let song = downloaded[track.id] { await play(song, false) }
+            await arrived(DisplayableSong(from: song))
         case .cancelled:
             rows[track.id] = nil
         default:

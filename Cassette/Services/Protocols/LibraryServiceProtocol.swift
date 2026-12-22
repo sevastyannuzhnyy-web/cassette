@@ -105,22 +105,6 @@ protocol LibraryServiceProtocol: AnyObject, Sendable {
     /// Throws only on network/auth failures in the online path.
     func smartShuffleQueue(targetSize: Int) async throws -> [DisplayableSong]
 
-    /// Builds the queue auto-extend backfill: tracks SIMILAR to the last 20 played
-    /// (≥30s listens), via an artist/genre heuristic that works on any self-hosted
-    /// server — artist discographies (getArtist→albums) + getSongsByGenre, never
-    /// popularity-backed endpoints.
-    ///
-    /// `excludedIds` (current queue) and the recent-20 track ids are never returned.
-    /// Degrades to pure random with no listening history or a thin pool; offline
-    /// falls back to downloaded tracks only.
-    func similarBackfillQueue(targetSize: Int, excludedIds: Set<String>) async throws -> [DisplayableSong]
-
-    /// Endless-play extension seeded on the track playing now: a sonic Instant Mix of `seedTrackId`,
-    /// falling back to ``similarBackfillQueue(targetSize:excludedIds:)`` exactly as Instant Mix does
-    /// when no similarity service (AudioMuse / server agent) is available. `excludedIds` (current
-    /// queue) is never returned; a short similar set is topped up from the same library heuristic.
-    func endlessExtension(seedTrackId: String, targetSize: Int, excludedIds: Set<String>) async throws -> [DisplayableSong]
-
     /// Best-effort cross-device continuation through the Subsonic 1.12 play-queue endpoints.
     func savePlayQueue(songIds: [String], currentIndex: Int, positionSeconds: Double) async throws
     func getPlayQueue() async throws -> SavedPlayQueue?
@@ -169,11 +153,4 @@ extension LibraryServiceProtocol {
 
     /// Default no-op keeps lightweight offline/test conformers source-compatible.
     func reportPlayback(songId: String, positionMs: Int, state: PlaybackReportState) async {}
-
-    /// Default: fall straight through to the library heuristic. `LibraryService` overrides this to
-    /// prefer a sonic Instant Mix of the seed track; the default keeps stubs and alternative
-    /// conformers working without change.
-    func endlessExtension(seedTrackId: String, targetSize: Int, excludedIds: Set<String>) async throws -> [DisplayableSong] {
-        try await similarBackfillQueue(targetSize: targetSize, excludedIds: excludedIds)
-    }
 }

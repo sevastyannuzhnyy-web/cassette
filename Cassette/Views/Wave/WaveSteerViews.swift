@@ -21,6 +21,8 @@ struct WaveSay {
     var showsShuffle = false
     var steps: [String] = []
     var suggestions: [String] = []
+    /// Подсказки свои («Недавно»): у чипа значок вставки.
+    var suggestsRecent = false
     /// Курс не трогали: одна тихая строка «Начну с …» без подписи сверху.
     var quiet = false
 
@@ -62,7 +64,9 @@ struct WaveSay {
             return WaveSay(label: "Claude", mark: .spinner, words: WaveText.words("Думаю, куда повернуть…"), key: "asking")
         }
         if suggesting {
-            return WaveSay(label: "Например", key: "suggest", suggestions: examples)
+            return data.recentAsks.isEmpty
+                ? WaveSay(label: "Например", key: "suggest", suggestions: examples)
+                : WaveSay(label: "Недавно", key: "suggest", suggestions: data.recentAsks, suggestsRecent: true)
         }
         let showsReset = data.state.map { !$0.isDefault } ?? false
         let course = showsReset ? data.state?.course.label : nil
@@ -281,21 +285,38 @@ struct WaveSayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Длинная фраза в чипе обрезается по слову, в поле ложится целиком.
+    nonisolated static func chipText(_ phrase: String, limit: Int = 34) -> String {
+        guard phrase.count > limit else { return phrase }
+        let head = phrase.prefix(limit)
+        let cut = head.lastIndex(of: " ").map { head[..<$0] } ?? head
+        return cut.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters)) + "…"
+    }
+
     private var suggestionButtons: some View {
         ForEach(say.suggestions, id: \.self) { s in
             Button { onSuggestion(s) } label: {
-                Text(verbatim: s)
-                    .font(.cassetteWaveMeta)
-                    .foregroundStyle(WaveColors.label)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 4)
-                    .frame(minHeight: 32)
-                    .background(WaveColors.fill, in: Capsule())
-                    .contentShape(Capsule())
+                HStack(spacing: 6) {
+                    Text(verbatim: Self.chipText(s))
+                    if say.suggestsRecent {
+                        Image(systemName: "arrow.down.left")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(WaveColors.secondary)
+                    }
+                }
+                .font(.cassetteWaveMeta)
+                .foregroundStyle(WaveColors.label)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4)
+                .frame(minHeight: 32)
+                .background(WaveColors.fill, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(WaveCapsuleButtonStyle())
+            .accessibilityLabel(Text(verbatim: s))
+            .accessibilityHint(Text(verbatim: "Вставит в поле"))
         }
     }
 }

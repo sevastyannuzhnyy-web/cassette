@@ -6,6 +6,15 @@
 import Foundation
 import SwiftSonic
 
+/// How the wave answered a queue that has ended.
+nonisolated enum WaveAfterQueue: Sendable, Equatable {
+    case started
+    /// No wave to go on with: the player stops at the end of the queue.
+    case unavailable
+    /// The queue changed while the wave was asked: the wave stays out of it.
+    case overtaken
+}
+
 protocol PlayerServiceProtocol: AnyObject, Sendable {
     /// Observable playback state (MainActor-isolated).
     /// Consumed by MiniPlayer, FullPlayer, NowPlayingService, and (v1.2) CarPlay scene.
@@ -30,6 +39,8 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
     func appendToQueue(_ tracks: [DisplayableSong]) async
     func playNext(_ song: DisplayableSong) async
     func playNext(_ songs: [DisplayableSong]) async
+    /// Play Next without its toast, for a caller that words its own.
+    func insertNext(_ songs: [DisplayableSong]) async
     func addToQueue(_ song: DisplayableSong) async
     func addToQueue(_ songs: [DisplayableSong]) async
     func removeFromQueue(at index: Int) async
@@ -54,12 +65,10 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
     /// happen over music instead of silence. Without it the call blocks until the whole mix is built and
     /// throws `CassetteError.instantMixEmpty` when the server returns nothing.
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws
-    /// Toggles the auto-extend preference and persists it to UserDefaults.
-    /// When enabled and ≤15 tracks remain, the player appends a fresh smart shuffle batch automatically.
-    func setAutoExtendEnabled(_ enabled: Bool) async
-    /// Holds auto-extend back while another source (the Wave) feeds the queue tail. Not persisted and
-    /// leaves the user's preference alone; lifting it re-evaluates the current queue.
-    func setAutoExtendSuspended(_ suspended: Bool) async
+    /// The switch "then the wave": what happens after the last song of a queue. Persisted.
+    func setContinuesWithWave(_ enabled: Bool) async
+    /// Told by the wave when it takes the queue over and when it leaves it.
+    func setWavePlaying(_ playing: Bool) async
     /// Applies the given volume (0.0–1.0) to AVPlayer and persists it to UserDefaults.
     func setVolume(_ volume: Float) async
     func togglePlayPause() async
@@ -78,5 +87,5 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
 
 extension PlayerServiceProtocol {
     func restoreFromOtherDevice() async -> Bool { false }
-    func setAutoExtendSuspended(_ suspended: Bool) async {}
+    func setWavePlaying(_ playing: Bool) async {}
 }

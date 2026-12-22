@@ -183,6 +183,9 @@ final class AppContainer {
         await _player.setWidgetSyncService(widgetSyncService)
         await _player.setReplayGainService(replayGainService)
         await _player.crossfadeSettingsDidChange()
+        await _player.setWaveAfterQueue { [weak waveModel] song in
+            await waveModel?.continueAfterQueue(from: song) ?? .unavailable
+        }
     }
 }
 

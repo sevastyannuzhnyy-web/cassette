@@ -39,11 +39,15 @@ final class CoverTestLibraryService: LibraryServiceProtocol {
     func randomSongs(size: Int) async throws -> [Song] { throw Unused() }
     func songsByGenre(_ genre: String, count: Int) async throws -> [Song] { throw Unused() }
     func smartShuffleQueue(targetSize: Int) async throws -> [DisplayableSong] { throw Unused() }
-    func similarBackfillQueue(targetSize: Int, excludedIds: Set<String>) async throws -> [DisplayableSong] { throw Unused() }
     func savePlayQueue(songIds: [String], currentIndex: Int, positionSeconds: Double) async throws { throw Unused() }
     func getPlayQueue() async throws -> SavedPlayQueue? { throw Unused() }
     func getArtistInfo(forArtistID artistID: String, count: Int) async throws -> ArtistInfo { throw Unused() }
     func getArtistMBID(forArtistID artistID: String) async throws -> String? { throw Unused() }
     func topSongs(artist: String, count: Int) async throws -> [DisplayableSong] { throw Unused() }
-    func instantMix(from seed: InstantMixSeed, count: Int) async throws -> [DisplayableSong] { throw Unused() }
+    /// Set by the tests of the mix built behind a playing song.
+    nonisolated(unsafe) var mix: (@Sendable () async -> [DisplayableSong])?
+    func instantMix(from seed: InstantMixSeed, count: Int) async throws -> [DisplayableSong] {
+        guard let mix else { throw Unused() }
+        return await mix()
+    }
 }

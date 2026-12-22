@@ -46,7 +46,7 @@ struct WaveCourseSheet: View {
                             WaveSayView(say: say, actions: actions, lineHeight: 20,
                                         maxLines: dynamicTypeSize.isAccessibilitySize ? 5 : nil,
                                         scrollsSuggestions: true, actionsBelow: true,
-                                        onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
+                                        onSuggestion: { s in askText.wrappedValue = s; askFocused = true })
                         }
                         .padding(.top, 14)
                         .contentShape(Rectangle())
@@ -71,6 +71,14 @@ struct WaveCourseSheet: View {
                         .animation(reduceMotion ? WaveMotion.reduced : .smooth(duration: 0.3), value: askFocused)
                         .padding(.top, 6)
                         .id(Self.askFieldId)
+                        // Вставленная фраза растит поле на несколько строк: лист едет за нижним краем,
+                        // иначе текст и «Отправить» остаются под клавиатурой.
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).maxY } action: { _ in
+                            guard askFocused else { return }
+                            withAnimation(reduceMotion ? WaveMotion.reduced : .smooth(duration: 0.25)) {
+                                proxy.scrollTo(Self.askFieldId, anchor: .bottom)
+                            }
+                        }
                         Group {
                             if let tune = data.tune {
                                 WaveTuneControls(tune: tune, enabled: data.canSteer, accent: palette.accent, onChange: actions.setTune)
@@ -84,6 +92,7 @@ struct WaveCourseSheet: View {
                         .onTapGesture { askFocused = false }
                     }
                     .padding(.bottom, CassetteSpacing.l)
+                    .coordinateSpace(.named(Self.contentSpace))
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .scrollBounceBehavior(.basedOnSize)
@@ -114,6 +123,7 @@ struct WaveCourseSheet: View {
 
     private static let askFieldId = "wave-ask-field"
     private static let mapId = "wave-map"
+    private static let contentSpace = "wave-course-content"
 
     /// Черновик живёт в модели волны: закрыл лист посреди набора, открыл снова — текст на месте.
     private var askText: Binding<String> { actions.askDraft }

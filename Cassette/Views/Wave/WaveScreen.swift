@@ -31,7 +31,8 @@ struct WaveWiring {
             isPlayingWave: model.isPlayingWave, likedCurrent: model.isCurrentLiked, playing: model.playing,
             pendingCourse: model.pendingCourse?.label, next: model.next,
             prepareFailed: model.prepareFailed, canShuffleLibrary: model.canShuffleLibrary,
-            hiddenIds: model.hiddenOrRepeatIds, canHideCurrent: model.canHideCurrent, pendingTune: model.pendingTune
+            hiddenIds: model.hiddenOrRepeatIds, canHideCurrent: model.canHideCurrent, pendingTune: model.pendingTune,
+            recentAsks: model.recentAsks
         )
     }
 
@@ -287,13 +288,15 @@ private struct WaveWideLayout: View {
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                 WaveSayView(say: say, actions: actions, lineHeight: 24, maxLines: 3,
                             onHoverRef: { hoverRef = $0 },
-                            onSuggestion: { s in askText.wrappedValue = s; actions.send(s, clearing: askText) { askFocused = false } })
+                            onSuggestion: { s in askText.wrappedValue = s; askFocused = true })
                     .frame(height: say.suggestions.isEmpty ? 16 + CassetteSpacing.s + 72 : nil, alignment: .top)
                 if say.suggestions.isEmpty, data.isReady, !isDragging, let next = data.upNext.first {
                     WaveNextLine(track: next, onHoverRef: { hoverRef = $0 })
                 }
             }
-            .frame(height: WaveMetrics.sayHeight, alignment: .top)
+            // Своих фраз бывает на три строки: тогда блок подрастает, а не наезжает на поле.
+            .frame(height: say.suggestions.isEmpty ? WaveMetrics.sayHeight : nil, alignment: .top)
+            .frame(minHeight: WaveMetrics.sayHeight, alignment: .top)
             .padding(.top, CassetteSpacing.xl)
             WaveAskField(text: askText, focused: $askFocused, isAsking: data.isAsking,
                          enabled: data.canSteer, onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })

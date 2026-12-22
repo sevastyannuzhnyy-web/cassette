@@ -32,6 +32,8 @@ struct WaveScreenData {
     var canHideCurrent = false
     /// Ручки, ушедшие на сервер и ещё без ответа (WaveModel.pendingTune).
     var pendingTune: WaveTune?
+    /// Свои фразы из «Скажи словами», свежая первой (WaveModel.recentAsks).
+    var recentAsks: [String] = []
 
     /// Ползунки: ушедшее на сервер, иначе принятое. nil — сервер без ручек.
     var tune: WaveTune? { pendingTune ?? state?.tune }
