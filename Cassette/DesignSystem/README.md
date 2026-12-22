@@ -18,7 +18,7 @@ See `CassetteColors.md` for the full palette table and usage rules.
 
 **Critical rules:**
 - `cassetteAccent` is for **primary interactive elements only** (play button, scrubber, active toggles, tappable artist name). Never on body copy or captions.
-- All text and backgrounds use SwiftUI semantic colors (`Color.primary`, `.secondary`, `Color(.systemBackground)`, etc.).
+- Text and backgrounds use SwiftUI semantic colors or the neutral ones in `CassetteColors.swift` (`Color.primary`, `.secondary`, `Color(.systemBackground)`, etc.).
 - Never add custom colors without updating `CassetteColors.md`.
 
 ---

@@ -144,6 +144,8 @@ scripts/personal-signing.sh restore
 ```
 
 `apply` creates `.personal-signing-backup` and snapshots every file it changes.
+It also removes the app group and CarPlay entitlements: such a build has no CarPlay
+and no data exchange with the widgets.
 Always run `restore` before creating a commit or pull request. A second `apply`
 is refused while a backup exists, which prevents the original configuration from
 being overwritten.

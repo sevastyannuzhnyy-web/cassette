@@ -7,9 +7,12 @@
 - `scripts/check-ru.sh`: ищет английские строки интерфейса, код выхода 1, если нашёл. Намеренное исключение помечается `// check-ru: ok`.
 - Литерал в `return` или `case` типа `String` и в тосте `.show(…)` сам не переводится: нужен `String(localized:)`.
 - `RussianCatalogTests`: у каждого ключа каталога есть `ru`, исходный язык `ru`. Словарь: `docs/glossary-ru.md`.
+- CI (`.github/workflows/ci.yml`, раннер `xcode-27`): сборка iOS и macOS, тесты, предупреждения компилятора (`check-warnings.sh`), локализация (`verify-i18n.py`).
+- Шаг `verify-i18n.py` по коду должен падать («no target languages found»): в каталоге есть только `ru`, а он исходный. Прогоном не проверено.
 
 ## Особые тесты
 
+- `WaveLiveTests` включаются `TEST_RUNNER_WAVE_LIVE=1` и ходят на настоящий сервер: сбрасывают и двигают курс живой волны. Пароль берут из файла в `~/.secrets/`.
 - Снимки экрана волны (`WaveMapSnapshotTests`) выключены, включаются `TEST_RUNNER_WAVE_SNAPSHOTS=1`. Вывод в `/tmp/cassette-wave-screen` или `WAVE_SNAPSHOTS_OUT`.
 - `MainWindowFrameTests` (только macOS) работают с настоящим окном приложения. `minimumFollowsRail` падает, если в приложении не настроен сервер (остаётся экран входа).
 
@@ -27,7 +30,7 @@ scripts/deploy-adhoc.sh --skip-layout --testflight  # плюс загрузка 
 ```
 
 - `--skip-layout` обязателен: без него скрипт зовёт `scripts/layout-check.sh`, которого в репо нет, и выходит с ошибкой.
-- Нужно: чистое дерево, доступ `ssh media`, ключ App Store Connect в `~/.appstoreconnect/private_keys/`. Запускать вне песочницы.
+- Нужно: чистое дерево (неотслеживаемый файл тоже останавливает), доступ `ssh media`, ключ App Store Connect в `~/.appstoreconnect/private_keys/`. Запускать вне песочницы.
 - Порядок: `check-ru` → Release-архив → ad-hoc экспорт (`scripts/export/AdHoc.plist`) → проверка UDID телефона и номера сборки → копия на `media`, обновление страницы и манифеста, сверка sha256.
 - Успех: строка `готово: <версия> (<сборка>) на <адрес>`, страница на порту 8444 показывает ту же версию.
 - Номер сборки: минуты с 2026-01-01 UTC. Версия берётся из `MARKETING_VERSION` проекта.
