@@ -30,6 +30,7 @@ final class MockPlayerService: PlayerServiceProtocol {
     func appendToQueue(_ tracks: [DisplayableSong]) async {}
     func playNext(_ song: DisplayableSong) async {}
     func playNext(_ songs: [DisplayableSong]) async {}
+    func insertNext(_ songs: [DisplayableSong]) async {}
     func addToQueue(_ song: DisplayableSong) async {}
     func addToQueue(_ songs: [DisplayableSong]) async {}
     func removeFromQueue(at index: Int) async {}
@@ -40,7 +41,7 @@ final class MockPlayerService: PlayerServiceProtocol {
     func playSmartShuffle() async throws {}
     func toggleSmartShuffle() async throws {}
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws {}
-    func setAutoExtendEnabled(_ enabled: Bool) async {}
+    func setContinuesWithWave(_ enabled: Bool) async {}
     func setVolume(_ volume: Float) async {}
     func togglePlayPause() async {}
     func saveCurrentPosition() async {}

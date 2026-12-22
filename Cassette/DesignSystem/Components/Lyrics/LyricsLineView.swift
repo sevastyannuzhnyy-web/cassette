@@ -9,6 +9,9 @@ import SwiftUI
 /// Distance from `currentIndex` drives how much each visual effect is applied.
 struct LyricsLineView: View {
     let value: String
+    /// Sits inside the line, so it fades, blurs, scales and seeks together with it.
+    var translation: String?
+    var showsTranslation = false
     let index: Int
     let currentIndex: Int?
     let isSynced: Bool
@@ -50,17 +53,52 @@ struct LyricsLineView: View {
     }
 
     var body: some View {
-        Text(value)
-            .font(lineFont)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(.white.opacity(opacity))
-            .blur(radius: blurRadius)
-            .scaleEffect(scale, anchor: .leading)
-            .animation(.easeInOut(duration: 0.25), value: currentIndex)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if isTappable { onTap() }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value)
+                .font(lineFont)
+                .foregroundStyle(.white.opacity(opacity))
+            RevealLayout(progress: showsTranslation ? 1 : 0) {
+                if let translation {
+                    Text(verbatim: translation)
+                        .font(.cassetteLyricsTranslation)
+                        .lineSpacing(2)
+                        .foregroundStyle(.white.opacity(0.72 * opacity))
+                        .padding(.top, 6)
+                }
             }
+            .clipped()
+            .opacity(showsTranslation ? 1 : 0)
+            .accessibilityHidden(!showsTranslation)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .blur(radius: blurRadius)
+        .scaleEffect(scale, anchor: .leading)
+        .animation(.easeInOut(duration: 0.25), value: currentIndex)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .onTapGesture {
+            if isTappable { onTap() }
+        }
+    }
+}
+
+/// Unfolds its content from zero height. A real layout on every frame, unlike an inserted view, which
+/// takes its full height at once: the scroll position can follow the growth.
+private struct RevealLayout: Layout {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: size.width, height: size.height * progress)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }

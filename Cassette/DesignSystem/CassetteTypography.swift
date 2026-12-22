@@ -48,6 +48,9 @@ extension Font {
     /// Lyric line text in the full-player lyrics view. ~28pt. Rounded, semibold.
     static let cassetteLyricsLine = Font.system(.title, design: .rounded, weight: .semibold)
 
+    /// Translation under a lyric line. ~17pt. Medium.
+    static let cassetteLyricsTranslation = Font.system(.body, design: .default, weight: .medium)
+
     // MARK: Wave
     //
     // The wave screen's track title is set like a poster: SF Pro Expanded, heavy, sized to fit

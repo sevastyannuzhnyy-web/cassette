@@ -16,6 +16,7 @@ final class LyricsViewModel {
     /// without the view appearing again, and that difference is what has to be noticed.
     let songId: String
     private let serverId: UUID
+    let translation: LyricsTranslationModel
 
     private(set) var state: State = .loading
     private(set) var currentLineIndex: Int?
@@ -49,7 +50,8 @@ final class LyricsViewModel {
         lyricsService: LyricsService,
         playerService: any PlayerServiceProtocol,
         playerState: PlayerState,
-        resumeDelay: Duration = .seconds(3)
+        resumeDelay: Duration = .seconds(3),
+        translation: LyricsTranslationModel? = nil
     ) {
         self.songId = songId
         self.serverId = serverId
@@ -57,6 +59,7 @@ final class LyricsViewModel {
         self.playerService = playerService
         self.playerState = playerState
         self.resumeDelay = resumeDelay
+        self.translation = translation ?? LyricsTranslationModel(songId: songId, serverId: serverId)
     }
 
     // MARK: - Load
@@ -195,6 +198,7 @@ final class LyricsViewModel {
         let best = lyricsService.selectBestLanguage(from: list, preferred: selectedLanguage)
         currentLineIndex = nil
         state = best.map { .loaded($0) } ?? .empty
+        translation.setLyrics(best)
         // Lyrics (and their synced-ness) just changed — start the timer if it should now run.
         reconcileTracking()
     }
