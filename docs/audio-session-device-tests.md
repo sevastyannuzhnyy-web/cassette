@@ -63,7 +63,7 @@ If `#n` numbers in the `[INTERRUPTION]`/`[ROUTE]` lines come out in a different 
 ### T1: Siri, iPhone alone
 - **Do:** play a track, lock, hold the side button, ask "what time is it", let Siri finish.
 - **Expect:** music resumes.
-- **Log:** `began reason=default` → `ended options=shouldResume(1) → resume()` → `[CMD] resume origin=interruption` → `+500ms engine=playing`.
+- **Log:** `began reason=default` → `ended options=shouldResume(1) → wasPlaying=true resume()` → `[CMD] resume origin=interruption` → `+500ms engine=playing`.
 - **Proves:** the interruption path works outside CarPlay. Baseline for T3.
 
 ### T2: Siri announcement, AirPods
@@ -75,9 +75,9 @@ If `#n` numbers in the `[INTERRUPTION]`/`[ROUTE]` lines come out in a different 
 - **Do:** wireless CarPlay, play a track, receive an SMS, let Siri read it, answer "No".
 - **Expect:** music resumes.
 - **Which hypothesis the log confirms:**
-  - **S1**: a `began`, then `[ROUTE] … routeConfigurationChange` or `newDeviceAvailable` with `→ setActive(true) ok interruptionOpen=true`, then **no `ended` at all**. Our reactivation ate the interruption end.
+  - **S1**: a `began`, then `[ROUTE] … routeConfigurationChange` or `newDeviceAvailable` with `→ setActive(true) ok interruptionOpen=true`, then **no `ended` at all**. Our reactivation ate the interruption end. A route change while nothing plays logs `→ session left alone: nothing plays` instead.
   - **S2**: `ended options=none(0) → stay paused: no shouldResume`, or no `ended` **and** no route line. iOS did not ask us to resume.
-  - **S3**: `ended … → stay paused: route-disconnect flag`.
+  - **S3**: `ended … → stay paused: route-disconnect flag or nothing was playing`.
   - **S4**: `ended … → resume()`, then `[SESSION] setActive(true) FAILED`, `[ENGINE] unexpected error`, or `+500ms engine=stopped`.
 - **Compare with T1/T2:** if those resume and T3 does not, the cause is CarPlay-specific, which points to S1.
 
@@ -93,8 +93,7 @@ If `#n` numbers in the `[INTERRUPTION]`/`[ROUTE]` lines come out in a different 
 ### T5: user pause must stay paused (critical)
 - **Do:** pause **by hand**. Then connect CarPlay or a Bluetooth speaker. Then trigger Siri (T1 or T3).
 - **Expect:** music does **not** start.
-- **Known risk:** the current code can start playback here by itself.
-- **Log if it happens:** `[CMD] pause origin=ui` → `[ROUTE] newDeviceAvailable → setActive(true) ok` → `began … → early return: not playing` → `ended → resume()` → `[CMD] resume origin=interruption`.
+- **Log:** `[CMD] pause origin=ui` → `[ROUTE] … → session left alone: nothing plays` → `began … → early return: not playing` → `ended … → wasPlaying=false`, with no `[CMD] resume`.
 
 ### T6: Bluetooth speaker turned off, track
 - **Do:** play a track on a Bluetooth speaker, switch the speaker off. Once locked, once unlocked.
