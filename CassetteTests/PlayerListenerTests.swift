@@ -36,7 +36,7 @@ private actor DeadStreamResolver: MediaResolverProtocol {
     }
 
     func resolveRadio(_ station: InternetRadioStation) async throws -> MediaSource {
-        throw CassetteError.mediaNotFound(songId: station.id)
+        .stream(try #require(URL(string: "http://127.0.0.1:9/\(station.id)")), customHeaders: [:])
     }
 }
 
@@ -277,6 +277,21 @@ struct PlayerListenerTests {
         await rig.player.resume()
 
         #expect(rig.state.currentTrack?.id == "a")
+        await rig.player.stop()
+    }
+
+    @Test("альбом кончился, включил радио, пауза, play: альбом не включается вместо радио")
+    func playAfterEndStaysOnRadio() async throws {
+        let rig = try makeRig(index: 2)
+        await rig.player.handleEndOfTrack()
+        try await rig.player.playRadio(try JSONDecoder().decode(
+            InternetRadioStation.self, from: Data(#"{"id": "r", "name": "R", "streamUrl": "http://127.0.0.1:9/r"}"#.utf8)))
+        await rig.player.pause()
+
+        await rig.player.resume()
+
+        let asked = await rig.resolver.asked
+        #expect(!asked.contains("a"))
         await rig.player.stop()
     }
 

@@ -588,6 +588,8 @@ actor PlayerService: PlayerServiceProtocol {
         liveStreamStallTask = nil
         currentSource = source
         pendingRestoreInfo = nil
+        // The queue that ended is behind: play after a pause returns to the radio, not to the album.
+        stoppedAtEndOfQueue = false
         // Same recovery as startPlayback(): a radio start can interrupt a muted
         // parking play — cancel the deferred pause and unmute before playing.
         restorePauseTask?.cancel()
