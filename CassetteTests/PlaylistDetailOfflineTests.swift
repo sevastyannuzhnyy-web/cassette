@@ -119,7 +119,8 @@ struct PlaylistDetailOfflineTests {
     }
 
     private func makeVM(playlistData: LocalPlaylistData?, isOnline: Bool, apiPlaylist: PlaylistWithSongs? = nil,
-                        library: PDLibraryStub = PDLibraryStub(), playlists: PDPlaylistStub = PDPlaylistStub()) -> PlaylistDetailViewModel {
+                        library: PDLibraryStub? = nil, playlists: PDPlaylistStub? = nil) -> PlaylistDetailViewModel {
+        let library = library ?? PDLibraryStub()
         let state = ServerState()
         state.isOnline = isOnline
         state.activeServer = ServerSnapshot(from: ServerConfig(
@@ -132,7 +133,7 @@ struct PlaylistDetailOfflineTests {
             playlistId: "playlist-1",
             libraryService: library,
             downloadService: download,
-            playlistService: playlists,
+            playlistService: playlists ?? PDPlaylistStub(),
             toastService: ToastService(),
             serverState: state
         )
