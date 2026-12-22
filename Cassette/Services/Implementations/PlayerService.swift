@@ -2674,7 +2674,10 @@ actor PlayerService: PlayerServiceProtocol {
         Logger.player.error("[START] no sound after every attempt — paused")
         // Not cancelled by pause(): this runs inside the task, and a cancelled task saves nothing.
         startWatchdogTask = nil
+        let request = playRequest
         await pause()
+        // Another start came meanwhile: neither the stop nor the words are about it.
+        guard request == playRequest, startWatchdogTask == nil else { return }
         audioPlayer.stop()
         await MainActor.run { toastService.showError("Песня не загрузилась: нет связи с сервером.") }
     }
