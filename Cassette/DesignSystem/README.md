@@ -95,6 +95,13 @@ All font styles are `Font` extensions defined in `CassetteTypography.swift`. Use
 | `.cassetteCaption` | `.caption` | Metadata (year, track count, duration) |
 | `.cassetteCaption2` | `.caption2` | Smallest text (footnotes, timestamps) |
 
+Titles in list rows take `.cassetteTitleLines()` instead of `.lineLimit(1)`: two lines at accessibility text sizes, where one line cuts names to a few letters.
+
+## Cover-tinted screens
+
+- A themed background goes through `Color.deepened()` (`PlaylistTheme` does it): same hue, darkened so white text reads.
+- `.cassetteTopScrim(_:)` shades the area under the clock and nav buttons on iPhone; apply it outside the scroll container's `.ignoresSafeArea`.
+
 ---
 
 ## Cover Art
@@ -187,21 +194,14 @@ Pairs with an icon-only download/cancel button in the same `HStack`.
 Used for error states, empty libraries, and empty search. Replace all `ContentUnavailableView` usages with this.
 
 ```swift
-// Error state with retry
-EmptyStateView(
-    systemImage: "exclamationmark.triangle",
-    title: "Unable to Load Album",
-    subtitle: error.localizedDescription,
-    action: .init(label: "Retry") { Task { await vm.load() } }
-)
+// Error state: takes a UserFacingError; no Retry button when retrying can't help
+EmptyStateView(error: error) { Task { await vm.load() } }
 
 // Empty state, no action
-EmptyStateView(
-    systemImage: "music.mic",
-    title: "No Artists",
-    subtitle: "Your library appears to be empty."
-)
+EmptyStateView(systemImage: "music.mic", title: "No Artists")
 ```
+
+The title alone should do: pass `subtitle` only when the reader has to act on it.
 
 ### `SectionHeader`
 

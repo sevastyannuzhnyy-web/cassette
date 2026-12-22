@@ -122,7 +122,7 @@ If `#n` numbers in the `[INTERRUPTION]`/`[ROUTE]` lines come out in a different 
 - **Log:** `began reason=routeDisconnected(4)`, `oldDeviceUnavailable previous=[BluetoothA2DPOutput]`, `pause()`.
 
 ### T10: end of queue, then Siri
-- **Do:** let a short queue finish with repeat off, then trigger Siri.
+- **Do:** turn off «Потом волна» in the queue (on by default: the wave would carry on after the last song), let a short queue finish with repeat off, then trigger Siri.
 - **Expect:** nothing restarts.
 - **Log:** `[CMD] resume path=end-of-queue` must **not** appear.
 

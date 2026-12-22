@@ -42,6 +42,8 @@ Moozig говорит только по-русски, на «ты», корот�
 | Play Next / Add to Queue | Включить следующим / Добавить в очередь |
 | Mini Player | Мини-плеер |
 | Settings | Настройки |
+| Continue Across Devices | Общая очередь на устройствах |
+| Custom Headers | HTTP-заголовки |
 | Server / Username | Сервер / Логин |
 | Provider | Сервис |
 | Cache | Кэш |
