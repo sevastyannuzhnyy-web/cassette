@@ -32,6 +32,9 @@ Moozig говорит только по-русски, на «ты», корот�
 | Queue / Up Next | Очередь / Далее |
 | Now Playing | Сейчас играет |
 | Lyrics | Текст песни |
+| Translation (lyrics) | Перевод |
+| Continue with Wave (queue) | Потом волна |
+| Recent (own phrases) / For example | Недавно / Например |
 | Play / Pause | Слушать / Пауза |
 | Shuffle / Smart Shuffle | Перемешать / Умное перемешивание |
 | Repeat | Повтор |
