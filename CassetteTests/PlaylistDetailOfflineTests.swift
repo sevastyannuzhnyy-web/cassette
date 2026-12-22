@@ -95,7 +95,8 @@ private final class PDPlaylistStub: PlaylistServiceProtocol {
     func renamePlaylist(id: String, newName: String) async throws { throw URLError(.unknown) }
     func updateDescription(id: String, description: String) async throws { throw URLError(.unknown) }
     func addTracks(playlistId: String, songs: [Song]) async throws { throw URLError(.unknown) }
-    func removeTracks(playlistId: String, indices: [Int]) async throws { throw URLError(.unknown) }
+    private(set) var removedIndices: [Int] = []
+    func removeTracks(playlistId: String, indices: [Int]) async throws { removedIndices += indices }
     func reorderTracks(playlistId: String, orderedSongIds: [String]) async throws { throw URLError(.unknown) }
     func deletePlaylist(id: String, purgeDownloads: Bool) async throws { throw URLError(.unknown) }
 }
@@ -117,7 +118,8 @@ struct PlaylistDetailOfflineTests {
         )
     }
 
-    private func makeVM(playlistData: LocalPlaylistData?, isOnline: Bool, apiPlaylist: PlaylistWithSongs? = nil) -> PlaylistDetailViewModel {
+    private func makeVM(playlistData: LocalPlaylistData?, isOnline: Bool, apiPlaylist: PlaylistWithSongs? = nil,
+                        library: PDLibraryStub = PDLibraryStub(), playlists: PDPlaylistStub = PDPlaylistStub()) -> PlaylistDetailViewModel {
         let state = ServerState()
         state.isOnline = isOnline
         state.activeServer = ServerSnapshot(from: ServerConfig(
@@ -125,13 +127,12 @@ struct PlaylistDetailOfflineTests {
         ))
         let download = PDDownloadStub()
         download.playlistData = playlistData
-        let library = PDLibraryStub()
         library.playlistResult = apiPlaylist
         return PlaylistDetailViewModel(
             playlistId: "playlist-1",
             libraryService: library,
             downloadService: download,
-            playlistService: PDPlaylistStub(),
+            playlistService: playlists,
             toastService: ToastService(),
             serverState: state
         )
@@ -205,5 +206,42 @@ struct PlaylistDetailOfflineTests {
         await vm.load()
         #expect(vm.songs.isEmpty)
         #expect(vm.error == nil)
+    }
+
+    // MARK: - The downloaded part is not the playlist
+
+    private var wholePlaylist: PlaylistWithSongs {
+        PlaylistWithSongs(
+            id: "playlist-1", name: "Road Trip", songCount: 3, duration: 0,
+            entry: ["0", "1", "2"].map { Song(id: $0, title: "Track \($0)") }
+        )
+    }
+
+    @Test("a failed reload keeps the whole list, which Add Music sends back as the playlist")
+    func failedReloadKeepsTheWholeList() async {
+        let library = PDLibraryStub()
+        let vm = makeVM(playlistData: downloadedPlaylist, isOnline: true, apiPlaylist: wholePlaylist, library: library)
+        await vm.load()
+        library.playlistResult = nil
+        await vm.load()
+        #expect(vm.playlistOrderedIds == ["0", "1", "2"])
+        #expect(vm.isOffline == true)
+    }
+
+    @Test("removing from the downloaded copy never sends its position to the server")
+    func removalWaitsForTheServersList() async {
+        let library = PDLibraryStub()
+        let playlists = PDPlaylistStub()
+        let vm = makeVM(playlistData: downloadedPlaylist, isOnline: true, library: library, playlists: playlists)
+        await vm.load()
+        await vm.removeTrack(at: 0)
+        #expect(playlists.removedIndices.isEmpty)
+        #expect(vm.songs.count == 2)
+
+        library.playlistResult = wholePlaylist
+        await vm.load()
+        await vm.removeTrack(at: 1)
+        #expect(playlists.removedIndices == [1])
+        #expect(vm.playlistOrderedIds == ["0", "2"])
     }
 }

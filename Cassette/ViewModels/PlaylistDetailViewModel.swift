@@ -183,11 +183,15 @@ final class PlaylistDetailViewModel {
         guard let serverId = serverState.activeServer?.id,
               let data = await downloadService.localPlaylistData(playlistId: playlistId, serverId: serverId),
               !data.songs.isEmpty else { return false }
-        name = data.name
-        coverArtId = data.coverArtId
-        metadataById = [:]
-        playlistOrder = data.songs
-        applySort()
+        // A list already on screen stays: the copy may be only the downloaded part, and Add Music
+        // or an edit would send that part to the server as the whole playlist.
+        if playlistOrder.isEmpty {
+            name = data.name
+            coverArtId = data.coverArtId
+            metadataById = [:]
+            playlistOrder = data.songs
+            applySort()
+        }
         if markOffline { isOffline = true }
         return true
     }
@@ -240,6 +244,11 @@ final class PlaylistDetailViewModel {
     /// would remove a different track.
     func removeTrack(at index: Int) async {
         guard songs.indices.contains(index) else { return }
+        // Until the server's list arrives, the downloaded copy's positions may not be the playlist's.
+        guard playlistDetail != nil else {
+            toastService.showError(String(localized: "Failed to remove track"))
+            return
+        }
         let removed = songs[index]
         let playlistIndex: Int
         if effectiveSort == nil {
@@ -266,7 +275,7 @@ final class PlaylistDetailViewModel {
         // Dragging writes a new playlist order to the server. Under a display sort the dragged
         // positions describe the sorted list, not the playlist, so the move is refused rather
         // than silently persisting the sort as the playlist's order.
-        guard canReorder else { return }
+        guard canReorder, playlistDetail != nil else { return }
         let previousOrder = playlistOrder
         playlistOrder.move(fromOffsets: source, toOffset: destination)
         applySort()
