@@ -84,6 +84,11 @@ enum WavePhoneLayout {
     /// не помещаются под обложкой в 160, и низ колонки уезжал под плашку «Курс».
     static let accessibilityMinCover: CGFloat = 96
 
+    /// Сколько высоты достанется тексту, если обложка ужмётся до `minCover`.
+    static func infoRoom(height: CGFloat, bottom: CGFloat, minCover: CGFloat) -> CGFloat {
+        max(0, height - top - coverGap - bottomGap - bottom - minCover)
+    }
+
     static func plan(height: CGFloat, width: CGFloat, info: CGFloat, bottom: CGFloat,
                      minCover: CGFloat = minCover) -> Plan {
         let room = height - top - coverGap - bottomGap - info - bottom
@@ -103,6 +108,8 @@ struct WavePhoneStack: Layout {
     /// Громкость и ряд инструментов под кнопками при игре.
     var toolsHeight: CGFloat = 0
     var minCover: CGFloat = WavePhoneLayout.minCover
+    /// Тексту предлагается высота, которая остаётся при `minCover`, а не любая: он сам выберет число строк.
+    var fitsInfo = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -112,17 +119,20 @@ struct WavePhoneStack: Layout {
         guard subviews.count == 4 else { return }
         let width = bounds.width
         let free = ProposedViewSize(width: width, height: nil)
-        let info = subviews[1].sizeThatFits(free).height
         let progress = subviews[3].sizeThatFits(free).height
         let playing = progress + WaveMetrics.transportHeight + toolsHeight
         let bottom = max(subviews[2].sizeThatFits(free).height, playing)
+        let text = fitsInfo
+            ? ProposedViewSize(width: width, height: WavePhoneLayout.infoRoom(height: bounds.height, bottom: bottom, minCover: minCover))
+            : free
+        let info = subviews[1].sizeThatFits(text).height
         let plan = WavePhoneLayout.plan(height: bounds.height, width: width, info: info, bottom: bottom,
                                        minCover: minCover)
         var y = bounds.minY + plan.top
         subviews[0].place(at: CGPoint(x: bounds.midX, y: y), anchor: .top,
                           proposal: ProposedViewSize(width: plan.cover, height: plan.cover))
         y += plan.cover + plan.coverGap
-        subviews[1].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: free)
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: text)
         y += info + plan.bottomGap
         subviews[3].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: free)
         if holdsStart {

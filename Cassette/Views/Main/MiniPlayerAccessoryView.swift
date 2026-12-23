@@ -67,6 +67,8 @@ struct MiniPlayerAccessoryView: View {
                 expandedBar(playerState: playerState, song: song, cover: cover, title: title, artist: artist, audioFormat: audioFormat, isPlaying: isPlaying, isAvailable: isAvailable, isLiveStream: isLiveStream)
             }
         }
+        // Высоту капсулы держит система: крупнее две строки срезаются сверху и снизу.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .offset(x: dragOffset)
         .opacity(1.0 - min(Double(abs(dragOffset)) / 200.0, 0.4))

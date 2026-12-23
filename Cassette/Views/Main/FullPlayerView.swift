@@ -801,6 +801,7 @@ private struct TrackInfoSection: View {
     var compact: Bool = false
     var trackSwipe: TrackSwipeInteraction? = nil
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query private var favoriteMatches: [FavoriteRecord]
 
     init(
@@ -950,7 +951,7 @@ private struct TrackInfoSection: View {
         Text(artist)
             .font(metadataSubtitleFont)
             .foregroundStyle(secondaryContentColor)
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
             .truncationMode(.tail)
     }
 
@@ -958,7 +959,7 @@ private struct TrackInfoSection: View {
         Text(title)
             .font(metadataTitleFont)
             .foregroundStyle(contentColor)
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
             .truncationMode(.tail)
     }
 

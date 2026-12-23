@@ -108,6 +108,16 @@ struct WaveSwipeTests {
                                      minCover: WavePhoneLayout.accessibilityMinCover).cover
                 == WavePhoneLayout.accessibilityMinCover)
     }
+
+    @Test("крупный шрифт: текст во всю отведённую высоту не выталкивает кнопки за низ колонки")
+    func infoRoomKeepsControls() {
+        let minCover = WavePhoneLayout.accessibilityMinCover
+        let room = WavePhoneLayout.infoRoom(height: 610, bottom: controls, minCover: minCover)
+        let plan = WavePhoneLayout.plan(height: 610, width: 327, info: room, bottom: controls, minCover: minCover)
+        #expect(plan.cover == minCover)
+        #expect(plan.top + plan.cover + plan.coverGap + room + plan.bottomGap + controls == 610)
+        #expect(WavePhoneLayout.infoRoom(height: 100, bottom: controls, minCover: minCover) == 0)
+    }
 }
 
 @Suite("Wave course label")

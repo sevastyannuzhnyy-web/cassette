@@ -356,7 +356,8 @@ struct WaveNowColumn: View {
                 // Со строкой «сейчас играет» блок встаёт с места прогресса, иначе на место строки кнопок.
                 WavePhoneStack(holdsStart: showsStart && !showsElsewhere && !failedElsewhere, toolsHeight: phoneToolsHeight,
                                minCover: typeSize.isAccessibilitySize
-                                   ? WavePhoneLayout.accessibilityMinCover : WavePhoneLayout.minCover) {
+                                   ? WavePhoneLayout.accessibilityMinCover : WavePhoneLayout.minCover,
+                               fitsInfo: fitsNames) {
                     phoneCover
                     info(head)
                     controls
@@ -465,6 +466,10 @@ struct WaveNowColumn: View {
         EdgeInsets(top: compact ? 2 : 0, leading: 0, bottom: compact ? 28 : 0, trailing: 0)
     }
 
+    /// iPhone, крупный шрифт специальных возможностей: исполнителю и альбому столько строк, сколько оставит
+    /// им самая маленькая обложка. С текстом ошибки ниже строк остаётся как при обычном шрифте.
+    private var fitsNames: Bool { compact && typeSize.isAccessibilitySize && why == nil }
+
     private func info(_ head: WaveHeadline) -> some View {
         let links = links(for: head)
         return VStack(alignment: .leading, spacing: 0) {
@@ -473,24 +478,17 @@ struct WaveNowColumn: View {
                            maxHeight: compact ? WaveMetrics.phoneTitleMaxHeight : WaveMetrics.macTitleMaxHeight,
                            showsTail: head.showsTail)
             // Исполнитель и альбом сменяются тем же наплывом, что и название, а не раньше него.
-            VStack(alignment: .leading, spacing: 0) {
-                // Длинное «Начнёт с …» уходит во вторую строку, а не в многоточие.
-                link("Открыть исполнителя", id: "player-artist", reach: artistReach, action: links.artist) {
-                    Text(verbatim: head.artist)
-                        .font(.cassetteWaveArtist)
-                        .foregroundStyle(WaveColors.label)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
-                if !head.meta.isEmpty || head.isNew {
-                    link("Открыть альбом", id: "player-album", reach: albumReach, action: links.album) {
-                        Text(verbatim: ([head.meta] + (head.isNew ? ["новое"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.cassetteWaveMeta)
-                            .foregroundStyle(WaveColors.secondary)
-                            .lineLimit(1)
+            Group {
+                if fitsNames {
+                    ViewThatFits(in: .vertical) {
+                        names(head, links: links, artistLines: 4, albumLines: 3)
+                        names(head, links: links, artistLines: 3, albumLines: 2)
+                        names(head, links: links, artistLines: 2, albumLines: 1)
                     }
-                    .padding(.top, compact ? 1 : CassetteSpacing.xs)
+                    // Крупнее строки уже больше самого названия и не помещаются целиком.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                } else {
+                    names(head, links: links, artistLines: 2, albumLines: 1)
                 }
             }
             .id(head.titleId)
@@ -506,6 +504,31 @@ struct WaveNowColumn: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func names(_ head: WaveHeadline, links: (artist: (() -> Void)?, album: (() -> Void)?),
+                       artistLines: Int, albumLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Длинное «Начнёт с …» уходит во вторую строку, а не в многоточие.
+            link("Открыть исполнителя", id: "player-artist", reach: artistReach, action: links.artist) {
+                Text(verbatim: head.artist)
+                    .font(.cassetteWaveArtist)
+                    .foregroundStyle(WaveColors.label)
+                    .lineLimit(artistLines)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
+            if !head.meta.isEmpty || head.isNew {
+                link("Открыть альбом", id: "player-album", reach: albumReach, action: links.album) {
+                    Text(verbatim: ([head.meta] + (head.isNew ? ["новое"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.cassetteWaveMeta)
+                        .foregroundStyle(WaveColors.secondary)
+                        .lineLimit(albumLines)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, compact ? 1 : CassetteSpacing.xs)
+            }
+        }
     }
 
     @ViewBuilder
