@@ -1,5 +1,5 @@
 #!/bin/bash
-# Сборка для App Store: без загрузки песен из каталогов (условие MOOZIG_STORE) → архив → проверка → [App Store Connect].
+# Сборка для App Store: без загрузки песен из каталогов и сбора денег (условие MOOZIG_STORE) → архив → проверка → [App Store Connect].
 #   scripts/deploy-store.sh [--upload]
 # Без --upload только собирает и проверяет. Номер сборки и ключ ASC те же, что в deploy-adhoc.sh.
 set -euo pipefail
@@ -33,14 +33,14 @@ rm -rf "$W/Cassette.xcarchive" "$W/asc"
 nice xcodebuild -project Cassette.xcodeproj -scheme Cassette -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$W/Cassette.xcarchive" -derivedDataPath "$W/dd" \
   -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$BN" \
-  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) MOOZIG_STORE' archive > "$W/archive.log" 2>&1 \
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) MOOZIG_STORE' EXCLUDED_SOURCE_FILE_NAMES=supporters.json archive > "$W/archive.log" 2>&1 \
   || { grep -E "error:" "$W/archive.log" | head; exit 1; }
 
 echo "== проверка"
 APP="$W/Cassette.xcarchive/Products/Applications/Cassette.app"
 # Байтами, а не strings: он не видит кириллицу. Короткий путь API компилятор прячет в код,
 # поэтому ловятся и имена типов: они остаются в бинарнике всегда.
-for word in Яндекс яндекс get/api/v1 SongFetch CatalogSearch CatalogTrack; do
+for word in Яндекс яндекс get/api/v1 SongFetch CatalogSearch CatalogTrack ko-fi; do
   if hits=$(LC_ALL=C grep -raFl -- "$word" "$APP"); then
     echo "в магазинной сборке осталось «$word»:" >&2; echo "$hits" >&2; exit 1
   fi
