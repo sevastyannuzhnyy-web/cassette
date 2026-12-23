@@ -13,6 +13,7 @@ struct FavoritesView: View {
     @State private var viewModel: FavoritesViewModel?
     @State private var songToAddToPlaylist: DisplayableSong?
     @State private var showDownloadWarning = false
+    @State private var searchText = ""
     /// Count quoted by the warning — captured at tap time so the dialog can't show a stale number.
     @State private var downloadWarningCount = 0
 
@@ -51,18 +52,28 @@ struct FavoritesView: View {
         if vm.isLoading && isEmpty {
             LoadingStateView()
         } else if let error = vm.error, isEmpty {
-            EmptyStateView(error: error) { Task { await vm.load() } }
+            EmptyStateView(error: error, offersDownloads: true) { Task { await vm.load() } }
         } else if isEmpty {
             EmptyStateView(systemImage: "star", title: "No favorites yet")
         } else {
+            let search = ListSearch(searchText)
+            let songs = vm.displaySongs
+            let rows = search.rows(songs)
+            let albums = vm.isOffline ? [] : vm.albums.filter { search.matches($0.name, $0.artist) }
+            let artists = vm.isOffline ? [] : vm.artists.filter { search.matches($0.name) }
             List {
-                songsSection(vm, vm.displaySongs)
-                if !vm.isOffline {
-                    albumsSection(vm.albums)
-                    artistsSection(vm.artists)
-                }
+                #if os(macOS)
+                ListSearchField(text: $searchText, prompt: "Найти в Любимом")
+                    .listRowSeparator(.hidden)
+                #endif
+                // Одни песни: экран и так «Любимое».
+                songsSection(vm, songs, shown: rows, showsTitle: !(albums.isEmpty && artists.isEmpty))
+                albumsSection(albums)
+                artistsSection(artists)
+                if rows.isEmpty, albums.isEmpty, artists.isEmpty { NothingFoundRow() }
             }
             .listStyle(.plain)
+            .listSearch($searchText, prompt: "Найти в Любимом")
             .miniPlayerBottomMargin()
             .refreshable { await vm.load() }
             .sheet(item: $songToAddToPlaylist) { song in
@@ -75,8 +86,12 @@ struct FavoritesView: View {
     }
 
     @ViewBuilder
-    private func songsSection(_ vm: FavoritesViewModel, _ songs: [DisplayableSong]) -> some View {
-        if !songs.isEmpty {
+    private func songsSection(
+        _ vm: FavoritesViewModel, _ songs: [DisplayableSong],
+        shown rows: [(offset: Int, element: DisplayableSong)], showsTitle: Bool
+    ) -> some View {
+        if !rows.isEmpty {
+            let found = rows.map(\.element)
             Section {
                 // Shuffle / Play / Download, sized exactly as the album and playlist headers:
                 // 44pt Liquid Glass circles either side of the accent Play capsule. Those views
@@ -85,28 +100,22 @@ struct FavoritesView: View {
                 HStack(spacing: CassetteSpacing.m) {
                     Button {
                         HapticFeedback.medium.trigger()
-                        Task {
-                            guard !songs.isEmpty else { return }
-                            await container?.playShuffled(songs)
-                        }
+                        Task { await container?.playShuffled(found) }
                     } label: {
                         Image(systemName: "shuffle")
                             .font(.cassetteCellTitle)
                             .foregroundStyle(.primary)
                             .cassetteGlassButton(size: 44)
                     }
-                    .disabled(songs.isEmpty)
                     .accessibilityLabel("Shuffle")
 
                     PlayButton(action: {
-                        Task {
-                            guard !songs.isEmpty else { return }
-                            await container?.play(songs)
-                        }
-                    }, isDisabled: songs.isEmpty || vm.isDownloadingAll)
+                        Task { await container?.play(found) }
+                    }, isDisabled: vm.isDownloadingAll)
                     .frame(maxWidth: 220)
 
-                    if !vm.isOffline { downloadAllButton(vm, totalCount: songs.count) }
+                    // Скачивает всё Любимое, а не найденное.
+                    if !vm.isOffline, found.count == songs.count { downloadAllButton(vm, totalCount: songs.count) }
                 }
                 .buttonStyle(.borderless)
                 .listRowSeparator(.hidden)
@@ -129,7 +138,7 @@ struct FavoritesView: View {
 
                 if let serverId = container?.serverState.activeServer?.id {
                     FavoriteSongRows(
-                        songs: songs,
+                        rows: rows,
                         serverId: serverId,
                         downloadingIds: vm.downloadingIds,
                         onTap: { index in
@@ -143,8 +152,7 @@ struct FavoritesView: View {
                     )
                 }
             } header: {
-                // Одни песни: экран и так «Любимое».
-                if !vm.isOffline, !(vm.albums.isEmpty && vm.artists.isEmpty) { Text("Songs") }
+                if showsTitle { Text("Songs") }
             }
         }
     }
@@ -225,7 +233,7 @@ struct FavoritesView: View {
 /// row's downloaded state live — the same mechanism the album and playlist detail views use,
 /// filtered by server since a favourites list has no album or playlist id to key on.
 private struct FavoriteSongRows: View {
-    let songs: [DisplayableSong]
+    let rows: [(offset: Int, element: DisplayableSong)]
     let downloadingIds: Set<String>
     let onTap: (Int) -> Void
     let onDownload: (String) -> Void
@@ -235,7 +243,7 @@ private struct FavoriteSongRows: View {
     @Query private var downloadedTracks: [DownloadedTrack]
 
     init(
-        songs: [DisplayableSong],
+        rows: [(offset: Int, element: DisplayableSong)],
         serverId: UUID,
         downloadingIds: Set<String>,
         onTap: @escaping (Int) -> Void,
@@ -243,7 +251,7 @@ private struct FavoriteSongRows: View {
         onRemoveDownload: @escaping (String) -> Void,
         onAddToPlaylist: @escaping (DisplayableSong) -> Void
     ) {
-        self.songs = songs
+        self.rows = rows
         self.downloadingIds = downloadingIds
         self.onTap = onTap
         self.onDownload = onDownload
@@ -256,7 +264,7 @@ private struct FavoriteSongRows: View {
     var body: some View {
         // Built once per body evaluation rather than inside the row closure.
         let downloadedSongIds = Set(downloadedTracks.map(\.songId))
-        ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+        ForEach(rows, id: \.element.id) { index, song in
             let liveDownloaded = downloadedSongIds.contains(song.id)
             let isDownloading = downloadingIds.contains(song.id)
             SongRow(

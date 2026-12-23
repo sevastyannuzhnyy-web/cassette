@@ -30,6 +30,7 @@ struct PlaylistDetailMacOS: View {
     @State private var showEditSheet = false
     @State private var showAddMusic = false
     @State private var songToAddToPlaylist: DisplayableSong?
+    @State private var searchText = ""
 
     var body: some View {
         Group {
@@ -126,6 +127,14 @@ struct PlaylistDetailMacOS: View {
             )
             .frame(maxWidth: .infinity)
 
+            let search = ListSearch(searchText)
+            if !songs.isEmpty {
+                ListSearchField(text: $searchText, prompt: "Найти в плейлисте")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, CassetteSpacing.l)
+                    .padding(.bottom, CassetteSpacing.s)
+            }
+
             List {
                 if vm.isLoading && songs.isEmpty {
                     ProgressView()
@@ -140,6 +149,7 @@ struct PlaylistDetailMacOS: View {
                 } else if let serverId = container?.serverState.activeServer?.id {
                     PlaylistSongRows(
                         songs: songs,
+                        search: search,
                         serverId: serverId,
                         downloadingIds: vm.downloadingIds,
                         onTap: { index in
@@ -159,6 +169,7 @@ struct PlaylistDetailMacOS: View {
                         },
                         onAddToPlaylist: { song in songToAddToPlaylist = song }
                     )
+                    if !songs.isEmpty, search.rows(songs).isEmpty { NothingFoundRow() }
                 } else {
                     // No active server yet — the rows' @Query is keyed on its id.
                     ProgressView()
