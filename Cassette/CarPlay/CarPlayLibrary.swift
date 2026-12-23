@@ -15,7 +15,7 @@ import UIKit
 /// `updateSections` once the server answers. A driver sees the tab bar immediately rather than a
 /// frozen screen, and a tab that fails says so instead of staying blank.
 @MainActor
-final class CarPlayLibrary {
+final class CarPlayLibrary: NSObject {
     let container: AppContainer
     let interfaceController: CPInterfaceController
 
@@ -29,6 +29,8 @@ final class CarPlayLibrary {
     private var search: CarPlaySearch?
     private var nowPlaying: CarPlayNowPlaying?
     private var limits: CarPlaySessionLimits?
+    private var homeFeed = CarPlayFeed()
+    private var recentsFeed = CarPlayFeed()
 
     /// Never hardcoded: CarPlay refuses a list longer than this, and the cap moves between releases.
     var itemLimit: Int { CPListTemplate.maximumItemCount }
@@ -56,6 +58,7 @@ final class CarPlayLibrary {
         searchTabTemplate = CPListTemplate(title: "Поиск", sections: [])
         searchTabTemplate.tabTitle = "Поиск"
         searchTabTemplate.tabImage = UIImage(systemName: "magnifyingglass")
+        super.init()
     }
 
     func start() {
@@ -71,6 +74,8 @@ final class CarPlayLibrary {
         buildSearchTab()
 
         let tabBar = CPTabBarTemplate(templates: [homeTemplate, recentsTemplate, libraryTemplate, searchTabTemplate])
+        tabBar.delegate = self
+        interfaceController.delegate = self
         interfaceController.setRootTemplate(tabBar, animated: false) { success, error in
             // CarPlay rejects a root it does not like and leaves a blank screen behind, with no
             // crash and nothing in the app's own logs. This is the only place it says why.
@@ -86,16 +91,26 @@ final class CarPlayLibrary {
             template.updateSections([CPListSection(items: [CPListItem(text: "Загрузка…", detailText: nil)])])
         }
 
-        Task { await loadHome() }
-        Task { await loadRecents() }
+        refresh(homeTemplate)
+        refresh(recentsTemplate)
+    }
+
+    private func refresh(_ template: CPTemplate) {
+        if template === homeTemplate {
+            Task { await loadHome() }
+        } else if template === recentsTemplate {
+            Task { await loadRecents() }
+        }
     }
 
     // MARK: - Home
 
     private func loadHome() async {
+        guard homeFeed.begin(now: .now) else { return }
         do {
             let recent = Array(try await container.libraryService.recentlyAddedAlbums(size: itemLimit)
                 .prefix(itemLimit))
+            guard homeFeed.loaded(recent.map(\.id), now: .now) else { return }
             guard !recent.isEmpty else {
                 fill(homeTemplate, with: [], emptyMessage: "Пока пусто")
                 return
@@ -111,24 +126,26 @@ final class CarPlayLibrary {
                 homeTemplate.updateSections([CPListSection(items: [row]), section(items, header: "Недавно добавленные")])
             }
         } catch {
-            fail(homeTemplate, error, what: "home")
+            fail(homeTemplate, error, what: "home", keepsShown: !homeFeed.failed())
         }
     }
 
     private func loadRecents() async {
+        guard recentsFeed.begin(now: .now) else { return }
         do {
             let albums = Array(try await container.libraryService.recentlyPlayedAlbums(size: itemLimit)
                 .prefix(itemLimit))
+            guard recentsFeed.loaded(albums.map(\.id), now: .now) else { return }
             fill(recentsTemplate, with: albums.map(albumItem), emptyMessage: "Ещё ничего не играло")
         } catch {
-            fail(recentsTemplate, error, what: "recents")
+            fail(recentsTemplate, error, what: "recents", keepsShown: !recentsFeed.failed())
         }
     }
 
     private func buildSearchTab() {
         guard limits?.isKeyboardAvailable ?? true else {
             // Saying why beats a row that looks tappable and opens nothing.
-            let blocked = CPListItem(text: "Поиск за рулём недоступен", detailText: "Спроси Siri или поищи на остановке")
+            let blocked = CPListItem(text: "Поиск за рулём недоступен", detailText: nil)
             blocked.setImage(UIImage(systemName: "hand.raised"))
             searchTabTemplate.updateSections([CPListSection(items: [blocked])])
             return
@@ -372,8 +389,9 @@ final class CarPlayLibrary {
         template.updateSections([CPListSection(items: items)])
     }
 
-    private func fail(_ template: CPListTemplate, _ error: Error, what: String) {
+    private func fail(_ template: CPListTemplate, _ error: Error, what: String, keepsShown: Bool = false) {
         log(error, what: what)
+        guard !keepsShown else { return }
         template.updateSections([CPListSection(items: [CPListItem(text: "Недоступно", detailText: nil)])])
     }
 
@@ -386,6 +404,18 @@ final class CarPlayLibrary {
     func trackCount(_ count: Int?) -> String? {
         guard let count else { return nil }
         return String(localized: "\(count) tracks")
+    }
+}
+
+// MARK: - Coming back to a tab
+
+extension CarPlayLibrary: CPTabBarTemplateDelegate, CPInterfaceControllerDelegate {
+    func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
+        refresh(selectedTemplate)
+    }
+
+    func templateWillAppear(_ aTemplate: CPTemplate, animated: Bool) {
+        refresh(aTemplate)
     }
 }
 #endif

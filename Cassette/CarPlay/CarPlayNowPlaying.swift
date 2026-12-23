@@ -17,7 +17,7 @@ import OSLog
 final class CarPlayNowPlaying: NSObject, CPNowPlayingTemplateObserver {
     private weak var library: CarPlayLibrary?
 
-    init(library: CarPlayLibrary) {
+    init(library: CarPlayLibrary?) {
         self.library = library
         super.init()
     }
@@ -28,10 +28,29 @@ final class CarPlayNowPlaying: NSObject, CPNowPlayingTemplateObserver {
         template.isUpNextButtonEnabled = true
         template.upNextTitle = "Очередь"
         refreshButtons()
+        watchWave()
     }
 
     func refreshButtons() {
-        CPNowPlayingTemplate.shared.updateNowPlayingButtons([shuffleButton(), repeatButton()])
+        CPNowPlayingTemplate.shared.updateNowPlayingButtons(
+            buttons(isWave: library?.container.waveModel.isPlayingWave == true)
+        )
+    }
+
+    /// The phone's player hides both in the wave too: the server decides what comes next.
+    func buttons(isWave: Bool) -> [CPNowPlayingButton] {
+        isWave ? [] : [shuffleButton(), repeatButton()]
+    }
+
+    /// The wave starts and ends on the phone, or by itself after the queue.
+    private func watchWave() {
+        guard let wave = library?.container.waveModel else { return }
+        withObservationTracking { _ = wave.isPlayingWave } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.refreshButtons()
+                self?.watchWave()
+            }
+        }
     }
 
     // MARK: - Buttons
