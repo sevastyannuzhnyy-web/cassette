@@ -8,6 +8,7 @@ import Foundation
 enum CassetteURLs {
     static let kofi = URL(string: "https://ko-fi.com/mathieudbrt")!
     static let cassette = URL(string: "https://github.com/CassetteLab/cassette")!
-    static let audioStreaming = URL(string: "https://github.com/dimitris-c/AudioStreaming")!
+    static let support = URL(string: "https://github.com/sevastyannuzhnyy-web/cassette/blob/main/docs/appstore/support.md")!
+    static let privacyPolicy = URL(string: "https://github.com/sevastyannuzhnyy-web/cassette/blob/main/docs/appstore/privacy.md")!
     static let listenBrainz = URL(string: "https://listenbrainz.org")!
 }

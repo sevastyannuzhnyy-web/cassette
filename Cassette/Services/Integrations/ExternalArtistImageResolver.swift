@@ -26,6 +26,8 @@ actor ExternalArtistImageResolver {
     private var cache: [String: URL?] = [:]
     private var inflight: [String: Task<URL?, Never>] = [:]
     private var lastMBRequest: Date = .distantPast
+    /// MusicBrainz asks every app to name itself and give a contact.
+    private static let userAgent = "Moozig/1.0 (https://github.com/sevastyannuzhnyy-web/cassette)"
 
     init(httpClient: any ArtistImageHTTPClient = URLSession.shared) {
         self.httpClient = httpClient
@@ -99,7 +101,7 @@ actor ExternalArtistImageResolver {
         guard let url = components.url else { return nil }
 
         var req = URLRequest(url: url)
-        req.setValue("Cassette/1.0 (support@getcassette.app)", forHTTPHeaderField: "User-Agent")
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 10
 
         do {
@@ -138,7 +140,7 @@ actor ExternalArtistImageResolver {
             return nil
         }
         var req = URLRequest(url: reqURL)
-        req.setValue("Cassette/1.0 (support@getcassette.app)", forHTTPHeaderField: "User-Agent")
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 10
 
         do {

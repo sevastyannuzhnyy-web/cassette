@@ -120,23 +120,18 @@ struct SettingsView: View {
                     SettingsIcon(systemImage: "info.circle.fill")
                 }
             }
-            LabeledContent("License") {
-                Text("Mozilla Public License 2.0")
+            NavigationLink("Licenses") {
+                LicensesView()
             }
-            LabeledContent("SwiftSonic") {
-                Text("MIT License — MathieuDubart")
-            }
-            LabeledContent("AudioStreaming") {
-                Button("MIT License — dimitris-c") {
-                    ExternalLinkOpener.open(CassetteURLs.audioStreaming)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
-            }
-            Button("View on GitHub") {
+            Button("Based on Cassette by Mathieu Dubart") {
                 ExternalLinkOpener.open(CassetteURLs.cassette)
             }
-            Link("Send Feedback / Report a Bug", destination: URL(string: "mailto:support@getcassette.app?subject=Feedback%20%2F%20Bug%20Report")!)
+            Button("Support") {
+                ExternalLinkOpener.open(CassetteURLs.support)
+            }
+            Button("Privacy Policy") {
+                ExternalLinkOpener.open(CassetteURLs.privacyPolicy)
+            }
         }
     }
 }

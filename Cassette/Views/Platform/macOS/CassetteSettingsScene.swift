@@ -231,7 +231,7 @@ private struct IntegrationsSettingsTab: View {
 // MARK: - About tab
 
 private struct AboutSettingsTab: View {
-    @Environment(\.openURL) private var openURL
+    @State private var showsLicenses = false
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -248,37 +248,30 @@ private struct AboutSettingsTab: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
-                LabeledContent("License") {
-                    Text("MPL-2.0")
-                        .foregroundStyle(.secondary)
-                }
-                LabeledContent("Copyright") {
-                    Text("© 2026 Mathieu Dubart")
-                        .foregroundStyle(.secondary)
-                }
+                Button("Licenses") { showsLicenses = true }
+                    .buttonStyle(.link)
             }
             Section("Links") {
-                Link(destination: CassetteURLs.cassette) {
-                    Label("GitHub Repository", systemImage: "chevron.left.forwardslash.chevron.right")
-                }
-                Link(destination: URL(string: "mailto:support@getcassette.app?subject=Feedback%20%2F%20Bug%20Report")!) {
-                    Label("Send Feedback / Report a Bug", systemImage: "envelope")
-                }
-            }
-            Section("Third-party") {
-                LabeledContent("SwiftSonic") {
-                    Text("MIT License")
-                        .foregroundStyle(.secondary)
-                }
-                LabeledContent("AudioStreaming") {
-                    Link("dimitris-c", destination: CassetteURLs.audioStreaming)
-                }
+                Link("Based on Cassette by Mathieu Dubart", destination: CassetteURLs.cassette)
+                Link("Support", destination: CassetteURLs.support)
+                Link("Privacy Policy", destination: CassetteURLs.privacyPolicy)
             }
             KofiSupportSection()
             SupportersSection()
         }
         .formStyle(.grouped)
         .frame(maxWidth: 480)
+        .sheet(isPresented: $showsLicenses) {
+            NavigationStack {
+                LicensesView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsLicenses = false }
+                        }
+                    }
+            }
+            .frame(minWidth: 480, minHeight: 400)
+        }
     }
 }
 #endif

@@ -1358,16 +1358,6 @@
         }
       }
     },
-    "Copyright" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Авторские права"
-          }
-        }
-      }
-    },
     "Could not change library." : {
       "localizations" : {
         "ru" : {
@@ -2365,16 +2355,6 @@
         }
       }
     },
-    "GitHub Repository" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Репозиторий на GitHub"
-          }
-        }
-      }
-    },
     "Go to Album" : {
       "localizations" : {
         "ru" : {
@@ -2645,16 +2625,6 @@
         }
       }
     },
-    "License" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Лицензия"
-          }
-        }
-      }
-    },
     "Liked Songs" : {
       "localizations" : {
         "ru" : {
@@ -2751,46 +2721,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Текст песни недоступен"
-          }
-        }
-      }
-    },
-    "MIT License" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Лицензия MIT"
-          }
-        }
-      }
-    },
-    "MIT License — MathieuDubart" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Лицензия MIT — MathieuDubart"
-          }
-        }
-      }
-    },
-    "MIT License — dimitris-c" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Лицензия MIT — dimitris-c"
-          }
-        }
-      }
-    },
-    "MPL-2.0" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MPL-2.0"
           }
         }
       }
@@ -2923,16 +2853,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Часто игравшие"
-          }
-        }
-      }
-    },
-    "Mozilla Public License 2.0" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mozilla Public License 2.0"
           }
         }
       }
@@ -4191,16 +4111,6 @@
         }
       }
     },
-    "Send Feedback / Report a Bug" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Написать отзыв или сообщить об ошибке"
-          }
-        }
-      }
-    },
     "Server" : {
       "localizations" : {
         "ru" : {
@@ -4936,16 +4846,6 @@
         }
       }
     },
-    "Third-party" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сторонние библиотеки"
-          }
-        }
-      }
-    },
     "This account does not exist on ListenBrainz." : {
       "localizations" : {
         "ru" : {
@@ -5496,16 +5396,6 @@
         }
       }
     },
-    "View on GitHub" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открыть на GitHub"
-          }
-        }
-      }
-    },
     "View on ListenBrainz" : {
       "localizations" : {
         "ru" : {
@@ -5858,16 +5748,6 @@
         }
       }
     },
-    "dimitris-c" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dimitris-c"
-          }
-        }
-      }
-    },
     "dominant genre" : {
       "localizations" : {
         "ru" : {
@@ -6096,6 +5976,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нужен сервер Navidrome"
+          }
+        }
+      }
+    },
+    "Licenses" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лицензии"
+          }
+        }
+      }
+    },
+    "Based on Cassette by Mathieu Dubart" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На основе Cassette, автор Mathieu Dubart"
+          }
+        }
+      }
+    },
+    "Support" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поддержка"
+          }
+        }
+      }
+    },
+    "Privacy Policy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Политика конфиденциальности"
           }
         }
       }
