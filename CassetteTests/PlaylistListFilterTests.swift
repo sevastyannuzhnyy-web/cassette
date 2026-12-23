@@ -70,8 +70,8 @@ private func starredFixture(artist: String, count: Int = ArtistBestOf.minimumSon
 /// arguments are evaluated in a nonisolated context, which a MainActor-isolated static is not.
 private nonisolated func libraryFixture() -> [Playlist] {
     [
-        playlist("m1", "Cassette · Night"),
-        playlist("m2", "Cassette · Workout"),
+        playlist("m1", "Moozig · Night"),
+        playlist("m2", "Moozig · Workout"),
         playlist("w1", "Moozig Wrapped 2025"),
         playlist("u1", "Road trip"),
         playlist("u2", "Sunday morning")

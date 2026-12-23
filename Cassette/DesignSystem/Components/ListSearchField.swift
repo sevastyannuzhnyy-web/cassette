@@ -12,11 +12,57 @@ extension View {
         #if os(iOS)
         searchable(text: text, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(verbatim: prompt))
             .autocorrectionDisabled()
+            .background(SearchFieldBacking())
         #else
         self
         #endif
     }
 }
+
+#if os(iOS)
+/// Подложка под полем поиска: в плейлисте оно лежит поверх обложки, и на прозрачном стекле подсказку
+/// не прочесть. `backgroundColor` поля система сбрасывает, поэтому свой слой внутри него.
+private struct SearchFieldBacking: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.install() }
+
+    final class Controller: UIViewController {
+        private let backing = UIView()
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
+            backing.isUserInteractionEnabled = false
+            backing.backgroundColor = .systemGray5.withAlphaComponent(0.85)
+            backing.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            if #available(iOS 26.0, *) {
+                backing.cornerConfiguration = .capsule()
+            } else {
+                backing.layer.cornerRadius = 10
+            }
+        }
+
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            install()
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            install()
+        }
+
+        func install() {
+            var owner = parent
+            while let current = owner, current.navigationItem.searchController == nil { owner = current.parent }
+            guard let field = owner?.navigationItem.searchController?.searchBar.searchTextField,
+                  backing.superview !== field else { return }
+            backing.frame = field.bounds
+            field.insertSubview(backing, at: 0)
+        }
+    }
+}
+#endif
 
 #if os(macOS)
 struct ListSearchField: View {
