@@ -1338,9 +1338,11 @@ final class WaveModel {
         }
         // Повтор из альбома гонял бы волну по кругу, а выключить его в листе волны нечем.
         await player.setRepeatMode(.off)
-        seenQueue = player.state.queue.map(\.id)
-        isPlayingWave = true
+        // Песня, добавленная, пока волна вставала в плеер, своя: иначе хвост волны её вытеснит.
+        seenQueue = songs.map(\.id)
         let ps = player.state
+        let edited = noteQueueEdits(ps)
+        isPlayingWave = true
         updatePlaying(ps)
         lastTrackId = ps.currentTrack?.id
         lastIndex = ps.currentIndex
@@ -1348,6 +1350,7 @@ final class WaveModel {
         lastDuration = ps.duration
         if let id = lastTrackId { rememberLike(of: id) }
         observePlayer()
+        if edited { scheduleTailSync() }
         if let id = lastTrackId { enqueueEvent(.started, trackId: id, isAction: false) }
     }
 

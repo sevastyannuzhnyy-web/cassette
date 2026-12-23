@@ -2087,7 +2087,14 @@ actor PlayerService: PlayerServiceProtocol {
     }
 
     @MainActor private var songsAhead: [DisplayableSong] {
-        Array(state.queue.dropFirst(state.currentIndex + 1).prefix(Self.prefetchDepth))
+        let depth = Self.prefetchDepth(cacheLimit: cacheSettings.maxTracks)
+        return Array(state.queue.dropFirst(state.currentIndex + 1).prefix(depth))
+    }
+
+    /// The cache also holds the playing song and drops the oldest file first: a deeper reserve
+    /// would push out the very song that comes next.
+    nonisolated static func prefetchDepth(cacheLimit: Int) -> Int {
+        max(1, min(prefetchDepth, cacheLimit - 1))
     }
 
     nonisolated static func shouldSchedulePrefetch(crossfadeDuration: Double, remaining: Double) -> Bool {
@@ -2127,6 +2134,13 @@ actor PlayerService: PlayerServiceProtocol {
         return true
     }
 
+    private func canPrefetch() async -> Bool {
+        let (isExpensive, allowCellular) = await MainActor.run {
+            (serverService.state.isExpensive, cacheSettings.cacheOverCellular)
+        }
+        return PlayerService.shouldProceedWithPrefetch(isExpensive: isExpensive, allowCellular: allowCellular)
+    }
+
     // internal: called from tests instead of waiting for the tick
     func checkPrefetchThreshold() async {
         let (duration, position, ahead, serverId, switching) = await MainActor.run {
@@ -2146,6 +2160,8 @@ actor PlayerService: PlayerServiceProtocol {
             cancelPendingPrefetch()
         case .start:
             Logger.player.info("[PREFETCH] planning \(ahead.count) song(s) (position=\(String(format: "%.1f", position))s)")
+            // Not planned on a refused network: the reserve starts once Wi-Fi is back, not at the next song.
+            guard await canPrefetch() else { return }
             let isInFlightNeeded = prefetchingSongId.map { id in ahead.contains { $0.id == id } } ?? false
             if !isInFlightNeeded { cancelPendingPrefetch() }
             prefetchPlan = ahead.map(\.id)
@@ -2173,19 +2189,17 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
 
-        let (isExpensive, allowCellular) = await MainActor.run {
-            (serverService.state.isExpensive, cacheSettings.cacheOverCellular)
-        }
-        guard PlayerService.shouldProceedWithPrefetch(isExpensive: isExpensive, allowCellular: allowCellular) else {
+        guard await canPrefetch() else {
             Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' skipped — cellular guard")
             return
         }
 
         let authRevision = AuthGate.shared.revision
+        let cacheFormat = await MainActor.run { cacheSettings.cacheFormat }
         guard let streamURL = (try? await serverService.makeSwiftSonicClient())?.streamURL(
             id: songId,
-            maxBitRate: 0,
-            format: nil
+            maxBitRate: cacheFormat.subsonicMaxBitRate,
+            format: cacheFormat.subsonicFormat
         ) else {
             Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' no stream URL — skip")
             return

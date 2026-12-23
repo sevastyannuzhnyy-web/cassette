@@ -408,6 +408,21 @@ struct WaveModelTests {
         #expect(!h.server.events.contains("seed:t20"))
     }
 
+    @Test("песня, добавленная, пока волна вставала в плеер, своя и остаётся следующей")
+    func songAddedDuringStartStays() async {
+        let h = makeHarness()
+        var queue = h.server.queueIds.map { WaveAPIFixtures.track($0).displayableSong }
+        queue.insert(WaveAPIFixtures.track("mine-a").displayableSong, at: 1)
+        h.player.overtakenBy = queue
+        await h.model.start()
+        await settle(h)
+        #expect(h.model.isPlayingWave)
+        #expect(h.model.userQueued == ["mine-a"])
+        await h.model.nudge(.up)
+        await settle(h)
+        #expect(h.player.upcomingIds.first == "mine-a")
+    }
+
     @Test("старт волны снимает повтор: со «одной песней» волна стояла бы на первой")
     func startTurnsRepeatOff() async {
         let h = makeHarness()

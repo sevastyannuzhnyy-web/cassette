@@ -138,7 +138,7 @@ final class AppContainer {
             favoritesService: favoritesService,
             toastService: toastService,
             libraryReachable: { (try? await server.testConnection()) != nil },
-            serverKey: { [serverState] in serverState.activeServer?.id.uuidString },
+            serverKey: { [serverState] in serverState.activeServer?.widgetPicksKey },
             librarySongs: { [serverState] in
                 guard let serverId = serverState.activeServer?.id else { return [] }
                 async let starred = library.allStarredSongs()

@@ -36,7 +36,7 @@ final class EditServerViewModel {
         serverURL.lowercased().hasPrefix("http://")
     }
 
-    private let serverId: UUID
+    let serverId: UUID
     private var initialURL: String
     private var initialUsername: String
     private var initialPassword: String = ""

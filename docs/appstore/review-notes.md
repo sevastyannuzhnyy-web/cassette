@@ -18,7 +18,7 @@ DOWNLOADS
 Downloads are copies of files from the user's own server for offline listening. The app does not download from streaming services.
 
 NSAllowsArbitraryLoads
-The user enters the address of their own server. Many home servers run on a local network over HTTP or with a self-managed certificate, and their addresses are not known in advance, so exception domains cannot be listed. All third-party services the app contacts (MusicBrainz, Wikidata, Wikimedia Commons, ListenBrainz, Cover Art Archive) use HTTPS.
+The user enters the address of their own server. Many home servers run on a local network over HTTP or with a self-managed certificate, and their addresses are not known in advance, so exception domains cannot be listed. All third-party services the app contacts (MusicBrainz, Wikidata, Wikimedia Commons, ListenBrainz, Cover Art Archive) use HTTPS. Internet radio stations the user saved on their server may be HTTP too.
 
 OPEN SOURCE
 Moozig is an independent fork of Cassette by Mathieu Dubart (MPL 2.0, github.com/CassetteLab/cassette), with its own name, icon and Russian interface. The original author is credited in Settings > About. Source: github.com/sevastyannuzhnyy-web/cassette

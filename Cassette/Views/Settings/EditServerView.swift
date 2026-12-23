@@ -10,6 +10,9 @@ struct EditServerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showDiscardAlert = false
     @State private var isPasswordRevealed = false
+    @State private var isAskingToRemove = false
+    @State private var isRemoving = false
+    @Environment(\.appContainer) private var container
 
     var body: some View {
         Group {
@@ -76,7 +79,9 @@ struct EditServerView: View {
             credentialsSection
             errorSection
             customHeadersSection
+            removeSection
         }
+        .disabled(isRemoving)
         .formStyle(.grouped)
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
@@ -214,6 +219,33 @@ struct EditServerView: View {
         }
     }
 
+    private var removeSection: some View {
+        Section {
+            SettingsDestructiveButton(title: "Удалить сервер", workingTitle: "Удаление…", isWorking: isRemoving) {
+                isAskingToRemove = true
+            }
+            .confirmationDialog("Удалить сервер?", isPresented: $isAskingToRemove, titleVisibility: .visible) {
+                Button("Удалить", role: .destructive) { remove() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("С устройства сотрутся пароль, загруженная музыка, закреплённое и история. На сервере всё останется.")
+            }
+        }
+    }
+
+    private func remove() {
+        guard let container, !isRemoving else { return }
+        isRemoving = true
+        Task {
+            do {
+                try await container.removeServer(id: viewModel.serverId)
+                dismiss()
+            } catch {
+                viewModel.saveError = error.localizedDescription
+            }
+            isRemoving = false
+        }
+    }
 }
 
 // MARK: - Navigation destination wrapper

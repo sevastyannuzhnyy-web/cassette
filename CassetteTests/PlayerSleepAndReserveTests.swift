@@ -334,6 +334,29 @@ struct PlayerSleepAndReserveTests {
         #expect(rig.cache.asked == ["b", "c", "d"])
     }
 
+    @Test("запас не глубже, чем вместит кэш вместе с играющей песней",
+          arguments: [(1, 1), (2, 1), (3, 2), (4, 3), (10, 3)])
+    func reserveFitsTheCache(limit: Int, depth: Int) {
+        #expect(PlayerService.prefetchDepth(cacheLimit: limit) == depth)
+    }
+
+    @Test("вернулся Wi-Fi: запас качается сразу, а не со следующей песни")
+    func reserveStartsWhenWiFiIsBack() async throws {
+        let rig = try makeRig()
+        let allowed = rig.container.cacheSettings.cacheOverCellular
+        defer { rig.container.cacheSettings.cacheOverCellular = allowed }
+        rig.container.cacheSettings.cacheOverCellular = false
+        rig.container.serverState.isExpensive = true
+        await rig.player.checkPrefetchThreshold()
+        await rig.player.prefetchTask?.value
+        #expect(rig.cache.asked.isEmpty)
+
+        rig.container.serverState.isExpensive = false
+        await rig.player.checkPrefetchThreshold()
+        await rig.player.prefetchTask?.value
+        #expect(rig.cache.asked == ["b", "c", "d"])
+    }
+
     @Test("очередь сменилась: ненужная загрузка брошена, нужная продолжается")
     func queueChangeDropsOnlyWhatIsNotNeeded() async throws {
         let rig = try makeRig(heldCache: ["b"])

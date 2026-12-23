@@ -73,7 +73,7 @@ struct SettingsView: View {
                 Text("No server configured.")
                     .foregroundStyle(.secondary)
             }
-            // TODO(v1.x): multi-server management (add / remove / switch servers)
+            // TODO(v1.x): several servers at once (add / switch)
         }
     }
 
@@ -156,13 +156,14 @@ struct SettingsIcon: View {
 /// runs, so the title does not move.
 struct SettingsDestructiveButton: View {
     let title: LocalizedStringKey
+    var workingTitle: LocalizedStringKey = "Clearing…"
     let isWorking: Bool
     let action: () -> Void
 
     var body: some View {
         Button(role: .destructive, action: action) {
             HStack {
-                Text(isWorking ? "Clearing…" : title)
+                Text(isWorking ? workingTitle : title)
                     .foregroundStyle(isWorking ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                 Spacer()
                 if isWorking {
