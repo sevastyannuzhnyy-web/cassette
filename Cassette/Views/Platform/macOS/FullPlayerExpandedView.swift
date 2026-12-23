@@ -596,7 +596,7 @@ struct FullPlayerExpandedView: View {
     private var rightPanelColumn: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(selectedPanel == .lyrics ? "Lyrics" : "Up Next")
+                Text(selectedPanel == .lyrics ? "Lyrics" : "Queue")
                     .font(.system(size: 14, weight: .semibold))
                 Spacer()
                 if selectedPanel == .queue, let ps = playerState, ps.isWaveAvailable {

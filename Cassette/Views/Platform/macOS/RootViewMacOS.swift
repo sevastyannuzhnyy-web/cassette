@@ -60,6 +60,8 @@ struct RootViewMacOS: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.leading, contentLeading)
                 .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { toolbarHeight = $0 }
+                // Полный плеер закрывает всё окно: VoiceOver не должен ходить по тому, что под ним.
+                .accessibilityHidden(isShowingFullPlayer)
 
             RailView(
                 model: rail,
@@ -70,6 +72,7 @@ struct RootViewMacOS: View {
             )
             .padding([.leading, .top, .bottom], CassetteRailLayout.windowInset)
             .ignoresSafeArea()
+            .accessibilityHidden(isShowingFullPlayer)
 
             if isShowingFullPlayer {
                 FullPlayerExpandedView(isPresented: $isShowingFullPlayer)
