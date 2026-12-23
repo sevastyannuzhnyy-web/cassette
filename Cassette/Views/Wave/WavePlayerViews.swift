@@ -276,7 +276,7 @@ private struct WaveQueueSheet: View {
                 if showsModes {
                     WaveQueueModes(player: player)
                 }
-                InlineQueueList(playerState: player)
+                InlineQueueList(playerState: player, showsCurrent: true)
             }
             .scrollContentBackground(.hidden)
             .containerBackground(.clear, for: .navigation)

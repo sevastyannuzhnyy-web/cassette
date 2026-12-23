@@ -66,93 +66,110 @@ struct QueueView: View {
         let currentIndex = playerState.currentIndex
         let upNext = Array(queue.dropFirst(currentIndex + 1))
 
-        List {
-            #if !os(macOS)
-            Section {
-                queueControlsHeader(playerState)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-            }
-            #endif
-
-            if let current = playerState.currentTrack {
-                Section("Now Playing") {
-                    QueueRow(song: current, isCurrent: true)
+        ScrollViewReader { proxy in
+            List {
+                #if !os(macOS)
+                Section {
+                    queueControlsHeader(playerState)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                 }
-            }
+                #endif
 
-            if !upNext.isEmpty {
-                Section("Up Next") {
-                    ForEach(Array(upNext.enumerated()), id: \.offset) { offset, song in
-                        let absoluteIndex = currentIndex + 1 + offset
-                        QueueRow(song: song, isCurrent: false,
-                                 onPlay: { Task { await container?.play(queue, at: absoluteIndex) } },
-                                 onPlayNext: offset == 0 ? nil : {
-                                     Task { await container?.playerService.moveInQueue(fromIndex: absoluteIndex, toIndex: currentIndex + 1) }
-                                 })
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                HapticFeedback.medium.trigger()
-                                Task {
-                                    await container?.play(queue, at: absoluteIndex)
-                                }
-                            }
-                            #if os(macOS)
-                            // macOS reorders by drag-and-drop; show a between-rows insertion line at the
-                            // drop gap (top of the target row, or bottom of the last row for an end drop)
-                            // instead of a row highlight.
-                            .overlay(alignment: .top) {
-                                if dropTargetGap == absoluteIndex { queueInsertionLine }
-                            }
-                            .overlay(alignment: .bottom) {
-                                if offset == upNext.count - 1 && dropTargetGap == absoluteIndex + 1 { queueInsertionLine }
-                            }
-                            .onDrag {
-                                // Encode the row's absolute queue position; the delegate resolves the move
-                                // positionally (never by song id) so duplicate tracks reorder correctly.
-                                draggedQueueIndex = absoluteIndex
-                                return NSItemProvider(object: "\(absoluteIndex)" as NSString)
-                            }
-                            .onDrop(of: [UTType.text], delegate: QueueReorderDropDelegate(
-                                targetIndex: absoluteIndex,
-                                draggedIndex: $draggedQueueIndex,
-                                dropTargetGap: $dropTargetGap,
-                                move: { from, toOffset in
-                                    Task { await container?.playerService.moveInQueue(fromIndex: from, toIndex: toOffset) }
-                                }
-                            ))
-                            #endif
+                if !playerState.played.isEmpty {
+                    Section {
+                        ForEach(playerState.played) { played in
+                            let onPlay: () -> Void = { Task { await container?.play(queue, at: played.index) } }
+                            QueueRow(song: played.song, isCurrent: false, onPlay: onPlay,
+                                     isReorderable: false, contentColor: .secondary)
+                                .contentShape(Rectangle())
+                                .onTapGesture(perform: onPlay)
+                        }
+                    } header: { Text(verbatim: "Играло") }
+                }
+
+                if let current = playerState.currentTrack {
+                    Section("Now Playing") {
+                        QueueRow(song: current, isCurrent: true)
+                            .id("current")
                     }
-                    #if !os(macOS)
-                    .onMove { source, destination in
-                        // iOS uses native List reorder — offset-based, so duplicate-safe by construction.
-                        // `destination` is the Array.move toOffset that moveInQueue already replicates.
-                        guard let relativeSource = source.first else { return }
-                        let absoluteSource = currentIndex + 1 + relativeSource
-                        let absoluteDestination = currentIndex + 1 + destination
-                        HapticFeedback.light.trigger()
-                        Task { await container?.playerService.moveInQueue(fromIndex: absoluteSource, toIndex: absoluteDestination) }
-                    }
-                    #endif
-                    .onDelete { indices in
-                        let absoluteIndices = indices.sorted(by: >).map { currentIndex + 1 + $0 }
-                        HapticFeedback.light.trigger()
-                        Task {
-                            for absoluteIndex in absoluteIndices {
-                                await container?.playerService.removeFromQueue(at: absoluteIndex)
+                }
+
+                if !upNext.isEmpty {
+                    Section("Up Next") {
+                        ForEach(Array(upNext.enumerated()), id: \.offset) { offset, song in
+                            let absoluteIndex = currentIndex + 1 + offset
+                            QueueRow(song: song, isCurrent: false,
+                                     onPlay: { Task { await container?.play(queue, at: absoluteIndex) } },
+                                     onPlayNext: offset == 0 ? nil : {
+                                         Task { await container?.playerService.moveInQueue(fromIndex: absoluteIndex, toIndex: currentIndex + 1) }
+                                     })
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    HapticFeedback.medium.trigger()
+                                    Task {
+                                        await container?.play(queue, at: absoluteIndex)
+                                    }
+                                }
+                                #if os(macOS)
+                                // macOS reorders by drag-and-drop; show a between-rows insertion line at the
+                                // drop gap (top of the target row, or bottom of the last row for an end drop)
+                                // instead of a row highlight.
+                                .overlay(alignment: .top) {
+                                    if dropTargetGap == absoluteIndex { queueInsertionLine }
+                                }
+                                .overlay(alignment: .bottom) {
+                                    if offset == upNext.count - 1 && dropTargetGap == absoluteIndex + 1 { queueInsertionLine }
+                                }
+                                .onDrag {
+                                    // Encode the row's absolute queue position; the delegate resolves the move
+                                    // positionally (never by song id) so duplicate tracks reorder correctly.
+                                    draggedQueueIndex = absoluteIndex
+                                    return NSItemProvider(object: "\(absoluteIndex)" as NSString)
+                                }
+                                .onDrop(of: [UTType.text], delegate: QueueReorderDropDelegate(
+                                    targetIndex: absoluteIndex,
+                                    draggedIndex: $draggedQueueIndex,
+                                    dropTargetGap: $dropTargetGap,
+                                    move: { from, toOffset in
+                                        Task { await container?.playerService.moveInQueue(fromIndex: from, toIndex: toOffset) }
+                                    }
+                                ))
+                                #endif
+                        }
+                        #if !os(macOS)
+                        .onMove { source, destination in
+                            // iOS uses native List reorder — offset-based, so duplicate-safe by construction.
+                            // `destination` is the Array.move toOffset that moveInQueue already replicates.
+                            guard let relativeSource = source.first else { return }
+                            let absoluteSource = currentIndex + 1 + relativeSource
+                            let absoluteDestination = currentIndex + 1 + destination
+                            HapticFeedback.light.trigger()
+                            Task { await container?.playerService.moveInQueue(fromIndex: absoluteSource, toIndex: absoluteDestination) }
+                        }
+                        #endif
+                        .onDelete { indices in
+                            let absoluteIndices = indices.sorted(by: >).map { currentIndex + 1 + $0 }
+                            HapticFeedback.light.trigger()
+                            Task {
+                                for absoluteIndex in absoluteIndices {
+                                    await container?.playerService.removeFromQueue(at: absoluteIndex)
+                                }
                             }
                         }
                     }
                 }
             }
+            .listStyle(.plain)
+            #if !os(macOS)
+            // iOS List reorder only engages in edit mode (per the PlaylistDetailView precedent). Keep it
+            // always-on so Up Next is reorderable via the system grips without an explicit Edit toggle;
+            // this is why iOS shows edit-mode chrome and tap-to-play yields to the reorder/delete affordances.
+            .environment(\.editMode, .constant(.active))
+            #endif
+            .onAppear { proxy.scrollTo("current", anchor: .top) }
+            .onChange(of: currentIndex) { proxy.scrollTo("current", anchor: .top) }
         }
-        .listStyle(.plain)
-        #if !os(macOS)
-        // iOS List reorder only engages in edit mode (per the PlaylistDetailView precedent). Keep it
-        // always-on so Up Next is reorderable via the system grips without an explicit Edit toggle;
-        // this is why iOS shows edit-mode chrome and tap-to-play yields to the reorder/delete affordances.
-        .environment(\.editMode, .constant(.active))
-        #endif
     }
 
     #if os(macOS)
@@ -218,6 +235,8 @@ private struct QueueRow: View {
     let onPlay: (() -> Void)?
     /// Moves the row up behind the current song; nil where there is nowhere to move.
     let onPlayNext: (() -> Void)?
+    /// False on what has already played: its place is history.
+    let isReorderable: Bool
     /// Пометка перед исполнителем («Ты добавил» у своей песни посреди волны).
     var note: String? = nil
     // Default to the system label colors (macOS popover, which has its own background); the inline iOS
@@ -233,13 +252,14 @@ private struct QueueRow: View {
     @Query private var favoriteMatches: [FavoriteRecord]
 
     init(song: DisplayableSong, isCurrent: Bool, onRemove: (() -> Void)? = nil,
-         onPlay: (() -> Void)? = nil, onPlayNext: (() -> Void)? = nil, note: String? = nil,
+         onPlay: (() -> Void)? = nil, onPlayNext: (() -> Void)? = nil, isReorderable: Bool = true, note: String? = nil,
          contentColor: Color = .primary, secondaryContentColor: Color = .secondary, loadArtwork: Bool = true) {
         self.song = song
         self.isCurrent = isCurrent
         self.onRemove = onRemove
         self.onPlay = onPlay
         self.onPlayNext = onPlayNext
+        self.isReorderable = isReorderable
         self.note = note
         self.contentColor = contentColor
         self.secondaryContentColor = secondaryContentColor
@@ -276,7 +296,7 @@ private struct QueueRow: View {
 
             if isCurrent {
                 NowPlayingBarsIndicator(isPlaying: isPlaying)
-            } else {
+            } else if isReorderable {
                 #if os(macOS)
                 // macOS has no edit-mode grip, so keep the visual reorder hint here; on iOS the system
                 // renders its own reorder grip in edit mode, so a second one would be redundant.
@@ -364,24 +384,83 @@ struct InlineQueueList: View {
     /// Defer row artwork loads until the queue is actually visible (it is mounted at opacity 0 for the
     /// morph). The List stays mounted with stable identity — only the per-row artwork task is gated.
     var loadArtwork: Bool = true
+    /// The current song between what has played and what comes; off where the player shows it right above.
+    var showsCurrent = false
     @Environment(\.appContainer) private var container
 
     var body: some View {
+        ScrollViewReader { proxy in
+            content
+                .onAppear { scrollToCurrent(proxy) }
+                .onChange(of: playerState.currentIndex) { scrollToCurrent(proxy) }
+                .onChange(of: loadArtwork) { scrollToCurrent(proxy) }
+        }
+    }
+
+    /// The list opens on what plays; the played songs wait above.
+    private func scrollToCurrent(_ proxy: ScrollViewProxy) {
+        guard !playerState.played.isEmpty else { return }
+        proxy.scrollTo(showsCurrent ? AnyHashable("current") : AnyHashable(0), anchor: .top)
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if playerState.continuesWithWave, playerState.repeatMode == .off, !playerState.isLiveStream {
+            EmptyStateView(systemImage: "waveform", title: "Дальше волна")
+        } else {
+            EmptyStateView(systemImage: "list.bullet", title: "Nothing up next")
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let queue = playerState.queue
+        let played = playerState.played
         let currentIndex = playerState.currentIndex
         let upNext = Array(queue.dropFirst(currentIndex + 1))
         // Посреди волны свои песни помечены и идут первыми; порядок волновых задаёт сервер, их не двигаем.
         let wave = container?.waveModel
         let mine = wave?.isPlayingWave == true ? Set(wave?.userQueued ?? []) : nil
 
-        if upNext.isEmpty, playerState.continuesWithWave, playerState.repeatMode == .off, !playerState.isLiveStream {
-            EmptyStateView(systemImage: "waveform", title: "Дальше волна")
+        if upNext.isEmpty, played.isEmpty {
+            emptyState
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if upNext.isEmpty {
-            EmptyStateView(systemImage: "list.bullet", title: "Nothing up next")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
+                if !played.isEmpty {
+                    Section {
+                        ForEach(played) { played in
+                            let onPlay: () -> Void = {
+                                HapticFeedback.medium.trigger()
+                                Task { await container?.play(queue, at: played.index) }
+                            }
+                            QueueRow(song: played.song, isCurrent: false, onPlay: onPlay, isReorderable: false,
+                                     contentColor: secondaryContentColor, secondaryContentColor: secondaryContentColor,
+                                     loadArtwork: loadArtwork)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .contentShape(Rectangle())
+                                .onTapGesture(perform: onPlay)
+                        }
+                    } header: {
+                        Text(verbatim: "Играло")
+                            .foregroundStyle(secondaryContentColor)
+                    }
+                    if showsCurrent, let current = playerState.currentTrack {
+                        QueueRow(song: current, isCurrent: true, contentColor: contentColor,
+                                 secondaryContentColor: secondaryContentColor, loadArtwork: loadArtwork)
+                            .id("current")
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
+                }
+                if upNext.isEmpty {
+                    emptyState
+                        .frame(maxWidth: .infinity)
+                        .id(0)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 ForEach(Array(upNext.enumerated()), id: \.offset) { offset, song in
                     let absoluteIndex = currentIndex + 1 + offset
                     let isWaveRow = mine.map { !$0.contains(song.id) } ?? false
