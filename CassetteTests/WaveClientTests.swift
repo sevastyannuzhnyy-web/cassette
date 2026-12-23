@@ -310,9 +310,9 @@ struct WaveClientTests {
     }
 }
 
-// MARK: - Live (WAVE_LIVE=1 only)
+// MARK: - Live (WAVE_LIVE=<адрес сервера>)
 
-/// Против настоящего сервера волны. Не в обычном прогоне: `TEST_RUNNER_WAVE_LIVE=1 xcodebuild test …`.
+/// Против настоящего сервера волны. Не в обычном прогоне: `TEST_RUNNER_WAVE_LIVE=https://<сервер> xcodebuild test …`.
 @Suite("Wave live server", .serialized, .enabled(if: ProcessInfo.processInfo.environment["WAVE_LIVE"] != nil))
 @MainActor
 struct WaveLiveTests {
@@ -327,7 +327,7 @@ struct WaveLiveTests {
         let passwordFile = realHome() + "/.secrets/navidrome-seva.txt"
         let password = try String(contentsOfFile: passwordFile, encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let serverURL = URL(string: "https://media.example.ts.net:8443")!
+        let serverURL = try #require(URL(string: ProcessInfo.processInfo.environment["WAVE_LIVE"] ?? ""))
         let sonic = SwiftSonicClient(serverURL: serverURL, username: "seva", password: password)
         let sample = try #require(sonic.coverArtURL(id: "wave"))
         let endpoint = try #require(WaveEndpoint(serverURL: serverURL, authURL: sample, headers: [:]))

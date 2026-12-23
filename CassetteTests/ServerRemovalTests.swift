@@ -49,8 +49,8 @@ struct ServerRemovalTests {
     ])
     func headersStayOnTheServer(station: String, isAllowed: Bool) throws {
         let url = try #require(URL(string: station))
-        #expect(MediaResolver.isSameOrigin(url, URL(string: "https://music.example.com")) == isAllowed)
-        #expect(!MediaResolver.isSameOrigin(url, nil))
+        #expect(url.isSameOrigin(as: URL(string: "https://music.example.com")) == isAllowed)
+        #expect(!url.isSameOrigin(as: nil))
     }
 
     @Test("адрес сервера поменяли: для волны это другой сервер")

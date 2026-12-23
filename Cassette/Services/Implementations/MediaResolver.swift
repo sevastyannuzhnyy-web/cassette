@@ -53,7 +53,7 @@ actor MediaResolver: MediaResolverProtocol {
         // AVURLAssetHTTPHeaderFieldsKey is used at the PlayerService call site.
         // TODO(v1.x): trigger background cache write alongside the stream.
         let client = try await serverService.makeSwiftSonicClient()
-        guard let streamURL = client.streamURL(id: songId) else {
+        guard let streamURL = client.streamURL(id: songId)?.escapingPlus else {
             throw CassetteError.mediaNotFound(songId: songId)
         }
         let creds = try await serverService.activeCredentials()
@@ -75,14 +75,8 @@ actor MediaResolver: MediaResolverProtocol {
 
         // The headers may carry the proxy's secret: a station on somebody else's host must not see them.
         let server = await MainActor.run { serverState.activeServer.flatMap { URL(string: $0.baseURL) } }
-        let headers = Self.isSameOrigin(url, server) ? try await serverService.activeCredentials().customHeaders : [:]
+        let headers = url.isSameOrigin(as: server) ? try await serverService.activeCredentials().customHeaders : [:]
         Logger.resolver.debug("Resolved radio '\(station.id, privacy: .public)' as live stream.")
         return .liveStream(url, customHeaders: headers, stationId: station.id)
-    }
-
-    static func isSameOrigin(_ url: URL, _ server: URL?) -> Bool {
-        func port(_ url: URL) -> Int { url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80) }
-        guard let server, let host = url.host()?.lowercased(), host == server.host()?.lowercased() else { return false }
-        return url.scheme?.lowercased() == server.scheme?.lowercased() && port(url) == port(server)
     }
 }

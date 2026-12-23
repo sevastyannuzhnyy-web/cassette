@@ -278,7 +278,7 @@ actor ServerService: ServerServiceProtocol {
 
     func makeSwiftSonicClient() async throws -> SwiftSonicClient {
         let snapshot = await MainActor.run { state.activeServer }
-        Logger.server.debug("makeSwiftSonicClient — activeServer=\(String(describing: snapshot?.baseURL), privacy: .public)")
+        Logger.server.debug("makeSwiftSonicClient — activeServer=\(String(describing: snapshot?.baseURL), privacy: .private)")
         guard let snapshot else {
             Logger.server.error("makeSwiftSonicClient: activeServer is nil → serverNotConfigured")
             throw CassetteError.serverNotConfigured
@@ -451,18 +451,18 @@ actor ServerService: ServerServiceProtocol {
         case .network(let urlError):
             Logger.server.error("Connection test failed — URLError code=\(urlError.code.rawValue, privacy: .public)")
         case .httpError(let statusCode, let endpoint, let serverHost):
-            Logger.server.error("Connection test failed — HTTP \(statusCode, privacy: .public) endpoint=\(endpoint, privacy: .public) host=\(serverHost ?? "nil", privacy: .public)")
+            Logger.server.error("Connection test failed — HTTP \(statusCode, privacy: .public) endpoint=\(endpoint, privacy: .public) host=\(serverHost ?? "nil", privacy: .private)")
         case .api(let apiError):
             Logger.server.error("Connection test failed — Subsonic API error code=\(apiError.code.rawValue, privacy: .public) endpoint=\(apiError.endpoint, privacy: .public)")
         case .decoding(_, let rawData):
             Logger.server.error("Connection test failed — decoding error, rawData.count=\(rawData.count, privacy: .public)")
         case .rateLimited(let retryAfter, let endpoint, let serverHost):
             let retryAfterStr = retryAfter.map { "\($0)" } ?? "nil"
-            Logger.server.error("Connection test failed — rate limited endpoint=\(endpoint, privacy: .public) host=\(serverHost ?? "nil", privacy: .public) retryAfterSecs=\(retryAfterStr, privacy: .public)")
+            Logger.server.error("Connection test failed — rate limited endpoint=\(endpoint, privacy: .public) host=\(serverHost ?? "nil", privacy: .private) retryAfterSecs=\(retryAfterStr, privacy: .public)")
         case .invalidConfiguration(let reason):
             Logger.server.error("Connection test failed — invalidConfiguration: \(reason, privacy: .public)")
         case .insecureRedirect(let from, let to):
-            Logger.server.error("Connection test failed — insecureRedirect from=\(from.host ?? "nil", privacy: .public) to=\(to.host ?? "nil", privacy: .public)")
+            Logger.server.error("Connection test failed — insecureRedirect from=\(from.host ?? "nil", privacy: .private) to=\(to.host ?? "nil", privacy: .private)")
         }
 
         switch sonic {

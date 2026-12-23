@@ -43,6 +43,19 @@ actor DownloadService: DownloadServiceProtocol {
             .appendingPathComponent("app.cassette", isDirectory: true)
     }
 
+    /// Музыка с сервера скачивается заново: в копию iCloud ей не надо (этого требует и App Store).
+    static func excludeFromBackup(_ directory: URL = defaultBaseDirectory()) {
+        var directory = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try directory.setResourceValues(values)
+        } catch {
+            Logger.download.error("Failed to exclude downloads from backup: \(error.logText, privacy: .public)")
+        }
+    }
+
     init(
         serverService: any ServerServiceProtocol,
         modelContainer: ModelContainer,
@@ -63,7 +76,7 @@ actor DownloadService: DownloadServiceProtocol {
         // deadline for the WHOLE transfer, not an idle timer, so the 30s it used to carry
         // failed any download that took longer than half a minute no matter how healthy the
         // connection was — which is every sufficiently long track.
-        self.downloadSession = URLSession(configuration: sessionConfig)
+        self.downloadSession = ServerSession.make(sessionConfig)
 
         let base = baseDirectory ?? Self.defaultBaseDirectory()
         self.downloadsDirectory = base.appendingPathComponent("downloads", isDirectory: true)
@@ -123,15 +136,19 @@ actor DownloadService: DownloadServiceProtocol {
         return Set(tracks.map(\.songId))
     }
 
+    private func coverFileURL(_ id: String) -> URL {
+        coverArtsDirectory.appendingPathComponent(id.safeFileName)
+    }
+
     func localCoverArtURL(forId coverArtId: String) async -> URL? {
-        let url = coverArtsDirectory.appendingPathComponent(coverArtId)
+        let url = coverFileURL(coverArtId)
         let exists = FileManager.default.fileExists(atPath: url.path)
         Logger.download.debug("localCoverArtURL id='\(coverArtId, privacy: .public)' path='\(url.path, privacy: .public)' exists=\(exists)")
         return exists ? url : nil
     }
 
     func persistCover(_ data: Data, forId coverArtId: String) async {
-        let url = coverArtsDirectory.appendingPathComponent(coverArtId)
+        let url = coverFileURL(coverArtId)
         Logger.download.debug("persistCover id='\(coverArtId, privacy: .public)' path='\(url.path, privacy: .public)' bytes=\(data.count, privacy: .public)")
         do {
             try FileManager.default.createDirectory(at: coverArtsDirectory, withIntermediateDirectories: true)
@@ -142,7 +159,7 @@ actor DownloadService: DownloadServiceProtocol {
     }
 
     func removeCover(forId coverArtId: String) async {
-        let url = coverArtsDirectory.appendingPathComponent(coverArtId)
+        let url = coverFileURL(coverArtId)
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         do {
             try FileManager.default.removeItem(at: url)
@@ -203,7 +220,7 @@ actor DownloadService: DownloadServiceProtocol {
     @discardableResult
     func healMissingCovers(referencedIds: Set<String>) async -> Int {
         let missing = referencedIds.filter {
-            !FileManager.default.fileExists(atPath: coverArtsDirectory.appendingPathComponent($0).path)
+            !FileManager.default.fileExists(atPath: coverFileURL($0).path)
         }
         guard !missing.isEmpty else { return 0 }
 
@@ -245,14 +262,14 @@ actor DownloadService: DownloadServiceProtocol {
         guard let entries = try? fm.contentsOfDirectory(at: coverArtsDirectory, includingPropertiesForKeys: nil) else {
             return 0
         }
+        let referencedFiles = Set(referencedIds.map(\.safeFileName))
         var deletedCount = 0
         for fileURL in entries {
             let filename = fileURL.lastPathComponent
             // Skip tier-suffixed files (id@thumb, id@hero) — those are streaming cache
             // managed by ArtworkImageCache's own eviction, not offline-download GC.
             guard !Self.isStreamingCoverFile(filename) else { continue }
-            let coverArtId = filename
-            if !referencedIds.contains(coverArtId) {
+            if !referencedFiles.contains(filename) {
                 do {
                     try fm.removeItem(at: fileURL)
                 } catch {
@@ -435,7 +452,7 @@ actor DownloadService: DownloadServiceProtocol {
             id: song.id,
             maxBitRate: downloadFormat.subsonicMaxBitRate,
             format: downloadFormat.subsonicFormat
-        ) else {
+        )?.escapingPlus else {
             throw CassetteError.mediaNotFound(songId: song.id)
         }
 
@@ -477,7 +494,7 @@ actor DownloadService: DownloadServiceProtocol {
             Logger.download.warning("Container mismatch for '\(song.id, privacy: .public)': server declared '\(declared, privacy: .public)', bytes are \(sniffed.rawValue, privacy: .public) — naming the file after the bytes")
         }
         let ext = sniffed?.rawValue ?? song.suffix ?? mimeType.split(separator: "/").last.map(String.init) ?? "bin"
-        let relativePath = "\(serverId.uuidString)/\(song.id).\(ext)"
+        let relativePath = "\(serverId.uuidString)/\("\(song.id).\(ext)".safeFileName)"
         let fileURL = downloadsDirectory.appendingPathComponent(relativePath)
 
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -878,7 +895,7 @@ actor DownloadService: DownloadServiceProtocol {
     /// Downloads a cover art image to `coverArtsDirectory/<id>`. No-op if the file already exists.
     /// Throws on network or write error — callers must catch and treat as best-effort.
     private func _downloadCoverArt(id: String) async throws {
-        let fileURL = coverArtsDirectory.appendingPathComponent(id)
+        let fileURL = coverFileURL(id)
         guard !FileManager.default.fileExists(atPath: fileURL.path) else {
             Logger.download.debug("Cover art '\(id, privacy: .public)' already on disk — skipping.")
             return
@@ -887,7 +904,7 @@ actor DownloadService: DownloadServiceProtocol {
         let creds = try await serverService.activeCredentials()
         let authRevision = AuthGate.shared.revision
         let client = try await serverService.makeSwiftSonicClient()
-        guard let artURL = client.coverArtURL(id: id, size: 600) else {
+        guard let artURL = client.coverArtURL(id: id, size: 600)?.escapingPlus else {
             throw CassetteError.mediaNotFound(songId: id)
         }
 

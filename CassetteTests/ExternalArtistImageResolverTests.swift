@@ -83,6 +83,7 @@ struct ExternalArtistImageResolverTests {
         let url = await resolver.resolveImageURL(forArtistMBID: testMBID)
 
         #expect(url?.absoluteString.contains("Special:FilePath/Test_Artist.jpg") == true)
+        #expect(url?.commonsFilePage?.absoluteString == "https://commons.wikimedia.org/wiki/File:Test_Artist.jpg")
         #expect(url?.absoluteString.contains("width=500") == true)
         let count = client.callCount
         #expect(count == 2)
@@ -270,5 +271,12 @@ struct ExternalArtistImageResolverTests {
         #expect(url == nil)
         let count = client.callCount
         #expect(count == 0)
+    }
+
+    @Test("Страница автора: имя файла остаётся закодированным, чужой адрес не подходит")
+    func commonsFilePage() {
+        let photo = URL(string: "https://commons.wikimedia.org/wiki/Special:FilePath/Bj%C3%B6rk%20live.jpg?width=500")
+        #expect(photo?.commonsFilePage?.absoluteString == "https://commons.wikimedia.org/wiki/File:Bj%C3%B6rk%20live.jpg")
+        #expect(URL(string: "https://example.com/Special:FilePath/a.jpg")?.commonsFilePage == nil)
     }
 }

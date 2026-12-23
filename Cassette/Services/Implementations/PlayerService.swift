@@ -191,8 +191,10 @@ actor PlayerService: PlayerServiceProtocol {
     /// How long a song's start may stay silent before each new attempt; after the last one it stops.
     /// The engine swallows a failed first request, so without this a start in a dead zone waits forever.
     private let startRetryDelays: [Duration]
-    /// Watches the start of a song until its sound. Readable by tests.
-    private(set) var startWatchdogTask: Task<Void, Never>?
+    /// Watches the start of a song until its sound; nil once it sounded or the attempts ran out.
+    private var startWatchdogTask: Task<Void, Never>?
+    /// The same task, kept after giving up: tests await it to the last line, the message included.
+    private(set) var lastStartWatch: Task<Void, Never>?
 
     init(
         state: PlayerState,
@@ -237,13 +239,13 @@ actor PlayerService: PlayerServiceProtocol {
         let cacheConfig = URLSessionConfiguration.default
         cacheConfig.timeoutIntervalForRequest = 30
         cacheConfig.timeoutIntervalForResource = 30
-        self.cacheSession = URLSession(configuration: cacheConfig)
+        self.cacheSession = ServerSession.make(cacheConfig)
 
         let prefetchConfig = URLSessionConfiguration.default
         prefetchConfig.timeoutIntervalForRequest = 30
         prefetchConfig.timeoutIntervalForResource = 300
         prefetchConfig.networkServiceType = .background
-        self.prefetchSession = URLSession(configuration: prefetchConfig)
+        self.prefetchSession = ServerSession.make(prefetchConfig)
 
         // Post the audio category here rather than on first play: taking it out of the
         // playback path is what stops a failure from being retried on every track transition.
@@ -457,7 +459,7 @@ actor PlayerService: PlayerServiceProtocol {
                     id: songId,
                     maxBitRate: cacheFormat.subsonicMaxBitRate,
                     format: cacheFormat.subsonicFormat
-                )
+                )?.escapingPlus
             }
 
             if let cacheStreamURL {
@@ -720,7 +722,7 @@ actor PlayerService: PlayerServiceProtocol {
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
-        guard let (_, response) = try? await URLSession.shared.data(for: request),
+        guard let (_, response) = try? await cacheSession.data(for: request),
               let httpResponse = response as? HTTPURLResponse else {
             Logger.player.debug("[RADIO-CODEC] HEAD request failed or timed out — letting player try")
             return .ambiguous
@@ -2200,7 +2202,7 @@ actor PlayerService: PlayerServiceProtocol {
             id: songId,
             maxBitRate: cacheFormat.subsonicMaxBitRate,
             format: cacheFormat.subsonicFormat
-        ) else {
+        )?.escapingPlus else {
             Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' no stream URL — skip")
             return
         }
@@ -2697,6 +2699,7 @@ actor PlayerService: PlayerServiceProtocol {
                 }
             }
         }
+        lastStartWatch = startWatchdogTask
     }
 
     private func stopWatchingStart() {
@@ -2808,7 +2811,7 @@ actor PlayerService: PlayerServiceProtocol {
     private func resolveArtworkURL(for song: DisplayableSong) async -> URL? {
         guard let client = try? await serverService.makeSwiftSonicClient() else { return nil }
         let artId = song.coverArtId ?? song.id
-        return client.coverArtURL(id: artId, size: 600)
+        return client.coverArtURL(id: artId, size: 600)?.escapingPlus
     }
 
     // MARK: - Cache download helpers

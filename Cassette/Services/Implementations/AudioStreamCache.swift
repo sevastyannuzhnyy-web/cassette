@@ -84,7 +84,7 @@ actor AudioStreamCache: AudioStreamCacheProtocol {
     /// Stores audio data in the cache. Upserts the SwiftData record, then runs FIFO eviction.
     func store(data: Data, forSongId songId: String, serverId: UUID, mimeType: String) async throws -> URL {
         let ext = audioExtension(mimeType: mimeType)
-        let relativePath = "\(serverId.uuidString)-\(songId).\(ext)"
+        let relativePath = "\(serverId.uuidString)-\(songId).\(ext)".safeFileName
         let fileURL = cacheDirectory.appendingPathComponent(relativePath)
 
         try data.write(to: fileURL, options: .atomic)

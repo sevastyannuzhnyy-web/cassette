@@ -183,7 +183,7 @@ struct PlayerListenerTests {
         let rig = try makeRig(retries: [.zero, .zero])
         try await rig.player.play(tracks: rig.state.queue, startIndex: 1)
 
-        await rig.player.startWatchdogTask?.value
+        await rig.player.lastStartWatch?.value
 
         #expect(rig.state.playbackState == .paused)
         #expect(!rig.state.isBuffering)
@@ -197,7 +197,7 @@ struct PlayerListenerTests {
     func playAfterSilentStartAsksAgain() async throws {
         let rig = try makeRig(retries: [.zero])
         try await rig.player.play(tracks: rig.state.queue, startIndex: 1)
-        await rig.player.startWatchdogTask?.value
+        await rig.player.lastStartWatch?.value
 
         await rig.player.resume()
 

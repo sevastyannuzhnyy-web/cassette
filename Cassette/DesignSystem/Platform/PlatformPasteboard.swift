@@ -8,6 +8,7 @@
 
 #if os(iOS)
 import UIKit
+import UniformTypeIdentifiers
 #elseif os(macOS)
 import AppKit
 #endif
@@ -22,6 +23,20 @@ nonisolated enum PlatformPasteboard {
         #elseif os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(string, forType: .string)
+        #endif
+    }
+
+    /// Copies a secret: it stays on this device and leaves the clipboard after a minute.
+    /// macOS has no expiry, so there the item is only marked concealed for clipboard managers.
+    static func copySecret(_ string: String) {
+        #if os(iOS)
+        UIPasteboard.general.setItems(
+            [[UTType.utf8PlainText.identifier: string]],
+            options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(60)]
+        )
+        #elseif os(macOS)
+        copy(string)
+        NSPasteboard.general.setString("", forType: .init("org.nspasteboard.ConcealedType"))
         #endif
     }
 }

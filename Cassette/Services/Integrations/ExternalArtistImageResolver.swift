@@ -251,3 +251,13 @@ nonisolated private struct WDdatavalue: Decodable {
 
     private enum CodingKeys: String, CodingKey { case value }
 }
+
+nonisolated extension URL {
+    /// The Commons page with the author and licence of a photo this resolver returned.
+    var commonsFilePage: URL? {
+        guard host() == "commons.wikimedia.org",
+              let marker = path().range(of: "Special:FilePath/")
+        else { return nil }
+        return URL(string: "https://commons.wikimedia.org/wiki/File:\(path()[marker.upperBound...])")
+    }
+}

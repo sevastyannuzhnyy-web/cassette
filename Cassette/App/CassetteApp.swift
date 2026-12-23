@@ -153,7 +153,9 @@ struct CassetteApp: App {
             // Hidden switches for the opt-in audio-session log (cassette://diagnostics/audio-session/…).
             // Плитка виджета «Закреплённое» открывает свой альбом или плейлист. Any other URL is left alone.
             .onOpenURL { url in
+                #if !MOOZIG_STORE
                 if AudioSessionDiagnosticsLinkHandler.handle(url) { return }
+                #endif
                 if let item = SharedPinnedItem(link: url) { WidgetLink.open(item) }
             }
             #endif

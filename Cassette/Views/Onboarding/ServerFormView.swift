@@ -206,7 +206,7 @@ struct CustomHeaderRowView: View {
     }
 
     private func copyValueToClipboard() {
-        PlatformPasteboard.copy(value)
+        PlatformPasteboard.copySecret(value)
         copyFeedbackTask?.cancel()
         justCopied = true
         copyFeedbackTask = Task {

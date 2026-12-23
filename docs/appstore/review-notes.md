@@ -12,7 +12,7 @@ HOW TO TEST
 The demo server is run by the Navidrome project and is reset regularly.
 
 SERVER ADD-ON
-If the user's server has the optional "wave" recommendation add-on, the app also shows a recommendations screen ("Волна"). The demo server does not have it, so that screen is not shown there. No other feature depends on the server.
+If the user's server has the optional "wave" recommendation add-on, the app also shows a recommendations screen ("Волна"). The demo server does not have it, so that screen is not shown there. The user can also connect their own ListenBrainz account and their own AudioMuse-AI server in Settings; both are optional and off by default.
 
 DOWNLOADS
 Downloads are copies of files from the user's own server for offline listening. The app does not download from streaming services.

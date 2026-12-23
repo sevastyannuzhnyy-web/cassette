@@ -35,6 +35,7 @@ struct CustomHeadersTransport: HTTPTransport, Sendable {
         // request path, including any internal URLSession hop before SwiftSonic
         // intercepts the redirect.
         config.httpAdditionalHeaders = headers
+        config.urlCache = nil
         self.base = URLSessionTransport(configuration: config)
         self.headers = headers
     }
@@ -47,6 +48,7 @@ struct CustomHeadersTransport: HTTPTransport, Sendable {
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         var enriched = request
+        enriched.url = request.url?.escapingPlus
         let hadAuthorization = enriched.value(forHTTPHeaderField: "Authorization") != nil
         let authCollision = headers.keys.contains { $0.caseInsensitiveCompare("Authorization") == .orderedSame }
         for (key, value) in headers {

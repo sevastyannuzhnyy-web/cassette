@@ -157,7 +157,7 @@ final class ArtworkImageCache {
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 30
         config.httpMaximumConnectionsPerHost = 2
-        self.session = URLSession(configuration: config)
+        self.session = ServerSession.make(config)
     }
 
     // MARK: - Public API

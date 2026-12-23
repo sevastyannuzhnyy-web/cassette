@@ -1,15 +1,12 @@
 # Song Fetch API: любая песня из поиска
 
-Сервис рядом с волной на сервере Moozig (`media:~/music-tools/getsong.py`, `getsong.service`, порт 8691,
-тесты `venv/bin/python -m pytest tests/test_getsong.py`). Адрес `https://<сервер>/get/api/v1/` (tailscale serve
-`/get` и nginx `location /get/` рядом с `/wave/`). Авторизация как у волны: `u, t, s` (или `p`) Navidrome в query.
+Сервис рядом с волной на сервере Moozig, код и тесты лежат на сервере. Адрес `https://<сервер>/get/api/v1/`.
+Авторизация как у волны: `u, t, s` (или `p`) Navidrome в query.
 Клиент: `Cassette/Services/SongFetch/SongFetchClient.swift`, модель `SongFetchModel`, вью `CatalogSearchSection`.
 
 ## Каталоги
-Яндекс Музыка (подписка владельца сервера, `yandex_music` + `yandex-music-downloader`, как ym-sync) и Apple Music
-(iTunes Search API, витрина BR, `gamdl` через wrapper, как am-sync). Выдача через одного, одна песня
-дважды не идёт (ключ `musiclib.key` + `twins.json`), караоке и каверы «в стиле» в конце, Apple без
-совпадения слов запроса отбрасывается. Детским входам (`kids.KIDS`) explicit не отдаётся.
+Какие каталоги доступны, решает сервер. Выдача через одного, одна песня дважды не идёт, караоке и каверы
+«в стиле» в конце, результат без совпадения слов запроса отбрасывается. Детским входам explicit не отдаётся.
 
 ## GET /search?q=
 `{"results": [{"source": "yandex|apple", "id": "<номер трека каталога>", "title", "artist", "album",

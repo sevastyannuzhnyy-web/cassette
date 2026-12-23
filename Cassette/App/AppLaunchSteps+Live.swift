@@ -40,6 +40,8 @@ extension AppLaunchSteps {
             Logger.boot.notice("🟡 setup() done — nowPlayingService.start()")
             await container.nowPlayingService.start()
             await AppContainer.invalidateCoverArtCacheIfNeeded(artworkCache: container.artworkImageCache)
+            ServerSession.wipeLegacyCache()
+            DownloadService.excludeFromBackup()
             Task { await AppContainer.migrateAudioExtensionsIfNeeded(modelContainer: container.modelContainer, audioStreamCache: container.audioStreamCache) }
             Task { await AppContainer.migrateM4AFaststartIfNeeded(modelContainer: container.modelContainer) }
             Logger.boot.notice("🟡 container ready (views will render)")
@@ -49,7 +51,7 @@ extension AppLaunchSteps {
             // loadPersistedState must complete before restoreSession so the active
             // server is known when prepareCurrentTrackForRestoration resolves the URL.
             await container.serverService.loadPersistedState()
-            Logger.boot.notice("🟡 loadPersistedState() done — activeServer = \(String(describing: container.serverState.activeServer?.baseURL), privacy: .public)")
+            Logger.boot.notice("🟡 loadPersistedState() done — activeServer = \(String(describing: container.serverState.activeServer?.baseURL), privacy: .private)")
             container.waveModel.watchServer()
             #if os(iOS)
             container.watchWidgetPicks()

@@ -139,12 +139,12 @@ actor LibraryService: LibraryServiceProtocol {
     /// Адреса несут пароль в запросе и идут мимо транспорта: при отвергнутом пароле их не выдаём.
     func coverArtURL(id: String, size: Int?) async -> URL? {
         guard !AuthGate.shared.isClosed, let c = try? await client() else { return nil }
-        return c.coverArtURL(id: id, size: size)
+        return c.coverArtURL(id: id, size: size)?.escapingPlus
     }
 
     func streamURL(songId: String) async -> URL? {
         guard !AuthGate.shared.isClosed, let c = try? await client() else { return nil }
-        return c.streamURL(id: songId)
+        return c.streamURL(id: songId)?.escapingPlus
     }
 
     func star(songIds: [String], albumIds: [String], artistIds: [String]) async throws {

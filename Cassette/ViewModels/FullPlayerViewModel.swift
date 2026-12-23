@@ -15,7 +15,7 @@ final class FullPlayerViewModel {
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForResource = 30
-        return URLSession(configuration: config)
+        return ServerSession.make(config)
     }()
 
     var contentColor: Color { isLightBackground ? .black : .white }

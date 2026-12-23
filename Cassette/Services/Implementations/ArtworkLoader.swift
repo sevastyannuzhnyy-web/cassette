@@ -22,7 +22,7 @@ actor ArtworkLoader {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 10
         config.timeoutIntervalForResource = 30
-        session = URLSession(configuration: config)
+        session = ServerSession.make(config)
     }
 
     /// Returns cached artwork if available, otherwise fetches from `url` injecting
@@ -38,7 +38,7 @@ actor ArtworkLoader {
         guard let (data, _) = try? await session.data(for: request),
               let image = PlatformImage(data: data) else {
             // Host only: the full Subsonic URL carries the login token.
-            Logger.artworkCache.warning("ArtworkLoader: failed to fetch artwork from \(url.host() ?? "?", privacy: .public)")
+            Logger.artworkCache.warning("ArtworkLoader: failed to fetch artwork from \(url.host() ?? "?", privacy: .private)")
             return nil
         }
 

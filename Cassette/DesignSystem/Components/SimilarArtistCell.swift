@@ -21,6 +21,10 @@ struct SimilarArtistCell: View {
         }
     }
 
+    private var photoSource: URL? {
+        recommendation.inLibrary && recommendation.coverArt != nil ? nil : externalImageURL?.commonsFilePage
+    }
+
     private var cellContent: some View {
         VStack(spacing: CassetteSpacing.xs) {
             if recommendation.inLibrary, let coverArt = recommendation.coverArt {
@@ -40,6 +44,14 @@ struct SimilarArtistCell: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
+        }
+        // Commons licences ask for the author and licence next to the photo.
+        .contextMenu {
+            if let photoSource {
+                Button("Источник фото", systemImage: "info.circle") {
+                    ExternalLinkOpener.open(photoSource)
+                }
+            }
         }
     }
 }

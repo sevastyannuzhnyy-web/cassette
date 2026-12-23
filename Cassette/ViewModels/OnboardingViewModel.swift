@@ -18,12 +18,14 @@ final class OnboardingViewModel {
 
     /// Display name derived from the URL host, falling back to the raw URL string.
     var derivedDisplayName: String {
-        URL(string: serverURL.trimmingCharacters(in: .whitespaces))?.host ?? serverURL
+        URL(string: serverURL.trimmingCharacters(in: .whitespacesAndNewlines))?.host ?? serverURL
     }
 
+    private var trimmedUsername: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var canSubmit: Bool {
-        !serverURL.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !username.isEmpty &&
+        !serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !trimmedUsername.isEmpty &&
         !password.isEmpty
     }
 
@@ -45,8 +47,8 @@ final class OnboardingViewModel {
 
         do {
             try await serverService.testConnection(
-                url: serverURL,
-                username: username,
+                url: serverURL.trimmingCharacters(in: .whitespacesAndNewlines),
+                username: trimmedUsername,
                 password: password,
                 customHeaders: headersDict()
             )
@@ -66,13 +68,13 @@ final class OnboardingViewModel {
         isLoading = true
         defer { isLoading = false }
 
-        let trimmedURL = serverURL.trimmingCharacters(in: .whitespaces)
+        let trimmedURL = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let headers = headersDict()
 
         do {
             try await serverService.testConnection(
                 url: trimmedURL,
-                username: username,
+                username: trimmedUsername,
                 password: password,
                 customHeaders: headers
             )
@@ -89,7 +91,7 @@ final class OnboardingViewModel {
             try await serverService.addServer(
                 displayName: derivedDisplayName,
                 baseURL: trimmedURL,
-                username: username,
+                username: trimmedUsername,
                 password: password,
                 customHeaders: headers
             )

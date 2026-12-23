@@ -105,7 +105,7 @@ nonisolated struct WaveEndpoint: Sendable, Equatable {
         guard var comps = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { return nil }
         comps.path += "/" + path
         comps.queryItems = authQuery
-        return comps.url
+        return comps.url?.escapingPlus
     }
 
     /// Ключ кэша карты: сервер + пользователь, без токена.
@@ -152,9 +152,8 @@ nonisolated struct URLSessionWaveTransport: WaveTransport {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = WaveClient.requestTimeout
         config.timeoutIntervalForResource = 60
-        config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        session = URLSession(configuration: config)
+        session = ServerSession.make(config)
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

@@ -45,8 +45,10 @@ struct SettingsView: View {
             serverSection()
             integrationsSection()
             aboutSection()
+            #if !MOOZIG_STORE
             KofiSupportSection()
             SupportersSection()
+            #endif
         }
         .formStyle(.grouped)
         .refreshable {
@@ -125,6 +127,9 @@ struct SettingsView: View {
             }
             Button("Based on Cassette by Mathieu Dubart") {
                 ExternalLinkOpener.open(CassetteURLs.cassette)
+            }
+            Button("Исходный код") {
+                ExternalLinkOpener.open(CassetteURLs.source)
             }
             Button("Support") {
                 ExternalLinkOpener.open(CassetteURLs.support)

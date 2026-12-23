@@ -253,11 +253,14 @@ private struct AboutSettingsTab: View {
             }
             Section("Links") {
                 Link("Based on Cassette by Mathieu Dubart", destination: CassetteURLs.cassette)
+                Link("Исходный код", destination: CassetteURLs.source)
                 Link("Support", destination: CassetteURLs.support)
                 Link("Privacy Policy", destination: CassetteURLs.privacyPolicy)
             }
+            #if !MOOZIG_STORE
             KofiSupportSection()
             SupportersSection()
+            #endif
         }
         .formStyle(.grouped)
         .frame(maxWidth: 480)

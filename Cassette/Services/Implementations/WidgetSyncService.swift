@@ -271,13 +271,13 @@ actor WidgetSyncService {
         }
         try FileManager.default.createDirectory(at: sharedDir, withIntermediateDirectories: true)
 
-        let sharedURL = sharedDir.appendingPathComponent("\(coverArtId).jpg")
+        let sharedURL = sharedDir.appendingPathComponent("\(coverArtId.safeFileName).jpg")
         guard !FileManager.default.fileExists(atPath: sharedURL.path) else { return }
 
         var sourceImage: PlatformImage?
 
         // Prefer the already-persisted local cover (no network needed).
-        let localURL = coversDirectory.appendingPathComponent(coverArtId)
+        let localURL = coversDirectory.appendingPathComponent(coverArtId.safeFileName)
         if FileManager.default.fileExists(atPath: localURL.path),
            let data = try? Data(contentsOf: localURL),
            let img = PlatformImage(data: data) {

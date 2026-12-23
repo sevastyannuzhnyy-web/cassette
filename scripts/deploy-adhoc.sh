@@ -19,8 +19,9 @@ done
 W=/tmp/cassette-deploy
 HOST=media
 DL='~/cassette-dl'
-URL=https://media.example.ts.net:8444
-UDID_SEVA=DEVICE-UDID
+# Адрес раздачи и UDID телефона лежат в конфиге клона: репозиторий публичный.
+URL=$(git config moozig.downloadUrl)
+UDID_SEVA=$(git config moozig.deviceUdid)
 ASC_KEY=$HOME/.appstoreconnect/private_keys/AuthKey_SQXJ5T9TK8.p8
 ASC_KEY_ID=SQXJ5T9TK8
 ASC_ISSUER=97b6b6c1-b187-4e9a-914c-7dfd660b2584
