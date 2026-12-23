@@ -76,16 +76,20 @@ extension AppContainer {
     }
 }
 
+/// Английские фразы для Siri на английском: русскую речь она не распознаёт.
 struct MoozigShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: StartWaveIntent(), phrases: [
             "Включи волну в \(.applicationName)",
             "Поставь волну в \(.applicationName)",
             "Включить волну в \(.applicationName)",
+            "Start my wave in \(.applicationName)",
+            "Turn on the wave in \(.applicationName)",
         ], shortTitle: "Включить волну", systemImageName: "waveform")
         AppShortcut(intent: LikeSongIntent(), phrases: [
             "Добавь песню в любимое в \(.applicationName)",
             "Лайкни песню в \(.applicationName)",
+            "Like this song in \(.applicationName)",
         ], shortTitle: "В любимое", systemImageName: "star")
     }
 }

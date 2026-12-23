@@ -5,6 +5,9 @@ The text below goes to App Store Connect as is.
 ```
 Moozig is a music player for a self-hosted server with the Subsonic API (for example Navidrome). It contains no music and has no accounts of its own. The interface is in Russian.
 
+DISTRIBUTION
+This app is intended for unlisted app distribution: it should be available only by direct link. The unlisted distribution request is sent right after this submission. The version is set to manual release and will not be released before the app is unlisted.
+
 HOW TO TEST
 1. Open the app and tap "Начать" (Start). Server address: https://demo.navidrome.org, username: demo, password: demo (public Navidrome demo).
 2. Tap "Подключить и сохранить" (Connect and save). The next setup steps are optional: tap the bottom button on each of them.

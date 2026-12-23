@@ -50,3 +50,15 @@ scripts/deploy-store.sh --upload   # плюс загрузка в App Store Conn
 - Собирает с `MOOZIG_STORE` и без `supporters.json`, потом ищет в готовом приложении запрещённые слова (`Яндекс`, `SongFetch`, `ko-fi` и другие) и `PrivacyInfo.xcprivacy` у приложения и расширений.
 - Новое имя типа или строка из загрузки песен и сбора денег вне `#if !MOOZIG_STORE` попадёт в сборку; список слов в скрипте ловит не всякое.
 - Архив и логи (`archive.log`, `upload.log`) в `/tmp/cassette-store`. Тексты карточки: `docs/appstore/`.
+
+## Выкладка только по прямой ссылке (unlisted)
+
+Приложение не попадает в общий поиск, если держать этот порядок:
+
+1. Черновик: distribution Public, выпуск версии вручную (`releaseType: MANUAL`), в Notes for Review пометка про unlisted.
+2. Отправить на ревью.
+3. Сразу после отправки форма https://developer.apple.com/contact/request/unlisted-app/, подаёт владелец аккаунта.
+4. Одобренная версия ждёт в Pending Developer Release. Release нажимать, когда в Pricing and Availability стоит «Unlisted App».
+
+- App Privacy, DSA (частное лицо, не продавец) и форма есть только в вебе, в API их нет.
+- Источники: https://developer.apple.com/support/unlisted-app-distribution/, https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/set-distribution-methods
