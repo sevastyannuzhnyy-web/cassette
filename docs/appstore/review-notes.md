@@ -1,0 +1,27 @@
+# Notes for Review
+
+The text below goes to App Store Connect as is.
+
+```
+Moozig is a music player for a self-hosted server with the Subsonic API (for example Navidrome). It contains no music and has no accounts of its own. The interface is in Russian.
+
+HOW TO TEST
+1. Open the app, tap the start button and enter the server address, username and password from the Sign-In section (public Navidrome demo).
+2. Tap "Подключить и сохранить" (Connect and save). The next setup steps are optional: tap the bottom button on each of them.
+3. Open any album and tap a song. Lock the device to see background playback.
+The demo server is run by the Navidrome project and is reset regularly.
+
+SERVER ADD-ON
+If the user's server has the optional "wave" recommendation add-on, the app also shows a recommendations screen ("Волна"). The demo server does not have it, so that screen is not shown there. No other feature depends on the server.
+
+DOWNLOADS
+Downloads are copies of files from the user's own server for offline listening. The app does not download from streaming services.
+
+NSAllowsArbitraryLoads
+The user enters the address of their own server. Many home servers run on a local network over HTTP or with a self-managed certificate, and their addresses are not known in advance, so exception domains cannot be listed. All third-party services the app contacts (MusicBrainz, Wikidata, Wikimedia Commons, ListenBrainz, Cover Art Archive) use HTTPS.
+
+OPEN SOURCE
+Moozig is an independent fork of Cassette by Mathieu Dubart (MPL 2.0, github.com/CassetteLab/cassette), with its own name, icon and Russian interface. The original author is credited in Settings > About. Source: github.com/sevastyannuzhnyy-web/cassette
+```
+
+Sign-In: `https://demo.navidrome.org`, `demo` / `demo`.
