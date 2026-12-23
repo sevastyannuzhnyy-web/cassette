@@ -104,12 +104,6 @@ struct ArtistDetailMacOS: View {
 
     // MARK: - Albums grid
 
-    /// Two fixed rows — the album grid scrolls horizontally (2×N).
-    private var albumGridRows: [GridItem] {
-        [GridItem(.fixed(230), spacing: 24),
-         GridItem(.fixed(230), spacing: 24)]
-    }
-
     private var albumGridColumns: [GridItem] {
         [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 24)]
     }
@@ -144,7 +138,7 @@ struct ArtistDetailMacOS: View {
                 .padding(.horizontal, 32)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHGrid(rows: albumGridRows, alignment: .top, spacing: 24) {
+                    LazyHGrid(rows: ArtistAlbumRows.items(for: albums.count, height: 230, spacing: 24), alignment: .top, spacing: 24) {
                         ForEach(albumSort.sorted(albums)) { album in
                             NavigationLink(value: HomeDestination.album(album)) {
                                 AlbumGridCell(album: album)

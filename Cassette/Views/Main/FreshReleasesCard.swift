@@ -6,11 +6,9 @@
 import SwiftUI
 
 /// Horizontal scroll card showing personalized fresh releases from ListenBrainz.
-/// Shows an empty state when releases are unavailable instead of collapsing.
+/// Without releases yet it is a skeleton of the same height.
 struct FreshReleasesCard: View {
     let releases: [AlbumRecommendation]
-    let isLoading: Bool
-    let isListenBrainzConnected: Bool
     let onSeeAll: () -> Void
     /// macOS only — tapped release to present in a sheet.
     var onTap: ((AlbumRecommendation) -> Void)? = nil
@@ -32,9 +30,9 @@ struct FreshReleasesCard: View {
             }
             .padding(.horizontal, CassetteLayout.discoverEdge)
 
-            if isLoading {
+            if releases.isEmpty {
                 skeletonScroll
-            } else if !releases.isEmpty {
+            } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: CassetteSpacing.s) {
                         ForEach(Array(releases.enumerated()), id: \.offset) { _, release in
@@ -50,33 +48,8 @@ struct FreshReleasesCard: View {
                     }
                     .padding(.horizontal, CassetteLayout.discoverEdge)
                 }
-            } else if !isListenBrainzConnected {
-                emptyStatePlaceholder(
-                    icon: "waveform.circle",
-                    message: "Connect ListenBrainz in Settings to discover fresh releases based on your listening history."
-                )
-            } else {
-                emptyStatePlaceholder(
-                    icon: "music.note.list",
-                    message: "No fresh releases found based on your recent listening history."
-                )
             }
         }
-    }
-
-    private func emptyStatePlaceholder(icon: String, message: LocalizedStringKey) -> some View {
-        VStack(spacing: CassetteSpacing.s) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(message)
-                .font(.cassetteCaption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, minHeight: 168)
-        .padding(.horizontal, CassetteLayout.discoverEdge)
     }
 
     private var seeAllCell: some View {
@@ -114,8 +87,9 @@ struct FreshReleasesCard: View {
                 ForEach(0..<6, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                         SkeletonBlock(width: 140, height: 140, cornerRadius: CassetteCornerRadius.standard)
-                        SkeletonBlock(width: 110, height: 12)
-                        SkeletonBlock(width: 80, height: 10)
+                        skeletonLine(.cassetteCellTitle, width: 110, height: 12)
+                        skeletonLine(.cassetteCaption, width: 80, height: 10)
+                        skeletonLine(.cassetteCaption2, width: 60, height: 8)
                     }
                     .frame(width: 140)
                 }
@@ -123,6 +97,14 @@ struct FreshReleasesCard: View {
             .padding(.horizontal, CassetteLayout.discoverEdge)
         }
         .allowsHitTesting(false)
+    }
+
+    /// As tall as the text it stands in for, so the sections below stay put when releases arrive.
+    private func skeletonLine(_ font: Font, width: CGFloat, height: CGFloat) -> some View {
+        Text(verbatim: " ")
+            .font(font)
+            .accessibilityHidden(true)
+            .overlay(alignment: .leading) { SkeletonBlock(width: width, height: height) }
     }
 }
 

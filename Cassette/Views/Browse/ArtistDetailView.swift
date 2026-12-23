@@ -37,6 +37,8 @@ struct ArtistDetailView: View {
     /// stays put; collapsed artists (no/short bio) keep the transport at the cover's foot.
     @State private var heroCollapsedContentHeight: CGFloat = 336
     @State private var bioExpanded = false
+    /// Title and year under a 160pt cover; grows with the text so two rows never overlap.
+    @ScaledMetric private var albumCaptionHeight: CGFloat = 36
     /// Shows a spinner in place of the Instant Mix button while a mix is being generated (anti-spam).
     @State private var isGeneratingMix = false
     /// The artist photo full-frame, grown out of the hero by the app's zoom transition.
@@ -572,13 +574,7 @@ struct ArtistDetailView: View {
         .allowsHitTesting(false)
     }
 
-    /// Two fixed rows for the album grid — it scrolls horizontally (2×N), ordered by the sort preference.
-    private var albumGridRows: [GridItem] {
-        [GridItem(.fixed(196), spacing: CassetteSpacing.m),
-         GridItem(.fixed(196), spacing: CassetteSpacing.m)]
-    }
-
-    /// Albums — sorted by the shared preference, shown either as a 2-row horizontal scroll or a vertical
+    /// Albums — sorted by the shared preference, shown either as a horizontal scroll or a vertical
     /// grid (toggle in the header); a sort menu and layout toggle sit beside the title.
     private func albumsSection(_ albums: [AlbumID3]) -> some View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
@@ -606,7 +602,7 @@ struct ArtistDetailView: View {
                 .padding(.horizontal, CassetteSpacing.l)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHGrid(rows: albumGridRows, alignment: .top, spacing: CassetteSpacing.m) {
+                    LazyHGrid(rows: ArtistAlbumRows.items(for: albums.count, height: 160 + albumCaptionHeight, spacing: CassetteSpacing.m), alignment: .top, spacing: CassetteSpacing.m) {
                         ForEach(albumSort.sorted(albums)) { album in albumCell(album, grid: false) }
                     }
                     .padding(.horizontal, CassetteSpacing.l)

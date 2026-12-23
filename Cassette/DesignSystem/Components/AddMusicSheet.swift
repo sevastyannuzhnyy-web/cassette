@@ -107,7 +107,7 @@ struct AddMusicSheet: View {
             .navigationDestination(for: AddMusicRoute.self) { route in
                 destination(for: route)
             }
-            .navigationTitle("Add to \(playlistName)")
+            .navigationTitle(Text(verbatim: "Добавить"))
             .navigationBarTitleDisplayModeInline()
             .toolbar { toolbar }
         }
@@ -154,9 +154,26 @@ struct AddMusicSheet: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        #if os(iOS)
+        // Имя второй строкой: вместе с «Добавить в» от него в шапке оставалось несколько букв.
+        ToolbarItem(placement: .principal) {
+            VStack(spacing: 0) {
+                Text(verbatim: "Добавить").font(.headline)
+                Text(verbatim: PlaylistDisplayName.of(playlistName))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            // Шапка своей высоты не меняет.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
+        #endif
         ToolbarItem(placement: .cancellationAction) {
             Button { dismiss() } label: { CircleToolbarLabel(systemName: "xmark") }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Cancel")
                 .disabled(isSaving)
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -174,6 +191,7 @@ struct AddMusicSheet: View {
                     CircleToolbarLabel(systemName: "checkmark", filled: selection.count > 0)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Done")
                 .disabled(selection.count == 0)
             }
         }

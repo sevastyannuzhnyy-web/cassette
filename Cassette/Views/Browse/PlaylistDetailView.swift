@@ -63,6 +63,9 @@ struct PlaylistDetailView: View {
     @State private var showDeleteAlert = false
     @State private var showAddMusic = false
     @State private var songToAddToPlaylist: DisplayableSong?
+    @State private var searchText = ""
+    @State private var topInset: CGFloat = 0
+    private var search: ListSearch { ListSearch(searchText) }
 
     @State private var coverRefreshID = UUID()
 
@@ -182,6 +185,7 @@ struct PlaylistDetailView: View {
             }
             PlaylistSongRows(
                 songs: songs,
+                search: search,
                 serverId: serverId,
                 downloadingIds: vm.downloadingIds,
                 titleColor: headerTextColor,
@@ -204,7 +208,7 @@ struct PlaylistDetailView: View {
                 rowBackground: bodyColor
             )
 
-            let featured = FeaturedArtist.from(songs)
+            let featured = search.isActive ? [] : FeaturedArtist.from(songs)
             if !featured.isEmpty {
                 featuredArtistsSection(featured)
                     .listRowInsets(EdgeInsets())
@@ -224,8 +228,20 @@ struct PlaylistDetailView: View {
         // Kept as List to preserve PlaylistSongRows' .onDelete (swipe-to-remove).
         // ScrollView + LazyVStack refactor is deferred until that interaction is re-implemented outside List.
         List(selection: $selectedSongIds) {
+            // Список остаётся под шапкой и в поиске: смена безопасной зоны оставляла поле полусложенным.
+            if search.isActive {
+                Color.clear
+                    .frame(height: topInset)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .accessibilityHidden(true)
+            }
             Group {
-                if isEditing {
+                // Под шапкой в полный экран найденного не видно.
+                if search.isActive {
+                    if !isEditing { foundHeader }
+                } else if isEditing {
                     editHeader
                         .transition(.opacity)
                 } else {
@@ -245,6 +261,10 @@ struct PlaylistDetailView: View {
             } else if let vm = viewModel {
                 loadedRows(vm, songs: resolved)
             }
+            let all = isEditing ? editSongs : resolved
+            if !all.isEmpty, search.rows(all).isEmpty {
+                NothingFoundRow().listRowBackground(bodyColor)
+            }
         }
         .listStyle(.plain)
         #if os(iOS)
@@ -263,6 +283,8 @@ struct PlaylistDetailView: View {
         .cassetteTopScrim(theme.isThemed)
         .miniPlayerBottomMargin(bleedsToBottom: true)
         .refreshable { await viewModel?.load() }
+        .listSearch($searchText, prompt: "Найти в плейлисте")
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
     }
 
     var body: some View {
@@ -658,6 +680,7 @@ struct PlaylistDetailView: View {
         editComment = viewModel?.playlistDetail?.comment ?? ""
         editSongs = resolvedSongs(viewModel)
         selectedSongIds = []
+        searchText = ""
         selectedGradient = nil
         photoIsCover = false
         coverDirty = false
@@ -760,14 +783,13 @@ struct PlaylistDetailView: View {
 
     @ViewBuilder
     private var editableSongRows: some View {
-        ForEach(editSongs) { song in
+        ForEach(search.rows(editSongs).map(\.element)) { song in
             editTrackRow(song)
                 .tag(song.id)
                 .listRowBackground(bodyColor)
         }
-        .onMove { from, to in
-            editSongs.move(fromOffsets: from, toOffset: to)
-        }
+        // Среди найденного место в плейлисте не видно: перенос ждёт полного списка.
+        .onMove(perform: search.isActive ? nil : { editSongs.move(fromOffsets: $0, toOffset: $1) })
     }
 
     private func editTrackRow(_ song: DisplayableSong) -> some View {
@@ -828,6 +850,40 @@ struct PlaylistDetailView: View {
 
     // MARK: - Header
 
+    /// «Перемешать» и «Слушать» для найденного, вместо шапки.
+    @ViewBuilder
+    private var foundHeader: some View {
+        let found = search.rows(resolvedSongs(viewModel)).map(\.element)
+        if !found.isEmpty {
+            HStack(spacing: CassetteSpacing.m) { playButtons(found) }
+                .buttonStyle(.borderless)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CassetteSpacing.s)
+        }
+    }
+
+    @ViewBuilder
+    private func playButtons(_ songs: [DisplayableSong]) -> some View {
+        Button {
+            HapticFeedback.medium.trigger()
+            Task { await container?.playShuffled(songs) }
+        } label: {
+            Image(systemName: "shuffle")
+                .font(.cassetteCellTitle)
+                .foregroundStyle(headerTextColor)
+                .cassetteGlassButton(size: 44)
+        }
+        .disabled(songs.isEmpty)
+        .opacity(viewModel == nil ? 0.4 : 1)
+        .accessibilityLabel("Shuffle")
+
+        PlayButton(action: {
+            Task { await container?.play(songs) }
+        }, isDisabled: songs.isEmpty || viewModel?.isDownloadingPlaylist == true,
+           accentColor: heroButtonVariant.background, labelColor: heroButtonVariant.foreground)
+        .frame(maxWidth: 220)
+    }
+
     private func playlistHeader(vm: PlaylistDetailViewModel?) -> some View {
         ImmersiveCoverHero(
             coverArtId: effectiveCoverArtId,
@@ -867,31 +923,7 @@ struct PlaylistDetailView: View {
 
             Group {
                 HStack(spacing: CassetteSpacing.m) {
-                    Button {
-                        HapticFeedback.medium.trigger()
-                        Task {
-                            let songs = resolvedSongs(vm)
-                            guard !songs.isEmpty else { return }
-                            await container?.playShuffled(songs)
-                        }
-                    } label: {
-                        Image(systemName: "shuffle")
-                            .font(.cassetteCellTitle)
-                            .foregroundStyle(headerTextColor)
-                            .cassetteGlassButton(size: 44)
-                    }
-                    .disabled(resolvedSongs(vm).isEmpty)
-                    .opacity(vm == nil ? 0.4 : 1)
-                    .accessibilityLabel("Shuffle")
-
-                    PlayButton(action: {
-                        Task {
-                            let songs = resolvedSongs(vm)
-                            guard !songs.isEmpty else { return }
-                            await container?.play(songs)
-                        }
-                    }, isDisabled: resolvedSongs(vm).isEmpty || (vm?.isDownloadingPlaylist == true), accentColor: heroButtonVariant.background, labelColor: heroButtonVariant.foreground)
-                    .frame(maxWidth: 220)
+                    playButtons(resolvedSongs(vm))
 
                     if vm?.isOffline != true {
                         if let vm {
@@ -1018,7 +1050,8 @@ private nonisolated enum PlaylistDownloadState {
 /// Sub-view that observes DownloadedTrack changes live via @Query,
 /// overriding the isDownloaded flag per row without requiring a VM reload.
 struct PlaylistSongRows: View {
-    let songs: [DisplayableSong]
+    private let rows: [(offset: Int, element: DisplayableSong)]
+    private let isFiltered: Bool
     let downloadingIds: Set<String>
     let titleColor: Color
     let secondaryColor: Color
@@ -1040,8 +1073,10 @@ struct PlaylistSongRows: View {
         Set(allFavorites.map(\.id))
     }
 
-    init(songs: [DisplayableSong], serverId: UUID, downloadingIds: Set<String> = [], titleColor: Color = .primary, secondaryColor: Color = .secondary, onTap: @escaping (Int) -> Void, onDownload: ((String) -> Void)? = nil, onRemoveDownload: ((String) -> Void)? = nil, onRemove: ((Int) -> Void)? = nil, onReorder: ((IndexSet, Int) -> Void)? = nil, onContextRemove: ((Int) -> Void)? = nil, onAddToPlaylist: ((DisplayableSong) -> Void)? = nil, rowBackground: Color? = nil) {
-        self.songs = songs
+    /// Всем действиям уходит место песни в `songs`, а не среди найденного.
+    init(songs: [DisplayableSong], search: ListSearch = ListSearch(""), serverId: UUID, downloadingIds: Set<String> = [], titleColor: Color = .primary, secondaryColor: Color = .secondary, onTap: @escaping (Int) -> Void, onDownload: ((String) -> Void)? = nil, onRemoveDownload: ((String) -> Void)? = nil, onRemove: ((Int) -> Void)? = nil, onReorder: ((IndexSet, Int) -> Void)? = nil, onContextRemove: ((Int) -> Void)? = nil, onAddToPlaylist: ((DisplayableSong) -> Void)? = nil, rowBackground: Color? = nil) {
+        rows = search.rows(songs)
+        isFiltered = search.isActive
         self.downloadingIds = downloadingIds
         self.titleColor = titleColor
         self.secondaryColor = secondaryColor
@@ -1067,18 +1102,17 @@ struct PlaylistSongRows: View {
 
     var body: some View {
         if let removeAction = onRemove {
-            ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+            ForEach(rows, id: \.element.id) { index, song in
                 makeRow(index: index, song: song)
                     .listRowBackground(rowBackground)
             }
             .onDelete { indexSet in
-                for index in indexSet.sorted(by: >) { removeAction(index) }
+                for index in ListSearch.fullOffsets(indexSet, in: rows) { removeAction(index) }
             }
-            .onMove { source, destination in
-                onReorder?(source, destination)
-            }
+            // Среди найденного место в плейлисте не видно: перенос ждёт полного списка.
+            .onMove(perform: isFiltered ? nil : onReorder)
         } else {
-            ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+            ForEach(rows, id: \.element.id) { index, song in
                 makeRow(index: index, song: song)
                     .listRowBackground(rowBackground)
             }

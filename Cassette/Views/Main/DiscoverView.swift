@@ -9,6 +9,7 @@ import SwiftSonic
 struct DiscoverView: View {
     @Environment(\.appContainer) private var container
     @Environment(ArtworkImageCache.self) private var artworkImageCache
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var vm: DiscoverViewModel?
     @State private var yearlyPlaylists: [WrappedYearlyPlaylist] = []
     @State private var radioStations: [InternetRadioStation] = []
@@ -26,10 +27,13 @@ struct DiscoverView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CassetteSpacing.l) {
                 if let vm {
+                    let freshReleases = vm.freshReleasesBlock(isConnected: isListenBrainzConnected)
                     if vm.isErrorState {
                         errorBanner(vm: vm)
                     } else {
-                        freshReleasesSection(vm: vm)
+                        if freshReleases == .loading || freshReleases == .releases {
+                            freshReleasesSection(vm: vm)
+                        }
                         recentlyPlayedSection(vm: vm)
                         mostPlayedSection(vm: vm)
                     }
@@ -37,15 +41,22 @@ struct DiscoverView: View {
                     moodsSection
                     wrappedSection
                     internetRadioSection
+                    if freshReleases == .invite, !vm.isErrorState { listenBrainzInvite }
                 }
             }
             .padding(.vertical, CassetteSpacing.m)
+            .animation(
+                reduceMotion ? nil : .default,
+                value: vm?.freshReleasesBlock(isConnected: isListenBrainzConnected)
+            )
         }
         .miniPlayerBottomMargin()
         .cassetteContentWidth()
         .navigationTitle("Discover")
         .task(id: container?.serverState.activeServer?.selectedMusicFolderId) {
             guard let container else { return }
+            // Known before the first section is drawn, so nothing moves when it turns out.
+            isListenBrainzConnected = await container.listenBrainzService.currentSnapshot().isEnabled
             if vm == nil {
                 vm = DiscoverViewModel(
                     libraryService: container.libraryService,
@@ -56,8 +67,7 @@ struct DiscoverView: View {
                 allReleasesVM = AllFreshReleasesViewModel(recommendationService: container.recommendationService)
             }
             await vm?.load()
-            isListenBrainzConnected = await container.listenBrainzService.currentSnapshot().isEnabled
-            await vm?.loadFreshReleases()
+            if isListenBrainzConnected { await vm?.loadFreshReleases() }
             radioStations = (try? await container.radioService.listStations(forceRefresh: false)) ?? []
             guard let serverId = container.serverState.activeServer?.id.uuidString else { return }
             yearlyPlaylists = await container.wrappedPlaylistService.fetchYearlyPlaylists(serverId: serverId)
@@ -66,7 +76,7 @@ struct DiscoverView: View {
         .refreshable {
             await vm?.load(forceRefresh: true)
             isListenBrainzConnected = await container?.listenBrainzService.currentSnapshot().isEnabled ?? false
-            await vm?.loadFreshReleases()
+            if isListenBrainzConnected { await vm?.loadFreshReleases() }
             radioStations = (try? await container?.radioService.listStations(forceRefresh: true)) ?? []
         }
         #if os(iOS)
@@ -138,20 +148,36 @@ struct DiscoverView: View {
 
     // MARK: - Sections
 
+    private var listenBrainzInvite: some View {
+        NavigationLink {
+            ListenBrainzSettingsView()
+        } label: {
+            HStack(spacing: CassetteSpacing.xs) {
+                Text(verbatim: "Подключить ListenBrainz и видеть новинки")
+                    .multilineTextAlignment(.leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .accessibilityHidden(true)
+            }
+            .font(.cassetteCellSubtitle)
+            .foregroundStyle(.secondary)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, CassetteLayout.discoverEdge)
+    }
+
     @ViewBuilder
     private func freshReleasesSection(vm: DiscoverViewModel) -> some View {
         #if os(iOS)
         FreshReleasesCard(
             releases: vm.freshReleases,
-            isLoading: vm.isLoadingFreshReleases,
-            isListenBrainzConnected: isListenBrainzConnected,
             onSeeAll: { showAllFreshReleases = true }
         )
         #else
         FreshReleasesCard(
             releases: vm.freshReleases,
-            isLoading: vm.isLoadingFreshReleases,
-            isListenBrainzConnected: isListenBrainzConnected,
             onSeeAll: { showAllFreshReleases = true },
             onTap: { release in selectedRelease = release }
         )

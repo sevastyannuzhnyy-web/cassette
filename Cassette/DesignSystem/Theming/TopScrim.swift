@@ -14,10 +14,12 @@ extension View {
         overlay(alignment: .top) {
             if isShown {
                 GeometryReader { proxy in
+                    // The pulled-down search field hangs below the buttons and needs the shade too.
+                    let hasField = proxy.safeAreaInsets.top > 140
                     LinearGradient(
                         stops: [
                             .init(color: .black.opacity(0.62), location: 0),
-                            .init(color: .black.opacity(0.38), location: 0.46),
+                            .init(color: .black.opacity(hasField ? 0.55 : 0.38), location: hasField ? 0.85 : 0.46),
                             .init(color: .clear, location: 1),
                         ],
                         startPoint: .top,

@@ -594,16 +594,6 @@
         }
       }
     },
-    "Add to %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавить в «%@»"
-          }
-        }
-      }
-    },
     "Add to Favorites" : {
       "localizations" : {
         "ru" : {
@@ -1190,16 +1180,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подключить и сохранить"
-          }
-        }
-      }
-    },
-    "Connect ListenBrainz in Settings to discover fresh releases based on your listening history." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подключи ListenBrainz"
           }
         }
       }
@@ -3093,16 +3073,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В любимом пока пусто"
-          }
-        }
-      }
-    },
-    "No fresh releases found based on your recent listening history." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "По недавним прослушиваниям новинок не нашлось."
           }
         }
       }

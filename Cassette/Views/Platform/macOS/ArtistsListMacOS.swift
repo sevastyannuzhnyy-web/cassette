@@ -38,8 +38,10 @@ struct ArtistsListMacOS: View {
     private func artistsContent(_ vm: ArtistListViewModel) -> some View {
         if vm.isLoading && vm.indexes.isEmpty {
             LoadingStateView()
+        } else if container?.serverState.isOnline == false && vm.indexes.isEmpty {
+            EmptyStateView.offline
         } else if let error = vm.error, vm.indexes.isEmpty {
-            EmptyStateView(error: error) { Task { await vm.load() } }
+            EmptyStateView(error: error, offersDownloads: true) { Task { await vm.load() } }
         } else if vm.indexes.isEmpty {
             EmptyStateView(systemImage: "music.mic", title: "No Artists")
         } else {
