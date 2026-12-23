@@ -50,6 +50,7 @@ struct CassetteApp: App {
             await AppContainer.sessionRestored()
             await container.playWidgetPick(pick)
         }
+        NowPlayingBridge.performToggleWave = { try await ToggleWaveIntent.perform($0) }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.picksRefreshTask, using: .main) { task in
             CassetteApp.schedulePicksRefresh()
             let work = Task {

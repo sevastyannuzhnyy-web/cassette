@@ -13,6 +13,7 @@ struct CassetteWidgetsBundle: WidgetBundle {
         NowPlayingWidget()
         PinnedWidget()
         PicksWidget()
+        WaveControl()
         #endif
     }
 }
