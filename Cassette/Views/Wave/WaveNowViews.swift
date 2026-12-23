@@ -152,7 +152,9 @@ struct WaveProgressRow: View {
                 trackColor: Color.white.opacity(0.16),
                 fillColor: accent,
                 height: 16,
-                trackHeight: WaveMetrics.progressHeight
+                trackHeight: WaveMetrics.progressHeight,
+                // Палец берёт ползунок и за строку времени под ним: 16 + 28 = 44.
+                hitOutsetBelow: 28
             )
             .disabled(!enabled || !isLive)
             HStack {
@@ -162,6 +164,7 @@ struct WaveProgressRow: View {
             }
             .font(.cassetteWaveTime)
             .foregroundStyle(WaveColors.secondary)
+            .allowsHitTesting(false)
         }
         // Ждём звук: прогресс стоит, поэтому тускнеет, а не притворяется играющим.
         .opacity(isLive && player?.isBuffering == true ? 0.4 : 1)

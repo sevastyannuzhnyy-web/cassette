@@ -874,7 +874,8 @@ private struct TrackInfoSection: View {
             SwipeableTrackMetadata(
                 playerState: playerState,
                 playerService: container?.playerService,
-                interaction: trackSwipe
+                interaction: trackSwipe,
+                subtitleOutset: Self.artistLinkOutset
             ) { song, _ in
                 metadataTitle(song?.title ?? "")
             } subtitle: { song, isCurrent in
@@ -909,10 +910,15 @@ private struct TrackInfoSection: View {
                     .lineLimit(1)
             } else {
                 metadataSubtitle(for: song, isCurrent: isCurrent)
+                    .padding(.vertical, -Self.artistLinkOutset)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// Строка исполнителя высотой 18 pt: столько добавляется сверху и снизу, чтобы палец получил 44.
+    /// Вокруг неё это место снимается отрицательным отступом, вёрстка не меняется.
+    private static let artistLinkOutset: CGFloat = 14
 
     @ViewBuilder
     private func metadataSubtitle(
@@ -922,11 +928,16 @@ private struct TrackInfoSection: View {
         HStack(spacing: CassetteSpacing.xs) {
             if let artist = song?.artist {
                 if isCurrent {
-                    Button { goToArtist() } label: { artistLabel(artist) }
-                        .buttonStyle(.plain)
-                        .disabled(!isOnline)
+                    Button { goToArtist() } label: {
+                        artistLabel(artist)
+                            .padding(.vertical, Self.artistLinkOutset)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!isOnline)
                 } else {
                     artistLabel(artist)
+                        .padding(.vertical, Self.artistLinkOutset)
                 }
             }
             if let format = song?.audioFormat {
@@ -1127,6 +1138,7 @@ private struct ScrubberView: View {
                 },
                 trackColor: contentColor.opacity(0.2),
                 fillColor: contentColor.opacity(0.95),
+                hitOutsetBelow: CassetteSpacing.m,
                 isInteracting: isDragging || isSeeking
             )
 
@@ -1136,6 +1148,7 @@ private struct ScrubberView: View {
                 overridePosition: (isDragging || isSeeking) ? displayPosition : nil,
                 color: secondaryContentColor
             )
+            .allowsHitTesting(false)
         }
     }
 }
@@ -1173,6 +1186,8 @@ struct ProgressSlider: View {
     var fillColor: Color = Color.white.opacity(0.95)
     var height: CGFloat = 32
     var trackHeight: CGFloat = 5
+    /// Зона пальца ниже ползунка сверх `height`: вёрстка её не видит.
+    var hitOutsetBelow: CGFloat = 0
     var isInteracting: Bool = false
 
     @State private var isDragging = false
@@ -1196,6 +1211,7 @@ struct ProgressSlider: View {
             .frame(height: isDragging ? 12 : trackHeight)
             .animation(.snappy(duration: 0.25), value: isDragging)
             .frame(maxHeight: .infinity)
+            .padding(.bottom, hitOutsetBelow)
             .contentShape(Rectangle())
             .modifier(SliderGesture(
                 changed: { x in scrub(to: x, width: trackW) },
@@ -1206,7 +1222,8 @@ struct ProgressSlider: View {
                 }
             ))
         }
-        .frame(height: height)
+        .frame(height: height + hitOutsetBelow)
+        .accessibilityElement()
         .accessibilityLabel("Playback position")
         .accessibilityValue(Duration.seconds(value).formatted(.time(pattern: .minuteSecond)))
         .accessibilityAdjustableAction { direction in
@@ -1221,6 +1238,7 @@ struct ProgressSlider: View {
             @unknown default: break
             }
         }
+        .padding(.bottom, -hitOutsetBelow)
     }
 
     private func scrub(to x: CGFloat, width trackW: CGFloat) {
@@ -1496,6 +1514,8 @@ struct VolumeSection: View {
                 .frame(width: 20)
                 .accessibilityHidden(true)
         }
+        // Значки в полях по 20 pt: дальше они налезают на полосу и выходят за край.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         #endif
     }
 }

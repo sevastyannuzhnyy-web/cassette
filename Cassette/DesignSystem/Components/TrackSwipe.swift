@@ -320,6 +320,8 @@ struct SwipeableTrackMetadata<Title: View, Subtitle: View>: View {
     let playerState: PlayerState
     let playerService: (any PlayerServiceProtocol)?
     let interaction: TrackSwipeInteraction
+    /// Зона пальца сверх строки, которую подпись уже несёт в своих отступах: вёрстка её снимает.
+    private let subtitleOutset: CGFloat
     private let title: (DisplayableSong?, Bool) -> Title
     private let subtitle: (DisplayableSong?, Bool) -> Subtitle
 
@@ -335,12 +337,14 @@ struct SwipeableTrackMetadata<Title: View, Subtitle: View>: View {
         playerState: PlayerState,
         playerService: (any PlayerServiceProtocol)?,
         interaction: TrackSwipeInteraction,
+        subtitleOutset: CGFloat = 0,
         @ViewBuilder title: @escaping (DisplayableSong?, Bool) -> Title,
         @ViewBuilder subtitle: @escaping (DisplayableSong?, Bool) -> Subtitle
     ) {
         self.playerState = playerState
         self.playerService = playerService
         self.interaction = interaction
+        self.subtitleOutset = subtitleOutset
         self.title = title
         self.subtitle = subtitle
     }
@@ -368,6 +372,7 @@ struct SwipeableTrackMetadata<Title: View, Subtitle: View>: View {
                 contentWidth: $subtitleWidth,
                 staysFixed: subtitleStaysFixed
             )
+            .padding(.vertical, -subtitleOutset)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

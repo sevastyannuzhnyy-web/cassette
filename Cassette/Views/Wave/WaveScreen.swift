@@ -438,15 +438,31 @@ struct WaveNowColumn: View {
     }
 
     @ViewBuilder
-    private func link<Label: View>(_ hint: String, id: String, action: (() -> Void)?, @ViewBuilder label: () -> Label) -> some View {
+    private func link<Label: View>(_ hint: String, id: String, reach: EdgeInsets, action: (() -> Void)?,
+                                   @ViewBuilder label: () -> Label) -> some View {
         if let action {
-            Button(action: action, label: label)
+            Button(action: action) {
+                label()
+                    .frame(minWidth: compact ? 44 : nil, alignment: .leading)
+                    .padding(reach)
+                    .contentShape(Rectangle())
+            }
                 .buttonStyle(.plain)
                 .accessibilityHint(Text(verbatim: hint))
                 .accessibilityIdentifier(id)
+                .padding(EdgeInsets(top: -reach.top, leading: 0, bottom: -reach.bottom, trailing: 0))
         } else {
             label()
         }
+    }
+
+    /// iPhone: строки мельче 44 pt, поэтому зона пальца шире их: у исполнителя вверх на название,
+    /// у альбома вниз до ползунка (он лежит выше и своё забирает). Вёрстка этого не видит.
+    private var artistReach: EdgeInsets {
+        EdgeInsets(top: compact ? 24 : 0, leading: 0, bottom: 0, trailing: 0)
+    }
+    private var albumReach: EdgeInsets {
+        EdgeInsets(top: compact ? 2 : 0, leading: 0, bottom: compact ? 28 : 0, trailing: 0)
     }
 
     private func info(_ head: WaveHeadline) -> some View {
@@ -459,7 +475,7 @@ struct WaveNowColumn: View {
             // Исполнитель и альбом сменяются тем же наплывом, что и название, а не раньше него.
             VStack(alignment: .leading, spacing: 0) {
                 // Длинное «Начнёт с …» уходит во вторую строку, а не в многоточие.
-                link("Открыть исполнителя", id: "player-artist", action: links.artist) {
+                link("Открыть исполнителя", id: "player-artist", reach: artistReach, action: links.artist) {
                     Text(verbatim: head.artist)
                         .font(.cassetteWaveArtist)
                         .foregroundStyle(WaveColors.label)
@@ -468,7 +484,7 @@ struct WaveNowColumn: View {
                 }
                 .padding(.top, compact ? CassetteSpacing.s : CassetteSpacing.m)
                 if !head.meta.isEmpty || head.isNew {
-                    link("Открыть альбом", id: "player-album", action: links.album) {
+                    link("Открыть альбом", id: "player-album", reach: albumReach, action: links.album) {
                         Text(verbatim: ([head.meta] + (head.isNew ? ["новое"] : [])).filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.cassetteWaveMeta)
                             .foregroundStyle(WaveColors.secondary)
