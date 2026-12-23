@@ -492,7 +492,8 @@ struct PlayerSleepAndReserveTests {
         #expect(rig.state.played.map(\.song.id) == ["3", "4"])
         #expect(rig.state.played.map(\.index) == [2, 3])
 
-        try await rig.player.play(tracks: [song("4"), song("z")], startIndex: 0)
+        try await rig.player.play(tracks: [song("z")], startIndex: 0)
+        try await rig.player.play(tracks: album, startIndex: 4)
         #expect(rig.state.played.isEmpty)
         await rig.player.stop()
     }
