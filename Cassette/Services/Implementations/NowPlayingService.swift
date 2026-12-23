@@ -16,8 +16,12 @@ actor NowPlayingService: NowPlayingServiceProtocol {
     private let artworkImageCache: ArtworkImageCache
     private var commandsRegistered = false
     private var currentSong: NowPlayingSnapshot?
+    /// The song on the lock screen now; `nil` for radio and for an empty screen.
+    private var shownSongId: String?
     /// The cover of the current song on its way from the server.
     private(set) var artworkTask: Task<Void, Never>?
+    /// Grows with every new song or radio: `update` suspends, and an older call must not write over a newer one.
+    private var generation = 0
     /// Wired after init — FavoritesService is built later in AppContainer, same as the
     /// PlayerService→NowPlayingService link.
     private var favoritesService: (any FavoritesServiceProtocol)?
@@ -142,6 +146,8 @@ actor NowPlayingService: NowPlayingServiceProtocol {
 
     func stop() async {
         artworkTask?.cancel()
+        generation += 1
+        shownSongId = nil
         await MainActor.run {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             #if os(macOS)
@@ -157,7 +163,14 @@ actor NowPlayingService: NowPlayingServiceProtocol {
 
     func update(with snapshot: NowPlayingSnapshot) async {
         // Another song or a radio took the lock screen: the cover still on the way is not theirs.
-        if snapshot.isLiveStream || snapshot.artworkURL != nil { artworkTask?.cancel() }
+        // A song may come without a cover address (the server refused the password), so its id decides too.
+        let isNew = snapshot.isLiveStream || snapshot.artworkURL != nil || snapshot.songId != shownSongId
+        if isNew {
+            shownSongId = snapshot.songId
+            artworkTask?.cancel()
+            generation += 1
+        }
+        let current = generation
         if snapshot.isLiveStream {
             // Live stream: fresh dict with the IsLiveStream flag set.
             // Duration and elapsed time are intentionally omitted — Control Center hides
@@ -188,7 +201,8 @@ actor NowPlayingService: NowPlayingServiceProtocol {
 
             // Check ArtworkImageCache — use hero tier for lock screen / Control Center quality.
             if let coverArtId = snapshot.coverArtId,
-               let cachedImage = await artworkImageCache.cached(for: coverArtId, tier: .hero) {
+               let cachedImage = await artworkImageCache.cached(for: coverArtId, tier: .hero),
+               current == generation {
                 let artwork = MPMediaItemArtwork(boundsSize: CGSize(width: 600, height: 600)) { _ in cachedImage }
                 await MainActor.run {
                     var infoWithArt = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? baseInfo
@@ -200,13 +214,13 @@ actor NowPlayingService: NowPlayingServiceProtocol {
                 }
             }
 
-            updateRemoteCommandsAvailability(isLiveStream: true)
+            if current == generation { updateRemoteCommandsAvailability(isLiveStream: true) }
             return
         }
 
         updateRemoteCommandsAvailability(isLiveStream: false)
 
-        if snapshot.artworkURL == nil {
+        if !isNew {
             // Position-only update (pause/resume/seek): merge into the existing dict so
             // artwork already loaded for the current track is preserved.
             await MainActor.run {
@@ -253,6 +267,7 @@ actor NowPlayingService: NowPlayingServiceProtocol {
         if let album = snapshot.album { info[MPMediaItemPropertyAlbumTitle] = album }
         currentSong = snapshot
         await refreshLikeCommandState()
+        guard current == generation else { return }
         let baseInfo = info
         await MainActor.run {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = baseInfo
@@ -273,6 +288,7 @@ actor NowPlayingService: NowPlayingServiceProtocol {
         // Fast path: image already in ArtworkImageCache (pre-loaded when the card was visible).
         if let coverArtId = snapshot.coverArtId,
            let cachedImage = await artworkImageCache.cached(for: coverArtId, tier: .hero) {
+            guard current == generation else { return }
             let artwork = MPMediaItemArtwork(boundsSize: CGSize(width: 600, height: 600)) { _ in cachedImage }
             let fallback = baseInfo
             await MainActor.run {
@@ -288,12 +304,11 @@ actor NowPlayingService: NowPlayingServiceProtocol {
 
         // Slow path: not awaited. Session restore and song start wait for this method, and a server that
         // does not answer for the cover would hold Siri, the widget and Control Center for the whole timeout.
-        guard let artworkURL = snapshot.artworkURL else { return }
+        guard let artworkURL = snapshot.artworkURL, current == generation else { return }
         artworkTask = Task { [artworkLoader] in
-            guard let artwork = await artworkLoader.artwork(for: artworkURL, headers: snapshot.artworkHeaders),
-                  !Task.isCancelled else { return }
+            guard let artwork = await artworkLoader.artwork(for: artworkURL, headers: snapshot.artworkHeaders) else { return }
             await MainActor.run {
-                guard var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return }
+                guard !Task.isCancelled, var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return }
                 info[MPMediaItemPropertyArtwork] = artwork
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             }

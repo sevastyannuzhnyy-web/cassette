@@ -141,6 +141,30 @@ struct ListenBrainzServiceDisableTests {
     }
 }
 
+// MARK: - loadPersistedState() tests
+
+@Suite("ListenBrainzService — запуск")
+struct ListenBrainzServiceLaunchTests {
+
+    @Test("логин уходит в сеть при запуске, только пока рекомендации включены", arguments: [true, false])
+    func launchAsksOnlyWhenEnabled(isEnabled: Bool) async throws {
+        let transport = FlexibleTransport()
+        transport.enqueue(status: 200)
+        let (service, keychain, defaults) = makeComponents(transport: transport)
+        try await keychain.store("keepme", forKey: keychainKey)
+        defaults.set(isEnabled, forKey: defaultsKey)
+        let launched = ListenBrainzService(client: ListenBrainzClient(transport: transport), keychain: keychain, userDefaults: defaults,
+                                           queueFileURL: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+
+        await launched.loadPersistedState()
+
+        let snap = await launched.currentSnapshot()
+        #expect(snap.username == "keepme")
+        #expect(snap.validationStatus == (isEnabled ? .valid : .unknown))
+        withExtendedLifetime(service) {}
+    }
+}
+
 // MARK: - clearCredentials() tests
 
 @Suite("ListenBrainzService — clearCredentials")

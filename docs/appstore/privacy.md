@@ -13,6 +13,7 @@
 - ListenBrainz: на странице исполнителя туда уходит его код в MusicBrainz, чтобы найти похожих. Если вы включили в настройках рекомендации, туда уходит ваш логин. Если включили отправку прослушанного, туда уходят токен и песни, в ListenBrainz их видно всем. Обложки рекомендаций загружаются с Cover Art Archive. Для отправки прослушанного можно указать свой адрес, тогда песни уходят туда.
 - AudioMuse, если вы указали его адрес в настройках: туда уходят ваш токен и слова для подбора плейлистов по настроению.
 - Радиостанции с вашего сервера: приложение соединяется с адресом станции напрямую, когда вы её включаете.
+- Страницы альбомов и исполнителей: по кнопкам «Открыть в …» и «Last.fm» открывается ListenBrainz, MusicBrainz, Last.fm или сайт, который вы добавили в настройках. Этот сайт узнаёт, какой альбом или какого исполнителя вы открыли.
 
 Как любой сайт, эти службы видят IP-адрес. У каждой своя политика: [MetaBrainz](https://metabrainz.org/privacy) (MusicBrainz и ListenBrainz), [Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) (Wikidata и Commons), [Internet Archive](https://archive.org/about/terms) (Cover Art Archive).
 
@@ -41,6 +42,7 @@ The developer of Moozig collects nothing about you. The app has no server of its
 - ListenBrainz: an artist page sends the artist's MusicBrainz ID to find similar artists. If you turn on recommendations in Settings, it receives your username. If you turn on submitting listens, it receives your token and the songs you play; on ListenBrainz they are public. Recommendation covers load from the Cover Art Archive. You can enter your own address for submitting listens; the songs then go there.
 - AudioMuse, if you entered its address in Settings: it receives your token and the words used to build mood playlists.
 - Radio stations saved on your server: the app connects to the station's address directly when you play it.
+- Album and artist pages: «Открыть в …» (View on …) and «Last.fm» open ListenBrainz, MusicBrainz, Last.fm or the site you added in Settings. That site learns which album or artist you opened.
 
 Like any website, these services see your IP address. Each has its own policy: [MetaBrainz](https://metabrainz.org/privacy) (MusicBrainz and ListenBrainz), [Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) (Wikidata and Commons), [Internet Archive](https://archive.org/about/terms) (Cover Art Archive).
 

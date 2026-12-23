@@ -158,7 +158,7 @@ actor ServerService: ServerServiceProtocol {
         guard let existing = try await keychain.retrieve(ServerCredentials.self, forKey: credKey) else {
             throw CassetteError.serverNotFound(id: id)
         }
-        let updated = ServerCredentials(password: existing.password, customHeaders: headers)
+        let updated = ServerCredentials(password: existing.password, customHeaders: headers, audioMuseToken: existing.audioMuseToken)
         try await keychain.store(updated, forKey: credKey)
     }
 
@@ -173,7 +173,9 @@ actor ServerService: ServerServiceProtocol {
         try validateHeaders(customHeaders)
 
         let credKey = ServerCredentials.keychainKey(for: id)
-        let creds = ServerCredentials(password: password, customHeaders: customHeaders)
+        // An unreadable entry must not stop the user from saving a new password over it.
+        let existing = try? await keychain.retrieve(ServerCredentials.self, forKey: credKey)
+        let creds = ServerCredentials(password: password, customHeaders: customHeaders, audioMuseToken: existing?.audioMuseToken)
 
         // Keychain first — mirrors addServer rollback strategy.
         try await keychain.store(creds, forKey: credKey)

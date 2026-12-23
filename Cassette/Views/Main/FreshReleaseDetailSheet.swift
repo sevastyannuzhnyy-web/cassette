@@ -81,7 +81,7 @@ struct FreshReleaseDetailView: View {
         }
     }
 
-    private func externalLinkButton(title: String, url: URL) -> some View {
+    private func externalLinkButton(title: LocalizedStringKey, url: URL) -> some View {
         Button {
             ExternalLinkOpener.open(url)
         } label: {

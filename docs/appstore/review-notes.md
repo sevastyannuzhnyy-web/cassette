@@ -23,6 +23,9 @@ The app keeps up to five mood playlists ("Moozig · Night" and others) and a yea
 DOWNLOADS
 Downloads are copies of files from the user's own server for offline listening. The app does not download from streaming services.
 
+CARPLAY
+CarPlay is not available in this version: Info.plist declares a CarPlay scene, but the app has no CarPlay entitlement.
+
 NSAllowsArbitraryLoads
 The user enters the address of their own server. Many home servers run on a local network over HTTP or with a self-managed certificate, and their addresses are not known in advance, so exception domains cannot be listed. All third-party services the app contacts (MusicBrainz, Wikidata, Wikimedia Commons, ListenBrainz, Cover Art Archive) use HTTPS. Internet radio stations the user saved on their server may be HTTP too.
 

@@ -308,6 +308,21 @@ struct MoodPlaylistServiceTests {
         #expect(h.covers.applied.count == 5)
     }
 
+    @Test("переименованный слушателем плейлист остаётся ему, подбор идёт в новый")
+    func renamedPlaylistIsLeftAlone() async throws {
+        let h = try Harness()
+        for mood in Mood.allCases {
+            h.preferences.setPlaylistId("mine-\(mood.rawValue)", mood: mood, serverId: h.serverId)
+        }
+        h.playlists.existing = Mood.allCases.map { Playlist(id: "mine-\($0.rawValue)", name: "Моё \($0.rawValue)", songCount: 40, duration: 0) }
+
+        _ = await h.service.runWeeklySyncIfNeeded(serverId: h.serverId, calendar: utc, currentDate: wednesday)
+
+        #expect(Set(h.playlists.created) == Set(Mood.allCases.map(\.playlistName)))
+        #expect(h.playlists.replacements.count == 5)
+        #expect(h.playlists.replacements.allSatisfy { !$0.playlistId.hasPrefix("mine-") })
+    }
+
     @Test("плейлист оригинальной Cassette остаётся её плейлистом")
     func originalAppPlaylistIsLeftAlone() async throws {
         let h = try Harness()

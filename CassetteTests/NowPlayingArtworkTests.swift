@@ -17,8 +17,12 @@ private final class SilentCoverServer: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var waiting: [SilentCoverServer] = []
     nonisolated(unsafe) private static var body: Data?
+    nonisolated(unsafe) private static var covers: [String: Data] = [:]
 
-    static func reset() { lock.withLock { waiting = []; body = nil } }
+    static func reset() { lock.withLock { waiting = []; body = nil; covers = [:] } }
+
+    /// Обложка по последней части адреса, без ожидания.
+    static func serve(_ data: [String: Data]) { lock.withLock { covers = data } }
 
     static func answer(_ data: Data) {
         let pending = lock.withLock {
@@ -35,8 +39,9 @@ private final class SilentCoverServer: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let ready = Self.lock.withLock {
-            if Self.body == nil { Self.waiting.append(self) }
-            return Self.body
+            let known = Self.body ?? Self.covers[request.url?.lastPathComponent ?? ""]
+            if known == nil { Self.waiting.append(self) }
+            return known
         }
         if let ready { send(ready) }
     }
@@ -63,9 +68,9 @@ struct NowPlayingArtworkTests {
         return (container, service)
     }
 
-    private func snapshot(_ id: String, isLiveStream: Bool = false) -> NowPlayingSnapshot {
+    private func snapshot(_ id: String, isLiveStream: Bool = false, hasCover: Bool = true) -> NowPlayingSnapshot {
         NowPlayingSnapshot(title: id, artist: nil, album: nil, duration: 300, position: 0, playbackRate: 0,
-                           artworkURL: isLiveStream ? nil : URL(string: "https://cover.invalid/\(id)"), artworkHeaders: [:],
+                           artworkURL: isLiveStream || !hasCover ? nil : URL(string: "https://cover.invalid/\(id)"), artworkHeaders: [:],
                            coverArtId: nil, isLiveStream: isLiveStream, radioStationName: nil, songId: isLiveStream ? nil : id)
     }
 
@@ -102,6 +107,59 @@ struct NowPlayingArtworkTests {
         let info = try #require(MPNowPlayingInfoCenter.default().nowPlayingInfo)
         #expect(info[MPMediaItemPropertyTitle] as? String == "FIP")
         #expect(info[MPMediaItemPropertyArtwork] == nil)
+        await service.stop()
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("Сервер отверг пароль, адреса обложки нет: от прежней песни и радио ничего не остаётся", .timeLimit(.minutes(1)),
+          arguments: [false, true])
+    func songWithoutCoverStartsClean(afterRadio: Bool) async throws {
+        let (container, service) = try makeService()
+        SilentCoverServer.serve(["s1": cover])
+        await service.update(with: snapshot("s1"))
+        await service.artworkTask?.value
+        if afterRadio { await service.update(with: snapshot("FIP", isLiveStream: true)) }
+
+        await service.update(with: snapshot("s2", hasCover: false))
+        var info = try #require(MPNowPlayingInfoCenter.default().nowPlayingInfo)
+        #expect(info[MPMediaItemPropertyTitle] as? String == "s2")
+        #expect(info[MPMediaItemPropertyArtwork] == nil)
+        #expect(info[MPNowPlayingInfoPropertyIsLiveStream] == nil)
+
+        // Пауза той же песни приходит без адреса и обложку не снимает.
+        await service.update(with: snapshot("s1"))
+        await service.artworkTask?.value
+        await service.update(with: snapshot("s1", hasCover: false))
+        info = try #require(MPNowPlayingInfoCenter.default().nowPlayingInfo)
+        #expect(info[MPMediaItemPropertyArtwork] != nil)
+        await service.stop()
+        withExtendedLifetime(container) {}
+    }
+
+    /// Песня узнаётся по ширине картинки: обложка «1» шириной 1, «2» шириной 2.
+    private func cover(width: Int) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: 4), format: format).pngData {
+            $0.fill(CGRect(x: 0, y: 0, width: width, height: 4))
+        }
+    }
+
+    @Test("Две песни подряд: на экране блокировки обложка той, чьё название", .timeLimit(.minutes(1)))
+    func artworkBelongsToTheShownSong() async throws {
+        let (container, service) = try makeService()
+        SilentCoverServer.serve(["1": cover(width: 1), "2": cover(width: 2)])
+
+        for _ in 0..<200 {
+            async let first: Void = service.update(with: snapshot("1"))
+            async let second: Void = service.update(with: snapshot("2"))
+            _ = await (first, second)
+            await service.artworkTask?.value
+            let info = try #require(MPNowPlayingInfoCenter.default().nowPlayingInfo)
+            let artwork = try #require(info[MPMediaItemPropertyArtwork] as? MPMediaItemArtwork)
+            let shown = try #require(artwork.image(at: CGSize(width: 600, height: 600)))
+            #expect(info[MPMediaItemPropertyTitle] as? String == "\(Int(shown.size.width))")
+        }
         await service.stop()
         withExtendedLifetime(container) {}
     }

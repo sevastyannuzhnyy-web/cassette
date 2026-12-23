@@ -59,6 +59,7 @@ scripts/deploy-store.sh --upload   # плюс загрузка в App Store Conn
 2. Отправить на ревью.
 3. Сразу после отправки форма https://developer.apple.com/contact/request/unlisted-app/, подаёт владелец аккаунта.
 4. Одобренная версия ждёт в Pending Developer Release. Release нажимать, когда в Pricing and Availability стоит «Unlisted App».
+5. Apple отказала в доступе по ссылке: версия остаётся в Pending Developer Release, дальше решает Сева.
 
 - App Privacy, DSA (частное лицо, не продавец) и форма есть только в вебе, в API их нет.
 - Источники: https://developer.apple.com/support/unlisted-app-distribution/, https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/set-distribution-methods

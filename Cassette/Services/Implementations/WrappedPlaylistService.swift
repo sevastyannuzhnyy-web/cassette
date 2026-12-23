@@ -297,10 +297,11 @@ actor WrappedPlaylistService {
         // A cached id that points to a deleted playlist (server rebuilt, or the user removed it)
         // would otherwise be handed straight to the replace, which writes into nothing. This is the
         // only path where getOrCreatePlaylist runs — once a month — so the extra fetch is cheap.
+        // A renamed playlist belongs to the listener: its songs are no longer replaced.
         let playlists = try await client.ownPlaylists()
 
         if let cached = preferences.playlistId(year: year, serverId: serverId),
-           playlists.contains(where: { $0.id == cached }) {
+           playlists.contains(where: { $0.id == cached && $0.name == name }) {
             return cached
         }
 

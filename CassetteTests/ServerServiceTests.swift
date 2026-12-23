@@ -292,4 +292,22 @@ struct ServerServiceTests {
         #expect(state.credentialsRejected == false)
         #expect(defaults.string(forKey: ServerService.rejectedServerKey) == nil)
     }
+
+    @Test("правка сервера и заголовков не стирает токен AudioMuse")
+    func editingServerKeepsAudioMuseToken() async throws {
+        let keychain = MockKeychain()
+        let (service, state) = try makeService(keychain: keychain)
+        let id = try await makeServerId(service, state)
+        try await service.setAudioMuseConfig(serverId: id, urlString: "https://muse.example.com", token: "muse")
+
+        try await service.updateServer(id: id, displayName: "S2", baseURL: "https://s.example.com",
+                                       username: "u", password: "new", customHeaders: [:])
+        #expect(try await service.activeCredentials().audioMuseToken == "muse")
+
+        try await service.updateCustomHeaders(["X-Key": "1"], forServer: id)
+        let creds = try await service.activeCredentials()
+        #expect(creds.audioMuseToken == "muse")
+        #expect(creds.password == "new")
+        #expect(creds.customHeaders == ["X-Key": "1"])
+    }
 }

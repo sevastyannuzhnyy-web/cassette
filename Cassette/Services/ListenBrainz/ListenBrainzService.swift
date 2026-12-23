@@ -46,6 +46,8 @@ actor ListenBrainzService {
     /// Guards against two concurrent flushes re-POSTing the same batch.
     /// Set synchronously before the first await in flushOfflineQueue; reset via defer.
     private var isFlushing: Bool = false
+    /// Changes with the account: a listen sent on behalf of the previous one must not join the new queue.
+    private var queueOwner = 0
 
     /// Number of listens waiting for a successful flush. Exposed for diagnostics and tests.
     var pendingListenCount: Int { pendingQueue.count }
@@ -90,7 +92,8 @@ actor ListenBrainzService {
         let persistedUsername = try? await keychain.retrieve(String.self, forKey: Self.usernameKeychainKey)
         username = persistedUsername
         Logger.listenBrainz.debug("State loaded — isEnabled=\(self.isEnabled, privacy: .public) hasUsername=\(self.username != nil, privacy: .public)")
-        if persistedUsername != nil {
+        // Turned off means no requests: the login stays only so that turning it back on needs no typing.
+        if isEnabled, persistedUsername != nil {
             try? await revalidate()
         }
 
@@ -195,6 +198,13 @@ actor ListenBrainzService {
             scrobblingValidationStatus = .invalid(reason: "Токен не подходит этому серверу.")
             throw ListenBrainzError.unauthorized
         }
+        let normalizedURL = Self.normalizeServerURL(rootURL.absoluteString)
+        let previousURL = userDefaults.string(forKey: Self.scrobblingServerURLDefaultsKey) ?? Self.defaultScrobblingServerURL
+        // A server that names nobody leaves only the token to tell accounts apart.
+        let previousToken = try? await keychain.retrieve(String.self, forKey: Self.scrobblingTokenKeychainKey)
+        let sameAccount = normalizedURL == previousURL && result.username == scrobblingUsername
+            && (result.username != nil || token == previousToken)
+        if !sameAccount { dropQueue() }
         try await keychain.store(token, forKey: Self.scrobblingTokenKeychainKey)
         hasScrobblingToken = true
         scrobblingUsername = result.username
@@ -203,7 +213,6 @@ actor ListenBrainzService {
         } else {
             try? await keychain.delete(forKey: Self.scrobblingUsernameKeychainKey)
         }
-        let normalizedURL = Self.normalizeServerURL(rootURL.absoluteString)
         userDefaults.set(normalizedURL, forKey: Self.scrobblingServerURLDefaultsKey)
         scrobblingEnabled = true
         userDefaults.set(true, forKey: Self.scrobblingEnabledDefaultsKey)
@@ -233,8 +242,7 @@ actor ListenBrainzService {
         scrobblingUsername = nil
         scrobblingValidationStatus = .unknown
         hasScrobblingToken = false
-        pendingQueue = []
-        try? FileManager.default.removeItem(at: queueFileURL)
+        dropQueue()
         userDefaults.set(false, forKey: Self.scrobblingEnabledDefaultsKey)
         try? await keychain.delete(forKey: Self.scrobblingTokenKeychainKey)
         try? await keychain.delete(forKey: Self.scrobblingUsernameKeychainKey)
@@ -263,6 +271,7 @@ actor ListenBrainzService {
     /// persisted to the offline queue. On permanent failure (auth/4xx) it is dropped.
     func notifyScrobbleThreshold(song: DisplayableSong, startDate: Date) async {
         guard scrobblingEnabled, hasScrobblingToken else { return }
+        let owner = queueOwner
         guard let token = try? await keychain.retrieve(String.self, forKey: Self.scrobblingTokenKeychainKey) else { return }
         let rootURLString = userDefaults.string(forKey: Self.scrobblingServerURLDefaultsKey) ?? Self.defaultScrobblingServerURL
         guard let rootURL = URL(string: rootURLString) else { return }
@@ -274,7 +283,7 @@ actor ListenBrainzService {
             await flushOfflineQueue()
         } catch {
             let isTransient = (error as? ListenBrainzError)?.isTransient ?? true
-            if isTransient {
+            if isTransient, owner == queueOwner {
                 enqueue(PendingListen(
                     listenedAt: listenedAt,
                     trackName: meta.trackName,
@@ -284,7 +293,7 @@ actor ListenBrainzService {
                 ))
                 Logger.listenBrainz.debug("single listen queued after transient error")
             } else {
-                Logger.listenBrainz.debug("single listen dropped (permanent error)")
+                Logger.listenBrainz.debug("single listen dropped (permanent error or another account)")
             }
         }
     }
@@ -304,11 +313,13 @@ actor ListenBrainzService {
         guard !isFlushing else { return }
         isFlushing = true
         defer { isFlushing = false }
+        let owner = queueOwner
 
         guard let token = try? await keychain.retrieve(String.self, forKey: Self.scrobblingTokenKeychainKey) else { return }
         let rootURLString = userDefaults.string(forKey: Self.scrobblingServerURLDefaultsKey) ?? Self.defaultScrobblingServerURL
         guard let rootURL = URL(string: rootURLString) else { return }
 
+        guard owner == queueOwner else { return }
         let batch = pendingQueue
         let listens = batch.map { listen in
             (
@@ -324,9 +335,11 @@ actor ListenBrainzService {
 
         do {
             try await client.submitImport(listens: listens, rootURL: rootURL, token: token)
-            // dropFirst is safe if clearScrobblingToken() raced and emptied the queue.
-            pendingQueue = Array(pendingQueue.dropFirst(batch.count))
-            saveQueue()
+            // The account may have changed during the POST: the queue is then another account's.
+            if owner == queueOwner {
+                pendingQueue.removeFirst(batch.count)
+                saveQueue()
+            }
             Logger.listenBrainz.info("Offline queue flushed: \(batch.count, privacy: .public) listens")
         } catch {
             Logger.listenBrainz.debug("Offline queue flush failed, will retry: \(error.logText, privacy: .public)")
@@ -334,6 +347,12 @@ actor ListenBrainzService {
     }
 
     // MARK: - Offline queue — persistence helpers
+
+    private func dropQueue() {
+        queueOwner += 1
+        pendingQueue = []
+        try? FileManager.default.removeItem(at: queueFileURL)
+    }
 
     private func loadQueue() {
         guard FileManager.default.fileExists(atPath: queueFileURL.path) else { return }

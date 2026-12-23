@@ -16,6 +16,8 @@ private final class ProgrammableTransport: ListenBrainzTransport {
     private var scheduled: [(status: Int, body: Data)]
     private(set) var requests: [URLRequest] = []
     let fallbackStatus: Int
+    /// Runs once while the next request is still on its way.
+    var meanwhile: (() async throws -> Void)?
 
     init(_ responses: [(Int, Data)] = [], fallback: Int = 200) {
         self.scheduled = responses.map { (status: $0.0, body: $0.1) }
@@ -25,12 +27,17 @@ private final class ProgrammableTransport: ListenBrainzTransport {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.append(request)
         let (status, body) = scheduled.isEmpty ? (fallbackStatus, Data()) : scheduled.removeFirst()
+        if let meanwhile {
+            self.meanwhile = nil
+            try await meanwhile()
+        }
         let resp = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         return (body, resp)
     }
 }
 
 private let validTokenBody = Data(#"{"valid":true,"user_name":"alice"}"#.utf8)
+private let bobTokenBody = Data(#"{"valid":true,"user_name":"bob"}"#.utf8)
 private let defaultRoot = URL(string: "https://api.listenbrainz.org")!
 
 private func tempQueueURL() -> URL {
@@ -349,5 +356,75 @@ struct ClearTokenQueueTests {
         await service.clearScrobblingToken()
         #expect(await service.pendingListenCount == 0)
         #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
+    @Test("прослушанное одного аккаунта не уходит в другой", arguments: [
+        ("bob", "https://api.listenbrainz.org", 0),
+        ("alice", "https://lb.example.com", 0),
+        ("alice", "https://api.listenbrainz.org", 1)
+    ])
+    func queueStaysWithItsAccount(username: String, root: String, left: Int) async throws {
+        let fileURL = tempQueueURL()
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let transport = ProgrammableTransport([
+            (200, validTokenBody), (503, Data()), (200, Data(#"{"valid":true,"user_name":"\#(username)"}"#.utf8))
+        ])
+        let service = try await configuredService(validateTransport: transport, queueFileURL: fileURL)
+        await service.notifyScrobbleThreshold(song: makeSong(), startDate: Date())
+        #expect(await service.pendingListenCount == 1)
+
+        try await service.validateAndSaveScrobblingToken("tok2", rootURL: try #require(URL(string: root)))
+
+        #expect(await service.pendingListenCount == left)
+        #expect(FileManager.default.fileExists(atPath: fileURL.path) == (left > 0))
+    }
+
+    @Test("сервер не называет имя: аккаунты различает токен", arguments: [("tok", 1), ("tok2", 0)])
+    func namelessServerIsToldByToken(token: String, left: Int) async throws {
+        let fileURL = tempQueueURL()
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let nameless = Data(#"{"valid":true}"#.utf8)
+        let transport = ProgrammableTransport([(200, nameless), (503, Data()), (200, nameless)])
+        let service = try await configuredService(validateTransport: transport, queueFileURL: fileURL)
+        await service.notifyScrobbleThreshold(song: makeSong(), startDate: Date())
+        #expect(await service.pendingListenCount == 1)
+
+        try await service.validateAndSaveScrobblingToken(token, rootURL: defaultRoot)
+
+        #expect(await service.pendingListenCount == left)
+    }
+
+    @Test("аккаунт сменили, пока песня уходила: в очередь нового она не попадает")
+    func listenInFlightStaysWithItsAccount() async throws {
+        let fileURL = tempQueueURL()
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let transport = ProgrammableTransport([(200, validTokenBody), (503, Data()), (200, bobTokenBody)])
+        let service = try await configuredService(validateTransport: transport, queueFileURL: fileURL)
+        transport.meanwhile = { try await service.validateAndSaveScrobblingToken("tok2", rootURL: defaultRoot) }
+
+        await service.notifyScrobbleThreshold(song: makeSong(), startDate: Date())
+
+        #expect(transport.requests.count == 3)
+        #expect(await service.pendingListenCount == 0)
+    }
+
+    @Test("аккаунт сменили, пока уходила очередь: песня нового аккаунта остаётся")
+    func flushInFlightKeepsTheNewAccountsQueue() async throws {
+        let fileURL = tempQueueURL()
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let transport = ProgrammableTransport([
+            (200, validTokenBody), (503, Data()), (200, Data()), (200, bobTokenBody), (503, Data())
+        ])
+        let service = try await configuredService(validateTransport: transport, queueFileURL: fileURL)
+        await service.notifyScrobbleThreshold(song: makeSong(), startDate: Date(timeIntervalSince1970: 1_700_000_000))
+        transport.meanwhile = {
+            try await service.validateAndSaveScrobblingToken("tok2", rootURL: defaultRoot)
+            await service.notifyScrobbleThreshold(song: makeSong(), startDate: Date(timeIntervalSince1970: 1_700_000_100))
+        }
+
+        await service.flushOfflineQueue()
+
+        #expect(transport.requests.count == 5)
+        #expect(await service.pendingListenCount == 1)
     }
 }

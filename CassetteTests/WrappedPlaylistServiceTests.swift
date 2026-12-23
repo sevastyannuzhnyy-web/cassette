@@ -351,7 +351,7 @@ struct WrappedPlaylistServiceTests {
     // needlessly recreate a healthy playlist.
     @Test func cachedId_stillOnServer_isReused() async throws {
         let mock = MockPlaylistSyncClient()
-        await mock.seedPlaylists([Playlist(id: "pl-live", name: "Cassette Wrapped 2026", songCount: 0, duration: 0)])
+        await mock.seedPlaylists([Playlist(id: "pl-live", name: "Moozig Wrapped 2026", songCount: 0, duration: 0)])
         let stats = try makeStats()
         let prefs = makePrefs()
         let service = makeService(mock: mock, stats: stats, prefs: prefs)
@@ -366,6 +366,24 @@ struct WrappedPlaylistServiceTests {
         let creates = await mock.createPlaylistCalls
         // Only a replace into the live id — no create.
         #expect(creates.allSatisfy { $0.playlistId == "pl-live" })
+    }
+
+    @Test("переименованный слушателем плейлист остаётся ему, итоги идут в новый")
+    func renamedPlaylistIsLeftAlone() async throws {
+        let mock = MockPlaylistSyncClient()
+        await mock.seedPlaylists([Playlist(id: "pl-mine", name: "Моё лето", songCount: 40, duration: 0)])
+        let stats = try makeStats()
+        let prefs = makePrefs()
+        let service = makeService(mock: mock, stats: stats, prefs: prefs)
+        prefs.setPlaylistId("pl-mine", year: 2026, serverId: "srv")
+        await stats.recordPlayback(makeEvent(trackId: "t1", timestamp: wDate(year: 2026, month: 3, day: 1)))
+
+        let result = await service.runYearlyPlaylistSyncIfNeeded(serverId: "srv", calendar: wrappedCal, currentDate: testNow)
+
+        #expect(result == .updated(tracksCount: 1))
+        let creates = await mock.createPlaylistCalls
+        #expect(!creates.contains { $0.playlistId == "pl-mine" })
+        #expect(creates.first?.name == "Moozig Wrapped 2026")
     }
 
     // fetchYearlyPlaylists reconciles for free: when the cached current-year playlist is gone from
