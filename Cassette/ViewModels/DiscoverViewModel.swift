@@ -20,7 +20,8 @@ final class DiscoverViewModel {
     private(set) var isLoading: Bool = false
     private(set) var loadError: Error?
     private(set) var freshReleases: [AlbumRecommendation] = []
-    private(set) var isLoadingFreshReleases: Bool = false
+    /// False until the first answer, good or bad: the block keeps its place open meanwhile.
+    private(set) var hasLoadedFreshReleases = false
 
     init(libraryService: any LibraryServiceProtocol, recommendationService: RecommendationService) {
         self.libraryService = libraryService
@@ -37,6 +38,18 @@ final class DiscoverViewModel {
     /// True when load failed and we have nothing to show.
     var isErrorState: Bool {
         loadError != nil && recentlyPlayed.isEmpty && mostPlayed.isEmpty
+    }
+
+    enum FreshReleasesBlock {
+        case loading, releases, hidden
+        /// ListenBrainz isn't connected: one line at the end of the screen, nothing on top.
+        case invite
+    }
+
+    func freshReleasesBlock(isConnected: Bool) -> FreshReleasesBlock {
+        guard isConnected else { return .invite }
+        if !freshReleases.isEmpty { return .releases }
+        return hasLoadedFreshReleases ? .hidden : .loading
     }
 
     // MARK: - Loading
@@ -63,8 +76,7 @@ final class DiscoverViewModel {
     }
 
     func loadFreshReleases() async {
-        isLoadingFreshReleases = true
-        defer { isLoadingFreshReleases = false }
+        defer { hasLoadedFreshReleases = true }
         do {
             let fetched = try await recommendationService.freshReleases(limit: 10, daysWindow: 7)
             freshReleases = fetched.sorted {

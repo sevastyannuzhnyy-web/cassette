@@ -112,12 +112,28 @@ struct DiscoverViewModelFreshReleasesTests {
         #expect(vm.freshReleases.isEmpty)
     }
 
-    @Test("isLoadingFreshReleases starts false and resets to false after load")
-    func loadingFlagResets() async {
+    @Test("not connected: nothing on top, only the invite at the end")
+    func blockWithoutListenBrainz() async {
         let vm = makeVM()
-        #expect(!vm.isLoadingFreshReleases)
+        #expect(vm.freshReleasesBlock(isConnected: false) == .invite)
         await vm.loadFreshReleases()
-        #expect(!vm.isLoadingFreshReleases)
+        #expect(vm.freshReleasesBlock(isConnected: false) == .invite)
+    }
+
+    @Test("connected: the place is held until the answer, then releases or nothing")
+    func blockWhenConnected() async {
+        let album = AlbumRecommendation(
+            id: "a", title: "A", artistName: "X", releaseDate: nil, coverArtURL: nil, inLibrary: false
+        )
+        let full = makeVM(releases: [album])
+        #expect(full.freshReleasesBlock(isConnected: true) == .loading)
+        await full.loadFreshReleases()
+        #expect(full.freshReleasesBlock(isConnected: true) == .releases)
+
+        for vm in [makeVM(), makeVM(shouldThrow: true)] {
+            await vm.loadFreshReleases()
+            #expect(vm.freshReleasesBlock(isConnected: true) == .hidden)
+        }
     }
 
     @Test("limit: VM requests at most 10 releases from the service")
