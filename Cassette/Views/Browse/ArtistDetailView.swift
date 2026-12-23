@@ -96,6 +96,8 @@ struct ArtistDetailView: View {
             if let vm = viewModel {
                 if let error = vm.error, vm.artist == nil {
                     EmptyStateView(error: error) { Task { await vm.load() } }
+                } else if vm.isAwaitingFirstLoad {
+                    skeletonGrid
                 } else {
                     let albums = vm.artist?.album ?? []
                     if albums.isEmpty {

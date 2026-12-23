@@ -119,7 +119,10 @@ struct LocalArtistDataTests {
 private final class ARLibraryStub: LibraryServiceProtocol {
     /// When set, `artist(id:)` returns this instead of throwing — drives the empty-but-successful path.
     var artistResult: ArtistID3?
+    /// Runs while the request is in flight.
+    var onArtistRequest: (() -> Void)?
     func artist(id: String) async throws -> ArtistID3 {
+        onArtistRequest?()
         if let artistResult { return artistResult }
         throw URLError(.notConnectedToInternet)
     }
@@ -217,7 +220,8 @@ struct ArtistDetailOfflineTests {
     private func makeVM(
         artistData: LocalArtistData?,
         isOnline: Bool,
-        apiArtist: ArtistID3? = nil
+        apiArtist: ArtistID3? = nil,
+        library: ARLibraryStub? = nil
     ) -> ArtistDetailViewModel {
         let state = ServerState()
         state.isOnline = isOnline
@@ -226,7 +230,7 @@ struct ArtistDetailOfflineTests {
         ))
         let download = ARDownloadStub()
         download.artistData = artistData
-        let library = ARLibraryStub()
+        let library = library ?? ARLibraryStub()
         library.artistResult = apiArtist
         return ArtistDetailViewModel(
             artistId: "ar-1",
@@ -284,6 +288,26 @@ struct ArtistDetailOfflineTests {
         await vm.load()
         #expect(vm.isOffline)
         #expect(vm.artist?.album?.count == 1)
+    }
+
+    @Test("waits for the server instead of claiming the artist has no albums")
+    func awaitsFirstLoad() async {
+        let library = ARLibraryStub()
+        let empty = ArtistID3(id: "ar-1", name: "Orelsan", album: [])
+        let vm = makeVM(artistData: nil, isOnline: true, apiArtist: empty, library: library)
+        #expect(vm.isAwaitingFirstLoad)
+        var midFlight: Bool?
+        library.onArtistRequest = { midFlight = vm.isAwaitingFirstLoad }
+        await vm.load()
+        #expect(midFlight == true)
+        #expect(vm.isAwaitingFirstLoad == false)
+    }
+
+    @Test("offline with nothing downloaded settles instead of loading forever")
+    func offlineWithoutDownloadsSettles() async {
+        let vm = makeVM(artistData: nil, isOnline: false)
+        await vm.load()
+        #expect(vm.isAwaitingFirstLoad == false)
     }
 
     @Test("the online-only sections stop loading offline so they collapse instead of showing skeletons")

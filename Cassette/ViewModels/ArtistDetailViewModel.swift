@@ -38,6 +38,8 @@ final class ArtistDetailViewModel {
     /// True when the screen is showing the downloaded copy rather than the server's catalogue.
     /// The view uses it to drop the sections that only exist online (bio, top songs, similar artists).
     var isOffline = false
+    /// Nothing to show yet and no verdict either: an empty screen here would claim the artist has no albums.
+    var isAwaitingFirstLoad: Bool { artist == nil && error == nil && (isLoading || !isOffline) }
     /// The artist's downloaded tracks in album order — what Play falls back to offline, since
     /// `fetchAllTracks(forArtistID:)` needs the network.
     var offlineTracks: [DisplayableSong] = []
