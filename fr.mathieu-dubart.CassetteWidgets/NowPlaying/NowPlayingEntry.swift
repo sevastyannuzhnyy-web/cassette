@@ -34,32 +34,35 @@ struct NowPlayingProvider: TimelineProvider {
     func placeholder(in context: Context) -> NowPlayingEntry { .placeholder }
 
     func getSnapshot(in context: Context, completion: @escaping (NowPlayingEntry) -> Void) {
-        completion(makeEntry())
+        completion(makeEntries()[0])
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NowPlayingEntry>) -> Void) {
-        let entry = makeEntry()
         let nextUpdate = Date().addingTimeInterval(15 * 60)
-        completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+        completion(Timeline(entries: makeEntries(), policy: .after(nextUpdate)))
     }
 
-    private func makeEntry() -> NowPlayingEntry {
+    /// Now, and the moment the song must be over: a killed app would otherwise «play» forever.
+    private func makeEntries() -> [NowPlayingEntry] {
         guard let data = SharedStorage.defaults.data(forKey: SharedStorageKey.nowPlayingState.rawValue),
               let state = try? JSONDecoder().decode(SharedNowPlayingState.self, from: data) else {
-            return .empty
+            return [.empty]
         }
 
         let coverArtId = state.track?.coverArtFilename?.replacingOccurrences(of: ".jpg", with: "")
         let dominantColor = SharedWidgetData.dominantColor(forCoverArtId: coverArtId)
         let coverImage = coverArtId.flatMap { SharedWidgetData.image(forCoverArtId: $0) }
 
-        return NowPlayingEntry(
-            date: Date(),
-            track: state.track,
-            isPlaying: state.isPlaying,
-            coverImage: coverImage,
-            dominantColor: dominantColor
-        )
+        let now = Date()
+        return ([now] + [state.stopDate(after: now)].compactMap { $0 }).map { date in
+            NowPlayingEntry(
+                date: date,
+                track: state.track,
+                isPlaying: state.isPlaying(at: date),
+                coverImage: coverImage,
+                dominantColor: dominantColor
+            )
+        }
     }
 }
 #endif
