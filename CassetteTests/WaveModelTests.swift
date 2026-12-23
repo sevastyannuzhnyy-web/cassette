@@ -123,7 +123,9 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws {}
     func setContinuesWithWave(_ enabled: Bool) async {}
     func setVolume(_ volume: Float) async {}
-    func togglePlayPause() async {}
+    func togglePlayPause() async {
+        state.playbackState = state.playbackState == .playing ? .paused : .playing
+    }
     func saveCurrentPosition() async {}
     func replayGainSettingsDidChange() async {}
     func crossfadeSettingsDidChange() async {}

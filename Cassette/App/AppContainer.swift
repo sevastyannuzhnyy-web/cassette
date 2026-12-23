@@ -137,7 +137,16 @@ final class AppContainer {
             playerService: player,
             favoritesService: favoritesService,
             toastService: toastService,
-            libraryReachable: { (try? await server.testConnection()) != nil }
+            libraryReachable: { (try? await server.testConnection()) != nil },
+            serverKey: { [serverState] in serverState.activeServer?.id.uuidString },
+            librarySongs: { [serverState] in
+                guard let serverId = serverState.activeServer?.id else { return [] }
+                async let starred = library.allStarredSongs()
+                async let recent = stats.recentEvents(limit: 60, serverId: serverId.uuidString)
+                let random = try await library.randomSongs(size: 150)
+                return await WaveDevicePicks.library(starred: ((try? starred) ?? []).map { DisplayableSong(from: $0) },
+                                                     recent: recent, random: random.map { DisplayableSong(from: $0) })
+            }
         )
         let pin = PinService(modelContainer: modelContainer)
         pinService = pin

@@ -7,10 +7,38 @@ struct WaveScreen: View {
     @Environment(\.appContainer) private var container
 
     var body: some View {
-        if let container {
+        if let container, container.waveModel.isAbsent {
+            WaveAbsentScreen(container: container)
+        } else if let container {
             WaveScreenWired(container: container, model: container.waveModel)
         } else {
             WaveRoomBackground(palette: .neutral)
+        }
+    }
+}
+
+/// iPad и Mac, на сервере нет волны: то, что работает без неё.
+private struct WaveAbsentScreen: View {
+    let container: AppContainer
+    @State private var isStarting = false
+
+    var body: some View {
+        EmptyStateView(systemImage: "shuffle", title: "Что включить?",
+                       action: .init(label: "Перемешать медиатеку", handler: shuffle))
+            .disabled(isStarting)
+            #if os(macOS)
+            .navigationTitle(Text(verbatim: "Волна"))
+            .navigationSubtitle(Text(verbatim: ""))
+            #endif
+    }
+
+    private func shuffle() {
+        isStarting = true
+        Task {
+            defer { isStarting = false }
+            do { try await container.playerService.playSmartShuffle() } catch {
+                container.toastService.showError(SmartShuffleControl.errorMessage(from: error))
+            }
         }
     }
 }

@@ -11,4 +11,8 @@ nonisolated enum NowPlayingBridge {
     nonisolated(unsafe) static var performTogglePlayPause: (@Sendable () async -> Void)?
     /// Тап по песне в виджете «Что включить?»; ставит CassetteApp.init.
     nonisolated(unsafe) static var performPlayPick: (@Sendable (SharedPick) async -> Void)?
+    #if os(iOS)
+    /// «Включить волну» снаружи; ставит CassetteApp.init.
+    nonisolated(unsafe) static var performToggleWave: (@Sendable (ToggleWaveIntent) async throws -> Void)?
+    #endif
 }

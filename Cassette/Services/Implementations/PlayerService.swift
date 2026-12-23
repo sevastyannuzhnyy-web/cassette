@@ -907,7 +907,7 @@ actor PlayerService: PlayerServiceProtocol {
                 // seed plays to its end, then the queue ends like any other.
                 Logger.player.info("[INSTANT-MIX] no similarity data for seed")
                 await MainActor.run {
-                    toastService.show(state.continuesWithWave ? "Похожих песен нет, дальше пойдёт волна" : "Похожих песен нет",
+                    toastService.show(state.waveGoesNext ? "Похожих песен нет, дальше пойдёт волна" : "Похожих песен нет",
                                       style: .info, duration: 4.0)
                 }
                 return
@@ -980,7 +980,7 @@ actor PlayerService: PlayerServiceProtocol {
         guard let waveAfterQueue, !isWavePlaying else { return false }
         if let mixSeedId, await MainActor.run(body: { state.currentTrack?.id }) == mixSeedId { return false }
         let last = await MainActor.run { () -> DisplayableSong? in
-            guard state.continuesWithWave, state.repeatMode == .off, !state.isLiveStream,
+            guard state.waveGoesNext, state.repeatMode == .off, !state.isLiveStream,
                   state.queue.indices.contains(state.currentIndex) else { return nil }
             state.playbackState = .loading
             return state.queue[state.currentIndex]

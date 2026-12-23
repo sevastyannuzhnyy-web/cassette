@@ -9,7 +9,7 @@ import Observation
 import OSLog
 import UIKit
 
-/// Виджет «Что включить?»: подборка уходит в app group, тап по строке включает песню и волну от неё.
+/// Виджет «Что включить?»: подборка уходит в app group, тап по строке включает песню и волну от неё, без волны на сервере остальные из подборки.
 extension AppContainer {
     /// Тот же выбор, что у строки на экране «Что включить?». Не включилось — плеер остаётся как был,
     /// и виджет ничего не пишет.
@@ -22,6 +22,12 @@ extension AppContainer {
                     await waveModel.playFromDevice(pick)
                 } else {
                     await waveModel.play(pick: pick)
+                }
+            } else if waveModel.isAbsent {
+                do {
+                    try await waveModel.playFromLibrary(startingWith: song.displayableSong)
+                } catch {
+                    Logger.widget.error("Widget pick failed: \(error.logText, privacy: .public)")
                 }
             } else {
                 await waveModel.play(song: song.displayableSong)
@@ -43,10 +49,8 @@ extension AppContainer {
     /// Мимо `waveModel.loadPicks`: неудача в фоне не должна менять экран и показывать тост.
     func refreshWidgetPicks() async {
         guard let serverKey = serverState.activeServer?.widgetPicksKey, waveModel.picksPhase != .loading else { return }
-        let server = serverService
-        let client = WaveClient(endpoint: { try await WaveEndpoint.live(server: server) })
         do {
-            let picks = try await client.picks(hour: Calendar.current.component(.hour, from: Date()))
+            let picks = try await waveModel.widgetPicks()
             await widgetSyncService.savePicks(picks.map(SharedPick.init(pick:)), serverKey: serverKey)
         } catch {
             Logger.widget.error("Widget picks refresh failed: \(WaveLog.describe(error), privacy: .public)")

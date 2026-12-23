@@ -51,13 +51,25 @@ final class WaveModel {
     private(set) var pendingVibeId: String?
     /// Выбранный вайб волны: ждём ответа — тот, что включается, иначе из state.
     var currentVibeId: String? { pendingVibeId ?? state?.vibe?.id }
-    /// Всё, что играет без сервера, пока подборка из телефона: из него очередь после тапа.
+    /// Всё, из чего собрана подборка из телефона или медиатеки: из него очередь после тапа.
     @ObservationIgnored private var deviceSongs: [WaveDeviceSong] = []
+    /// Серверы без волны (чужой Navidrome). Помнятся между запусками, чтобы экран не мигал.
+    private var absentServers: Set<String> = []
+    /// На активном сервере волны нет: подборка из медиатеки, обещаний волны на экранах нет.
+    /// Временный сбой (сеть, 5xx, 401) сюда не попадает.
+    var isAbsent: Bool { serverKey().map(absentServers.contains) ?? false }
+    /// Последняя проверка, есть ли волна на сервере. Тесты ждут её.
+    @ObservationIgnored private(set) var availabilityTask: Task<Void, Never>?
+    /// Очередь, которую поставил `playFromLibrary`: повторное «Включить волну» ставит её на паузу.
+    @ObservationIgnored private var libraryQueue: [String] = []
+    /// С какого сервера показана подборка из медиатеки.
+    @ObservationIgnored private var librarySongsServer: String?
     /// Вернулся через столько: подборка уже про другое время.
     nonisolated static let picksStaleAfter: TimeInterval = 30 * 60
     /// Где лежат id последней подборки сервера: без сервера её песни из телефона идут первыми.
     @ObservationIgnored private let picksStore: UserDefaults
     nonisolated static let lastPicksKey = "wave.lastPicks"
+    nonisolated static let absentServersKey = "wave.absentServers"
     nonisolated static let recentAsksKey = "wave.recentAsks"
     nonisolated static let recentAsksLimit = 5
 
@@ -155,6 +167,10 @@ final class WaveModel {
     @ObservationIgnored private let toast: ToastService?
     /// Отвечает ли Navidrome (ping через SwiftSonic), когда не отвечает волна.
     @ObservationIgnored private let libraryReachable: (@MainActor () async -> Bool)?
+    /// Активный сервер; читается наблюдаемо, смену сервера видят и экраны.
+    @ObservationIgnored private let serverKey: @MainActor () -> String?
+    /// Любимое, недавнее и случайное с Navidrome для подборки без волны.
+    @ObservationIgnored private let librarySongs: (@MainActor () async throws -> [WaveDeviceSong])?
     /// Автоповтор не чаще раза за столько секунд.
     @ObservationIgnored private let recoveryInterval: TimeInterval
     @ObservationIgnored private let now: () -> Date
@@ -260,6 +276,8 @@ final class WaveModel {
         toast = nil
         dislikeUndoWindow = .seconds(5)
         libraryReachable = nil
+        serverKey = { nil }
+        librarySongs = nil
         recoveryInterval = 0
         now = Date.init
         picksStore = .standard
@@ -272,6 +290,8 @@ final class WaveModel {
         toastService: ToastService,
         dislikeUndoWindow: Duration = .seconds(5),
         libraryReachable: (@MainActor () async -> Bool)? = nil,
+        serverKey: @escaping @MainActor () -> String? = { nil },
+        librarySongs: (@MainActor () async throws -> [WaveDeviceSong])? = nil,
         recoveryInterval: TimeInterval = 10,
         now: @escaping () -> Date = Date.init,
         picksStore: UserDefaults = .standard
@@ -282,10 +302,13 @@ final class WaveModel {
         self.toast = toastService
         self.dislikeUndoWindow = dislikeUndoWindow
         self.libraryReachable = libraryReachable
+        self.serverKey = serverKey
+        self.librarySongs = librarySongs
         self.recoveryInterval = recoveryInterval
         self.now = now
         self.picksStore = picksStore
         recentAsks = picksStore.stringArray(forKey: Self.recentAsksKey) ?? []
+        absentServers = Set(picksStore.stringArray(forKey: Self.absentServersKey) ?? [])
         // Постят с главного потока (FavoritesService через MainActor.run), object всегда nil.
         favoritesObserver = NotificationCenter.default.addObserver(
             forName: .cassetteFavoriteDidChange, object: nil, queue: nil
@@ -303,11 +326,68 @@ final class WaveModel {
         if let favoritesObserver { NotificationCenter.default.removeObserver(favoritesObserver) }
     }
 
+    // MARK: - Есть ли волна на сервере
+
+    /// Проверяет сервер при запуске и при каждой его смене. Звать, когда активный сервер уже известен.
+    func watchServer(after last: String? = nil) {
+        let key = serverKey()
+        withObservationTracking { _ = serverKey() } onChange: { [weak self] in
+            // Срабатывает внутри записи, до нового значения: читать на следующем ходу.
+            Task { @MainActor [weak self] in self?.watchServer(after: key) }
+        }
+        guard key != last else { return }
+        if last != nil { forgetWave() }
+        player?.state.isWaveAvailable = !isAbsent
+        if key != nil { checkAvailability() }
+    }
+
+    /// Признак ставит и снимает только ответ на /state: 404 на другом пути бывает у волны прежней версии.
+    @discardableResult
+    private func checkAvailability() -> Task<Void, Never> {
+        let task = Task { _ = try? await fetchState() }
+        availabilityTask = task
+        return task
+    }
+
+    private func fetchState() async throws -> WaveState {
+        guard let client else { throw WaveClientError.notConfigured }
+        let key = serverKey()
+        do {
+            let fresh = try await client.state()
+            if key == serverKey() { setAbsent(false, key) }
+            return fresh
+        } catch WaveClientError.absent {
+            if key == serverKey() { setAbsent(true, key) }
+            throw WaveClientError.absent
+        }
+    }
+
+    private func setAbsent(_ absent: Bool, _ key: String?) {
+        guard let key, absentServers.contains(key) != absent else { return }
+        if absent { absentServers.insert(key) } else { absentServers.remove(key) }
+        picksStore.set(absentServers.sorted(), forKey: Self.absentServersKey)
+        player?.state.isWaveAvailable = !absent
+        if absent { forgetWave() }
+    }
+
+    /// Курс, карта и вайбы другого сервера: показывать и играть их нельзя.
+    private func forgetWave() {
+        if isPlayingWave { leaveWave() }
+        epoch += 1
+        libraryProbeTask?.cancel()
+        state = nil
+        map = nil
+        hasFreshMap = false
+        vibes = []
+        prepareFailed = false
+        phase = .idle
+    }
+
     // MARK: - Actions
 
     /// «Включить волну»: грузит карту и state, начинает играть queue[0] через PlayerService.
     func start() async {
-        guard client != nil, phase != .loading else { return }
+        guard isAvailable, phase != .loading else { return }
         if phase == .ready, isPlayingWave { return }
         await load(continuePlaying: false)
     }
@@ -316,16 +396,17 @@ final class WaveModel {
     /// с чего начнётся волна. Ничего не играет; если за это время нажали «Включить», state не трогает.
     /// Сервер не ответил: prepareFailed, и следующий вызов (recover, снова открытый экран) дотянет недостающее.
     func prepare() async {
-        guard let client, phase == .idle, !isPreparing, state == nil || !hasFreshMap else { return }
+        guard let client, !isAbsent, phase == .idle, !isPreparing, state == nil || !hasFreshMap else { return }
         isPreparing = true
         defer { isPreparing = false }
         if map == nil { map = await client.cachedMap() }
         var failed = false
         if state == nil {
             do {
-                let fresh = try await client.state()
+                let fresh = try await fetchState()
                 if phase == .idle, state == nil { setState(fresh) }
             } catch {
+                if isAbsent { return }
                 Logger.wave.error("Wave prepare state failed: \(WaveLog.describe(error), privacy: .public)")
                 failed = true
             }
@@ -366,6 +447,7 @@ final class WaveModel {
         guard client != nil else { return }
         let failed: Bool
         switch phase {
+        case _ where isAbsent: failed = false
         case .failed: failed = true
         case .idle where prepareFailed: failed = false
         default: return
@@ -373,7 +455,9 @@ final class WaveModel {
         let time = now()
         if !force, let lastRecovery, time.timeIntervalSince(lastRecovery) < recoveryInterval { return }
         lastRecovery = time
-        if failed {
+        if isAbsent {
+            await checkAvailability().value
+        } else if failed {
             await load(continuePlaying: true, mayStartPlaying: false)
         } else {
             await prepare()
@@ -690,7 +774,7 @@ final class WaveModel {
     // MARK: - «Не в волну»
 
     /// Есть сервер волны: Настройки показывают раздел «Волна».
-    var isAvailable: Bool { client != nil }
+    var isAvailable: Bool { client != nil && !isAbsent }
 
     /// Свою песню («Ты добавил») из волны не убрать: волна её не ставила.
     func canHide(_ trackId: String) -> Bool {
@@ -853,6 +937,10 @@ final class WaveModel {
                    isAutoRetry: Bool = false) async {
         guard let client, picksPhase != .loading else { return }
         picksPhase = .loading
+        if isAbsent {
+            await loadLibraryPicks(device: device, keepsShown: keepsShown, isAutoRetry: isAutoRetry)
+            return
+        }
         let hour = Calendar.current.component(.hour, from: now())
         do {
             let fresh = try await client.picks(hour: hour)
@@ -864,6 +952,13 @@ final class WaveModel {
             picksPhase = picks.isEmpty ? .idle : .ready
         } catch {
             Logger.wave.error("Wave picks failed: \(WaveLog.describe(error), privacy: .public)")
+            if case WaveClientError.absent = error {
+                await checkAvailability().value
+                if isAbsent {
+                    await loadLibraryPicks(device: device, keepsShown: keepsShown, isAutoRetry: isAutoRetry)
+                    return
+                }
+            }
             let showsServerPicks = !picks.isEmpty && picksFallback == nil
             let fallback: WavePicksFallback = if case WaveClientError.unauthorized = error { .authFailed } else { .unreachable }
             if isAutoRetry, picksFallback != nil, !deviceSongs.isEmpty {
@@ -882,6 +977,105 @@ final class WaveModel {
         }
     }
 
+    /// Подборка без волны: любимое, недавнее и случайное с Navidrome. Он не ответил — то, что в телефоне.
+    private func loadLibraryPicks(device: (@MainActor () async -> [WaveDeviceSong])?, keepsShown: Bool,
+                                  isAutoRetry: Bool) async {
+        let key = serverKey()
+        let isShown = picksFallback == .library && librarySongsServer == key && !picks.isEmpty
+        if isAutoRetry, keepsShown, isShown {
+            picksPhase = .ready
+            return
+        }
+        do {
+            deviceSongs = try await librarySongs?() ?? []
+            librarySongsServer = key
+            showPicks(Self.libraryPicks(from: deviceSongs), fallback: .library)
+        } catch is CancellationError {
+            picksPhase = picks.isEmpty ? .idle : .ready
+        } catch {
+            Logger.wave.error("Library picks failed: \(WaveLog.describe(error), privacy: .public)")
+            if isShown, keepsShown {
+                picksPhase = .ready
+                toast?.showError("Сервер не ответил")
+                return
+            }
+            deviceSongs = await device?() ?? []
+            let fallback: WavePicksFallback = if case CassetteError.credentialsRejected = error { .authFailed } else { .unreachable }
+            showPicks(Self.libraryPicks(from: deviceSongs), fallback: fallback)
+        }
+    }
+
+    private static func libraryPicks(from songs: [WaveDeviceSong]) -> [WavePick] {
+        var rng = SystemRandomNumberGenerator()
+        return WaveDevicePicks.picks(from: songs, using: &rng)
+    }
+
+    /// Подборка для виджета: экран и `picks` не трогает, ошибка без тоста.
+    func widgetPicks() async throws -> [WavePick] {
+        guard let client else { return [] }
+        if !isAbsent {
+            do {
+                return try await client.picks(hour: Calendar.current.component(.hour, from: now()))
+            } catch WaveClientError.absent {
+                await checkAvailability().value
+                guard isAbsent else { throw WaveClientError.absent }
+            }
+        }
+        return Self.libraryPicks(from: try await librarySongs?() ?? [])
+    }
+
+    /// Свежая подборка медиатеки без экрана (виджет, «Включить волну» снаружи): сначала `song`, если она есть.
+    /// Медиатека не ответила: `song` играет одна. false: играть нечего.
+    @discardableResult
+    func playFromLibrary(startingWith song: DisplayableSong? = nil) async throws -> Bool {
+        let songs: [WaveDeviceSong]
+        do {
+            songs = try await librarySongs?() ?? []
+        } catch {
+            guard song != nil else { throw error }
+            songs = []
+        }
+        let shown = Self.libraryPicks(from: songs)
+        guard let player, let start = song ?? shown.first?.track.displayableSong else { return false }
+        if isPlayingWave { leaveWave() }
+        var rng = SystemRandomNumberGenerator()
+        let queue = WaveDevicePicks.queue(startingWith: start, then: shown.map(\.id), from: songs.map(\.song), using: &rng)
+        try await player.play(tracks: queue, startIndex: 0)
+        libraryQueue = queue.map(\.id)
+        return true
+    }
+
+    /// «Включить волну» снаружи приложения: играющую ставит на паузу и снимает с неё, без волны на сервере
+    /// включает подборку из медиатеки. Не вышло: ошибка со словами для человека.
+    func toggleFromOutside(isOnline: Bool) async throws {
+        guard let player, serverKey() != nil else { throw WaveIntentError.noServer }
+        if isPlayingWave || (!libraryQueue.isEmpty && player.state.queue.map(\.id) == libraryQueue) {
+            await player.togglePlayPause()
+            return
+        }
+        if !isAbsent {
+            await start()
+            if case .failed(let message) = phase {
+                switch message {
+                case Self.authFailedMessage: throw WaveIntentError.password
+                case Self.unavailableMessage: throw isOnline ? WaveIntentError.waveSilent : .offline
+                default: throw WaveIntentError.failed
+                }
+            }
+            guard isAbsent else { return }
+        }
+        let isStarted: Bool
+        do {
+            isStarted = try await playFromLibrary()
+        } catch CassetteError.credentialsRejected {
+            throw WaveIntentError.password
+        } catch {
+            Logger.wave.error("Library start failed: \(WaveLog.describe(error), privacy: .public)")
+            throw isOnline ? WaveIntentError.serverSilent : .offline
+        }
+        guard isStarted else { throw WaveIntentError.emptyLibrary }
+    }
+
     /// Подборка старше `picksStaleAfter`: при возврате в приложение нужна новая.
     var picksAreStale: Bool {
         guard let picksLoadedAt else { return false }
@@ -896,7 +1090,8 @@ final class WaveModel {
         picksPhase = .ready
     }
 
-    /// Тап по песне подборки из телефона: играет она, дальше остальное из телефона вперемешку.
+    /// Тап по песне подборки из телефона или медиатеки: играет она, дальше остальные из подборки, за ними
+    /// остальное из того же места вперемешку.
     /// Без курса и /seed, волне ничего не шлётся: у /event нет времени события, позже его не отправить.
     /// Тап по уже играющей: не перезапускает, на паузе снимает с паузы.
     func playFromDevice(_ pick: WavePick) async {
@@ -907,7 +1102,8 @@ final class WaveModel {
         }
         if isPlayingWave { leaveWave() }
         var rng = SystemRandomNumberGenerator()
-        let queue = WaveDevicePicks.queue(startingWith: start.song, from: deviceSongs.map(\.song), using: &rng)
+        let shown = picksFallback == .library ? picks.map(\.id) : []
+        let queue = WaveDevicePicks.queue(startingWith: start.song, then: shown, from: deviceSongs.map(\.song), using: &rng)
         do {
             try await player.play(tracks: queue, startIndex: 0)
         } catch {
@@ -919,6 +1115,10 @@ final class WaveModel {
     /// Тап по треку подборки: он играет сразу, волна идёт от него (POST /seed), хвост доезжает следом.
     func play(pick: WavePick) async {
         guard client != nil else { return }
+        if isAbsent {
+            await playAlone(pick.track.displayableSong)
+            return
+        }
         commitPendingDislike()
         epoch += 1
         hiddenIds.remove(pick.id)
@@ -939,9 +1139,19 @@ final class WaveModel {
         }
     }
 
+    /// Волны на сервере нет: песня просто играет.
+    private func playAlone(_ song: DisplayableSong) async {
+        do {
+            try await player?.play(tracks: [song], startIndex: 0)
+        } catch {
+            Logger.wave.error("Song play without wave failed: \(WaveLog.describe(error), privacy: .public)")
+            toast?.showError("Не удалось включить песню")
+        }
+    }
+
     /// Вайбы заново: после дизлайков заглушённый стиль пропадает. Ошибка не мешает подборке: ряд остаётся прежним.
     func loadVibes() async {
-        guard let client else { return }
+        guard let client, !isAbsent else { return }
         do {
             vibes = try await client.vibes().vibes
             vibesFailed = false
@@ -980,7 +1190,7 @@ final class WaveModel {
     /// Очередь кончилась (MEX-02): волна идёт дальше от её последней песни. Плеер молчит в `.loading` и ждёт
     /// ответа; пауза, другая песня или добавленная в очередь за это время значат, что волна уже не нужна.
     func continueAfterQueue(from song: DisplayableSong) async -> WaveAfterQueue {
-        guard let client, let player, !isPlayingWave else { return .unavailable }
+        guard let client, let player, !isPlayingWave, !isAbsent else { return .unavailable }
         let ended = player.state.queue
         let index = player.state.currentIndex
         commitPendingDislike()
@@ -1013,7 +1223,8 @@ final class WaveModel {
             if !isPlayingWave { heardBefore = [] }
             let isWaiting = player.state.playbackState == .loading && startEpoch == epoch
             switch error as? WaveClientError {
-            case .notConfigured, .server(status: 404): break   // на сервере нет волны
+            case .notConfigured: break
+            case .absent: checkAvailability()
             case .badRequest: if isWaiting { toast?.show("Волна пока не знает эту песню", style: .info) }
             case .some: if isWaiting { toast?.showError("Волна не отвечает") }
             case nil: toast?.showError("Не удалось включить песню")
@@ -1048,7 +1259,7 @@ final class WaveModel {
         let mapTask = Task { try await client.map() }
 
         do {
-            let fresh = try await client.state()
+            let fresh = try await fetchState()
             // Ушли из волны, пока ждали: играть уже нечего, но и в loading не висим.
             guard loadEpoch == epoch else {
                 if phase == .loading { phase = state == nil ? .idle : .ready }
@@ -1069,6 +1280,11 @@ final class WaveModel {
         } catch is CancellationError {
             // Включили другое: волна ждёт следующего нажатия, это не сбой.
             if loadEpoch == epoch || phase == .loading { phase = state == nil ? .idle : .ready }
+        } catch where isAbsent {
+            // Волны на сервере нет: экран уже показывает, что работает без неё.
+            mapTask.cancel()
+            phase = .idle
+            return
         } catch {
             Logger.wave.error("Wave start failed: \(WaveLog.describe(error), privacy: .public)")
             if loadEpoch == epoch {
@@ -1233,6 +1449,14 @@ final class WaveModel {
         if case WaveClientError.unauthorized = error {
             fail(Self.authFailedMessage)
             return
+        }
+        if case WaveClientError.absent = error {
+            checkAvailability()
+            if state == nil {
+                if isPlayingWave { leaveWave() }
+                phase = .idle
+                return
+            }
         }
         if alone, state == nil {
             leaveWave()

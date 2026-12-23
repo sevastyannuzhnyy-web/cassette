@@ -42,6 +42,11 @@ final class PlayerState {
     /// After the last song of a queue the wave goes on from it (MEX-02). The listener's own choice.
     var continuesWithWave: Bool = PlayerState.savedContinuesWithWave
 
+    /// На активном сервере есть волна: без неё «Потом волна» никто не обещает. Ставит WaveModel.
+    var isWaveAvailable = true
+    /// Кончится очередь — пойдёт волна.
+    var waveGoesNext: Bool { continuesWithWave && isWaveAvailable }
+
     static var savedContinuesWithWave: Bool {
         get { UserDefaults.standard.object(forKey: "cassette.player.waveAfterQueue") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "cassette.player.waveAfterQueue") }
