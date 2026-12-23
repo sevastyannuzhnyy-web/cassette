@@ -18,7 +18,7 @@ struct FavoritesKeepToggle: View {
             set: { on in on ? keeper.enable() : askToTurnOff() }
         )) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Держать Любимое в телефоне")
+                Text(verbatim: FavoritesKeep.toggleTitle)
                 if !caption.isEmpty {
                     Text(caption)
                         .font(.cassetteCaption)
@@ -94,5 +94,16 @@ struct FavoritesKeepProgressRow: View {
             }
             .padding(.vertical, CassetteSpacing.xs)
         }
+    }
+}
+
+extension FavoritesKeep {
+    /// Название переключателя: на маке и iPad «в телефоне» звучит чужим.
+    @MainActor static var toggleTitle: String {
+        #if os(macOS)
+        "Держать Любимое на Маке"
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad ? "Держать Любимое на iPad" : "Держать Любимое в телефоне"
+        #endif
     }
 }

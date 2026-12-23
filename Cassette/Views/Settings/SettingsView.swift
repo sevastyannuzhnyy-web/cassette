@@ -473,7 +473,7 @@ struct DownloadsSectionView: View {
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     if container?.favoritesKeeper.isEnabled == true {
-                        Text("Без интернета эти песни играть не будут. На сервере всё останется. Любимое скачается снова: включено «Держать Любимое в телефоне».")
+                        Text("Без интернета эти песни играть не будут. На сервере всё останется. Любимое скачается снова: включено «\(FavoritesKeep.toggleTitle)».")
                     } else {
                         Text("Без интернета эти песни играть не будут. На сервере всё останется.")
                     }

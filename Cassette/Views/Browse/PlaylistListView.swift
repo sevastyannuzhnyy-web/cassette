@@ -277,6 +277,12 @@ struct OnlinePlaylistRow: View {
                 Text(PlaylistDisplayName.of(playlist.name))
                     .font(.cassetteCellTitle)
                     .cassetteTitleLines()
+                if let owner = playlist.foreignOwner(for: container?.serverState.activeServer?.username) {
+                    Text(verbatim: owner)
+                        .font(.cassetteCaption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
         }

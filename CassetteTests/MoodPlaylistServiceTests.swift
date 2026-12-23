@@ -332,6 +332,8 @@ struct MoodPlaylistServiceTests {
             Playlist.self, from: Data(#"{"id":"1","name":"Moozig · Night","songCount":0,"duration":0\#(owner)}"#.utf8)
         )
         #expect(playlist.isOwned(by: "seva") == isOwn)
+        #expect(playlist.foreignOwner(for: "seva") == (isOwn ? nil : "wavetest"))
+        #expect(playlist.foreignOwner(for: nil) == nil)
     }
 
     @Test("no AudioMuse configured means the feature is simply absent")

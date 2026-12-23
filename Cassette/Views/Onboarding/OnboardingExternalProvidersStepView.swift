@@ -170,7 +170,7 @@ struct OnboardingExternalProvidersStepView: View {
         .padding(.horizontal, CassetteSpacing.xxxl)
         .padding(.top, CassetteSpacing.l)
         .padding(.bottom, CassetteSpacing.xxl)
-        .background(.regularMaterial)
+        .background(CassetteColors.backgroundPrimary)
     }
 }
 

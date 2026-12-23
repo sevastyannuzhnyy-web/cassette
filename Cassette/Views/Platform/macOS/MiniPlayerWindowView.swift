@@ -30,7 +30,7 @@ struct MiniPlayerWindowView: View {
                 artwork
                 VStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(currentTrack?.title ?? "No track playing")
+                        Text(currentTrack?.title ?? "Ничего не играет")
                             .font(.system(size: 12, weight: .semibold))
                             .lineLimit(1)
                             .foregroundStyle(noTrack ? .secondary : .primary)

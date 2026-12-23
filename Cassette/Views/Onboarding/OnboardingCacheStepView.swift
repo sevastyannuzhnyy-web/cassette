@@ -74,7 +74,9 @@ struct OnboardingCacheStepView: View {
         VStack(spacing: CassetteSpacing.l) {
             maxTracksCard(settings: settings)
             formatPills(settings: settings)
+            #if os(iOS)
             cellularToggle(settings: settings)
+            #endif
         }
     }
 
@@ -207,7 +209,7 @@ struct OnboardingCacheStepView: View {
         .padding(.horizontal, CassetteSpacing.xxxl)
         .padding(.top, CassetteSpacing.l)
         .padding(.bottom, CassetteSpacing.xxl)
-        .background(.regularMaterial)
+        .background(CassetteColors.backgroundPrimary)
     }
 
     // MARK: - Helpers

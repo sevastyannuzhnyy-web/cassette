@@ -187,10 +187,17 @@ private struct AddToPlaylistRow: View {
     let playlist: Playlist
     let vm: AddToPlaylistViewModel
 
+    @Environment(\.appContainer) private var container
     @Environment(ArtworkImageCache.self) private var artworkImageCache
     @State private var coverImage: PlatformImage?
 
     private var isAdding: Bool { vm.addingToPlaylistIds.contains(playlist.id) }
+
+    private var caption: String {
+        let count = String(localized: "\(playlist.songCount) tracks")
+        guard let owner = playlist.foreignOwner(for: container?.serverState.activeServer?.username) else { return count }
+        return "\(owner) · \(count)"
+    }
 
     var body: some View {
         HStack(spacing: CassetteSpacing.m) {
@@ -200,7 +207,7 @@ private struct AddToPlaylistRow: View {
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
                     .cassetteTitleLines()
-                Text("\(playlist.songCount) tracks")
+                Text(verbatim: caption)
                     .font(.cassetteCaption)
                     .foregroundStyle(.secondary)
             }

@@ -63,7 +63,7 @@ enum DownloadedAlbumMerger {
                 id: albumId,
                 albumId: albumId,
                 serverId: first.serverId,
-                name: first.album ?? "Unknown Album",
+                name: first.album ?? "Без альбома",
                 artist: first.artist,
                 coverArtId: first.coverArtId,
                 downloadedTracksCount: group.count,

@@ -748,8 +748,8 @@ struct FullPlayerExpandedView: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .onAppear { proxy.scrollTo("current", anchor: .top) }
-                .onChange(of: currentIndex) { proxy.scrollTo("current", anchor: .top) }
+                .onAppear { proxy.scrollToCurrent(after: container?.playerState.played ?? []) }
+                .onChange(of: currentIndex) { proxy.scrollToCurrent(after: container?.playerState.played ?? []) }
             }
         }
     }

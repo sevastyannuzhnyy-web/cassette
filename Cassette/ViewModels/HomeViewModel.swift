@@ -48,8 +48,8 @@ final class HomeViewModel {
     func loadLibraryArtwork() async {
         async let starred = try? libraryService.getStarred2()
         async let playlists = try? libraryService.playlists()
-        if let artistId = (mostPlayed + recentlyPlayed + recentAlbums).lazy.compactMap(\.artistId).first {
-            topArtistCoverArtId = (try? await libraryService.artist(id: artistId))?.coverArt
+        topArtistCoverArtId = await Self.artistCover(among: (mostPlayed + recentlyPlayed + recentAlbums).compactMap(\.artistId)) { [libraryService] id in
+            (try? await libraryService.artist(id: id))?.coverArt
         }
         if let starred = await starred {
             let albums = (starred.album ?? []).map { (date: $0.starred, cover: $0.coverArt ?? $0.id) }
@@ -60,5 +60,16 @@ final class HomeViewModel {
         // Первый по порядку сервера, как наверху раздела. «Последний изменённый» почти всегда
         // оказывался авто-плейлистом настроения с абстрактным градиентом вместо обложек.
         firstPlaylist = await playlists?.first
+    }
+
+    /// Фото первого из самых слушаемых, у кого оно есть. Нет ни у кого → сам исполнитель: плитка
+    /// покажет силуэт, а не пустой круг.
+    static func artistCover(among artistIds: [String], cover: (String) async -> String?) async -> String? {
+        var seen = Set<String>()
+        let candidates = artistIds.filter { seen.insert($0).inserted }.prefix(4)
+        for id in candidates {
+            if let cover = await cover(id) { return cover }
+        }
+        return candidates.first
     }
 }

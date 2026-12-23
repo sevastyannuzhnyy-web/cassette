@@ -36,7 +36,7 @@ struct BottomPlayerBar: View {
     private var hasContent: Bool { currentTrack != nil || playerState?.currentRadio != nil }
     private var displayTitle: String {
         if let radio = playerState?.currentRadio { return radio.name }
-        return currentTrack?.title ?? "No track playing"
+        return currentTrack?.title ?? "Ничего не играет"
     }
     private var displayCoverArtId: String? {
         if let radio = playerState?.currentRadio { return radio.coverArt ?? radio.id }

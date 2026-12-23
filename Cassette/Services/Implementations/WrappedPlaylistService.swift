@@ -32,6 +32,13 @@ extension Playlist {
         guard let owner else { return true }
         return owner.caseInsensitiveCompare(username) == .orderedSame
     }
+
+    /// Владелец чужого плейлиста; у своего nil. Админу сервер отдаёт плейлисты всех, и одноимённые
+    /// («Волна» у каждого в семье) без владельца в списке не различить.
+    nonisolated func foreignOwner(for username: String?) -> String? {
+        guard let username, let owner, !owner.isEmpty, !isOwned(by: username) else { return nil }
+        return owner
+    }
 }
 
 // MARK: - WrappedYearlyPlaylist

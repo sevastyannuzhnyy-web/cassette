@@ -56,6 +56,8 @@ struct RootViewMacOS: View {
                 .frame(width: 0, height: 0)
 
             contentArea
+                // Узкий раздел (список, пустой экран) не должен сжимать к середине всю стопку с рейкой.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.leading, contentLeading)
                 .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { toolbarHeight = $0 }
 
@@ -94,6 +96,7 @@ struct RootViewMacOS: View {
 
     private var contentArea: some View {
         detailContent
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Content margins rather than a safeAreaInset: an inset shrinks the scroll
             // view, leaving a strip that belongs to no scroll view and answers neither
             // click nor scroll wheel. Margins keep the scroll view full height and inset

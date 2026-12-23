@@ -311,6 +311,7 @@ struct ArtistDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!isOnline || albums.isEmpty || isGeneratingMix)
+                .accessibilityLabel("Instant Mix")
 
                 // Big white round Play (= shuffle) — just the play glyph.
                 Button {

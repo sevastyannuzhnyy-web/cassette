@@ -7,6 +7,7 @@ import SwiftUI
 
 struct ServerFormView: View {
     @Bindable var viewModel: OnboardingViewModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Form {
@@ -52,10 +53,18 @@ struct ServerFormView: View {
                 .disabled(viewModel.isLoading || !viewModel.canSubmit)
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("Add Server")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        #else
+        .frame(width: 460, height: 440)
         #endif
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+        }
     }
 
     // MARK: - Error / warning helpers

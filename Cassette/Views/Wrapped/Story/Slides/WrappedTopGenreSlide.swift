@@ -36,7 +36,7 @@ struct WrappedTopGenreSlide: View {
 
                 Spacer(minLength: CassetteSpacing.l)
 
-                Text(data.dominantGenre ?? "Mixed")
+                Text(data.dominantGenre ?? "Разное")
                     .font(.system(size: 64, weight: .black, design: .rounded))
                     .kerning(-1.5)
                     .foregroundStyle(.white)

@@ -30,6 +30,12 @@ struct PlaylistGridCell: View {
         _downloadedMatches = Query(filter: #Predicate<DownloadedPlaylist> { $0.playlistId == pid })
     }
 
+    private var caption: String {
+        let count = String(localized: "\(playlist.songCount) tracks")
+        guard let owner = playlist.foreignOwner(for: container?.serverState.activeServer?.username) else { return count }
+        return "\(owner) · \(count)"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
             GeometryReader { geo in
@@ -48,7 +54,7 @@ struct PlaylistGridCell: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text("\(playlist.songCount) tracks")
+            Text(verbatim: caption)
                 .font(.cassetteCaption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

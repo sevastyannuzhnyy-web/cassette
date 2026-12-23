@@ -192,7 +192,7 @@ actor ListenBrainzService {
             throw error
         }
         guard result.isValid else {
-            scrobblingValidationStatus = .invalid(reason: "Token is not valid for this server.")
+            scrobblingValidationStatus = .invalid(reason: "Токен не подходит этому серверу.")
             throw ListenBrainzError.unauthorized
         }
         try await keychain.store(token, forKey: Self.scrobblingTokenKeychainKey)
