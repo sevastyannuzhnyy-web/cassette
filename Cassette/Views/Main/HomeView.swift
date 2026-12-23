@@ -436,14 +436,14 @@ private struct HomePinnedCard: View {
                 Text(item.displayName)
                     .font(.cassetteCaption)
                     .fontWeight(.semibold)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !item.displaySubtitle.isEmpty {
                     Text(item.displaySubtitle)
                         .font(.cassetteCaption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .cassetteSubtitleLines()
                 }
             }
         }
@@ -659,14 +659,14 @@ private struct HomeDownloadedItemCard: View {
                 Text(item.name)
                     .font(.cassetteCaption)
                     .fontWeight(.semibold)
-                    .lineLimit(2)
+                    .cassetteTitleLines(2)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !item.subtitle.isEmpty {
                     Text(item.subtitle)
                         .font(.cassetteCaption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .cassetteSubtitleLines()
                 }
             }
         }
@@ -749,14 +749,14 @@ private struct HomeAlbumCell: View {
             Text(album.name)
                 .font(.cassetteCaption)
                 .fontWeight(.semibold)
-                .lineLimit(2)
+                .cassetteTitleLines(2)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let artist = album.artist {
                 Text(artist)
                     .font(.cassetteCaption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .cassetteSubtitleLines()
             }
         }
         .task(id: album.id) {

@@ -208,7 +208,7 @@ struct EditPlaylistSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.title).font(.cassetteCellTitle).cassetteTitleLines()
                 if let artist = song.artist {
-                    Text(artist).font(.cassetteCellSubtitle).foregroundStyle(.secondary).lineLimit(1)
+                    Text(artist).font(.cassetteCellSubtitle).foregroundStyle(.secondary).cassetteSubtitleLines()
                 }
             }
         }

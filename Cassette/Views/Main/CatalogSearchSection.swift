@@ -104,7 +104,7 @@ private struct CatalogTrackRow: View {
                 Text(subtitle)
                     .font(.cassetteCaption)
                     .foregroundStyle(row == .failed ? Color.red : Color.secondary)
-                    .lineLimit(1)
+                    .cassetteSubtitleLines()
             }
             .accessibilityElement(children: .combine)
             .accessibilityValue(Text(verbatim: spokenState))

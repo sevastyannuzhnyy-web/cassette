@@ -13,6 +13,9 @@ struct FreshReleasesCard: View {
     /// macOS only — tapped release to present in a sheet.
     var onTap: ((AlbumRecommendation) -> Void)? = nil
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var cardWidth: CGFloat { CassetteLayout.carouselCard(typeSize) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
             HStack {
@@ -32,14 +35,14 @@ struct FreshReleasesCard: View {
                 skeletonScroll
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: CassetteSpacing.s) {
+                    CarouselStack {
                         ForEach(Array(releases.enumerated()), id: \.offset) { _, release in
                             #if os(iOS)
                             FreshReleaseAlbumCell(release: release)
-                            .frame(width: 140)
+                            .frame(width: cardWidth)
                             #else
                             FreshReleaseAlbumCell(release: release, onTap: { onTap?(release) })
-                                .frame(width: 140)
+                                .frame(width: cardWidth)
                             #endif
                         }
                         seeAllCell
@@ -72,9 +75,9 @@ struct FreshReleasesCard: View {
                 Text("Past 90 days")
                     .font(.cassetteCaption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .cassetteSubtitleLines()
             }
-            .frame(width: 140)
+            .frame(width: cardWidth)
         }
         .buttonStyle(.plain)
     }
@@ -84,12 +87,12 @@ struct FreshReleasesCard: View {
             LazyHStack(spacing: CassetteSpacing.s) {
                 ForEach(0..<6, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
-                        SkeletonBlock(width: 140, height: 140, cornerRadius: CassetteCornerRadius.standard)
+                        SkeletonBlock(width: cardWidth, height: cardWidth, cornerRadius: CassetteCornerRadius.standard)
                         skeletonLine(.cassetteCellTitle, width: 110, height: 12)
                         skeletonLine(.cassetteCaption, width: 80, height: 10)
                         skeletonLine(.cassetteCaption2, width: 60, height: 8)
                     }
-                    .frame(width: 140)
+                    .frame(width: cardWidth)
                 }
             }
             .padding(.horizontal, CassetteLayout.discoverEdge)
@@ -146,18 +149,18 @@ struct FreshReleaseAlbumCell: View {
 
             Text(release.title)
                 .font(.cassetteCellTitle)
-                .lineLimit(1)
+                .cassetteTitleLines()
 
             Text(release.artistName)
                 .font(.cassetteCaption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .cassetteSubtitleLines()
 
             if let date = release.releaseDate {
                 Text(Self.relativeFormatter.localizedString(for: date, relativeTo: Date()))
                     .font(.cassetteCaption2)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .cassetteSubtitleLines()
             }
         }
     }

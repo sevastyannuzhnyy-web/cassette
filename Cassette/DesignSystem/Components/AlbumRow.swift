@@ -57,7 +57,7 @@ struct AlbumRow: View {
                 Text(verbatim: line)
                     .font(.cassetteCellSubtitle)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .cassetteSubtitleLines()
             }
         }
     }

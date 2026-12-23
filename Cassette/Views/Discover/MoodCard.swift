@@ -15,7 +15,8 @@ struct MoodCard: View {
     let mood: Mood
     let playlistId: String
 
-    private let cardSize: CGFloat = 140
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var cardSize: CGFloat { CassetteLayout.carouselCard(typeSize) }
 
     var body: some View {
         NavigationLink {
@@ -26,7 +27,7 @@ struct MoodCard: View {
                 Text(String(localized: mood.title))
                     .font(.cassetteCaption)
                     .fontWeight(.semibold)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                     .truncationMode(.tail)
             }
             .frame(width: cardSize, alignment: .leading)

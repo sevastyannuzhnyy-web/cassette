@@ -403,7 +403,7 @@ struct DownloadsSectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(album.name)
                                     .font(.subheadline)
-                                    .lineLimit(1)
+                                    .cassetteTitleLines()
                                 if let total = album.totalTracksCount {
                                     Text("\(album.downloadedTracksCount)/\(total) tracks")
                                         .font(.caption)
@@ -435,7 +435,7 @@ struct DownloadsSectionView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(PlaylistDisplayName.of(playlist.name))
                                     .font(.subheadline)
-                                    .lineLimit(1)
+                                    .cassetteTitleLines()
                                 Text("\(playlist.tracksCount)/\(playlist.totalTracksCount) tracks")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)

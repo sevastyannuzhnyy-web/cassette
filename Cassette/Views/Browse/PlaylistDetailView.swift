@@ -800,12 +800,12 @@ struct PlaylistDetailView: View {
                 Text(song.title)
                     .font(.cassetteCellTitle)
                     .foregroundStyle(headerTextColor)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 if let artist = song.artist {
                     Text(artist)
                         .font(.cassetteCellSubtitle)
                         .foregroundStyle(headerSecondaryColor)
-                        .lineLimit(1)
+                        .cassetteSubtitleLines()
                 }
             }
         }

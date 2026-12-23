@@ -140,7 +140,7 @@ private struct DownloadedContent: View {
                                             Text(artist)
                                                 .font(.cassetteCellSubtitle)
                                                 .foregroundStyle(.secondary)
-                                                .lineLimit(1)
+                                                .cassetteSubtitleLines()
                                         }
                                     }
                                     Spacer(minLength: 0)
@@ -200,7 +200,7 @@ private struct DownloadedContent: View {
                                             Text(artist)
                                                 .font(.cassetteCellSubtitle)
                                                 .foregroundStyle(.secondary)
-                                                .lineLimit(1)
+                                                .cassetteSubtitleLines()
                                         }
                                     }
                                     Spacer(minLength: 0)

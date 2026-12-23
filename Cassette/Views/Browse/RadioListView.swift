@@ -94,7 +94,7 @@ private struct RadioStationRow: View {
                 Text(station.name)
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .cassetteTitleLines()
                 if let homePageUrl = station.homePageUrl, !homePageUrl.isEmpty {
                     Text(homePageUrl)
                         .font(.cassetteCaption)

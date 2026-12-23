@@ -281,7 +281,7 @@ struct OnlinePlaylistRow: View {
                     Text(verbatim: owner)
                         .font(.cassetteCaption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .cassetteSubtitleLines()
                 }
             }
             Spacer(minLength: 0)
@@ -362,7 +362,7 @@ private struct BestOfGridCell: View {
 
             Text("The best of \(bestOf.artistName)")
                 .font(.cassetteCellTitle)
-                .lineLimit(1)
+                .cassetteTitleLines()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

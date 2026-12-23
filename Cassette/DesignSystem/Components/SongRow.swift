@@ -121,7 +121,7 @@ struct SongRow: View {
                         .font(.cassetteCaption)
                         .foregroundStyle(secondaryColor)
                         #endif
-                        .lineLimit(1)
+                        .cassetteSubtitleLines()
                 }
             }
 
@@ -146,6 +146,8 @@ struct SongRow: View {
                         #else
                         .font(.cassetteCaption)
                         .foregroundStyle(tertiaryColor)
+                        // Время растёт меньше названия: ширина строки нужнее ему.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         #endif
                         .monospacedDigit()
                 }

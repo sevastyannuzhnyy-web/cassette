@@ -88,15 +88,30 @@ extension Font {
 
 // MARK: - List titles
 
-private struct CassetteTitleLines: ViewModifier {
+private struct CassetteTextLines: ViewModifier {
+    let regular: Int
+    let accessibility: Int
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
-        content.lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+        if typeSize.isAccessibilitySize {
+            // Names carry no language of their own, so a long word broke mid-syllable without a hyphen.
+            content.lineLimit(accessibility).typesettingLanguage(Locale.current.language)
+        } else {
+            content.lineLimit(regular)
+        }
     }
 }
 
 extension View {
-    /// Title of a list row: one line, two at accessibility sizes, where one line cuts names to a few letters.
-    func cassetteTitleLines() -> some View { modifier(CassetteTitleLines()) }
+    /// Title of a list row or card: one line (or `regular`), six at accessibility sizes, where
+    /// fewer cut names to a couple of words.
+    func cassetteTitleLines(_ regular: Int = 1) -> some View {
+        modifier(CassetteTextLines(regular: regular, accessibility: 6))
+    }
+
+    /// The line under a title (artist, owner, date): one line, four at accessibility sizes.
+    func cassetteSubtitleLines() -> some View {
+        modifier(CassetteTextLines(regular: 1, accessibility: 4))
+    }
 }

@@ -116,7 +116,7 @@ struct DiscoverView: View {
                     .padding(.horizontal, CassetteLayout.discoverEdge)
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: CassetteSpacing.s) {
+                    CarouselStack {
                         ForEach(availableMoods, id: \.mood) { entry in
                             MoodCard(mood: entry.mood, playlistId: entry.playlistId)
                         }
@@ -378,7 +378,7 @@ struct DiscoverView: View {
 
     private func horizontalAlbumScroll(albums: [AlbumID3]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: CassetteSpacing.s) {
+            CarouselStack {
                 ForEach(albums, id: \.id) { album in
                     NavigationLink {
                         #if os(macOS)

@@ -162,16 +162,16 @@ struct AllFreshReleasesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(release.title)
                         .font(.cassetteCellTitle)
-                        .lineLimit(1)
+                        .cassetteTitleLines()
                     Text(release.artistName)
                         .font(.cassetteCaption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .cassetteSubtitleLines()
                     if let date = release.releaseDate {
                         Text(Self.relativeFormatter.localizedString(for: date, relativeTo: Date()))
                             .font(.cassetteCaption2)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .cassetteSubtitleLines()
                     }
                 }
 

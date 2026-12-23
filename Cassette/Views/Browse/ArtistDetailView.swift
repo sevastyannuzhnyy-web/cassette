@@ -38,7 +38,11 @@ struct ArtistDetailView: View {
     @State private var heroCollapsedContentHeight: CGFloat = 336
     @State private var bioExpanded = false
     /// Title and year under a 160pt cover; grows with the text so two rows never overlap.
-    @ScaledMetric private var albumCaptionHeight: CGFloat = 36
+    @ScaledMetric private var captionLines: CGFloat = 36
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Three title lines instead of one at accessibility sizes, in both the caption and its row.
+    private var albumTitleLines: Int { typeSize.isAccessibilitySize ? 3 : 1 }
+    private var albumCaptionHeight: CGFloat { typeSize.isAccessibilitySize ? captionLines * 2.2 : captionLines }
     /// Shows a spinner in place of the Instant Mix button while a mix is being generated (anti-spam).
     @State private var isGeneratingMix = false
     /// The artist photo full-frame, grown out of the hero by the app's zoom transition.
@@ -633,7 +637,8 @@ struct ArtistDetailView: View {
                 Text(album.name)
                     .font(.cassetteCellTitle)
                     .foregroundStyle(headerTextColor)
-                    .lineLimit(1)
+                    .lineLimit(albumTitleLines)
+                    .typesettingLanguage(Locale.current.language)
                 if let year = album.year {
                     Text(verbatim: "\(year)")
                         .font(.cassetteCaption)

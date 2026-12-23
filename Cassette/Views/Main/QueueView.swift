@@ -294,7 +294,7 @@ private struct QueueRow: View {
                     Text(detail)
                         .font(.cassetteCaption)
                         .foregroundStyle(secondaryContentColor)
-                        .lineLimit(1)
+                        .cassetteSubtitleLines()
                 }
             }
 

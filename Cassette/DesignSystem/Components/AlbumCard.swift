@@ -7,13 +7,14 @@ import SwiftUI
 import SwiftSonic
 
 /// Compact album card for horizontal-scroll discover surfaces.
-/// Displays cover art, album name, and artist at a fixed 140pt width.
+/// Displays cover art, album name, and artist at a fixed width.
 struct AlbumCard: View {
     let album: AlbumID3
 
     @Environment(\.appContainer) private var container
 
-    private let cardSize: CGFloat = 140
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var cardSize: CGFloat { CassetteLayout.carouselCard(typeSize) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
@@ -21,13 +22,13 @@ struct AlbumCard: View {
             Text(album.name)
                 .font(.cassetteCaption)
                 .fontWeight(.semibold)
-                .lineLimit(1)
+                .cassetteTitleLines()
                 .truncationMode(.tail)
             if let artist = album.artist {
                 Text(artist)
                     .font(.cassetteCaption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .cassetteSubtitleLines()
             }
         }
         .frame(width: cardSize)

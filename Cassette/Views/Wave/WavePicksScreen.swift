@@ -347,7 +347,7 @@ private struct WavePicksWired: View {
                     Text(verbatim: WavePicksText.clean(pick.track.title))
                         .font(.body.weight(.semibold))
                         .foregroundStyle(isCurrent ? CassetteColors.accent : .primary)
-                        .lineLimit(isLargeType ? 3 : 2)
+                        .cassetteTitleLines(2)
                     pickSubtitle(pick)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -401,7 +401,7 @@ private struct WavePicksWired: View {
                     .accessibilityHidden(true)
             }
             Text(verbatim: pick.track.artist)
-                .lineLimit(isLargeType ? 2 : 1)
+                .cassetteSubtitleLines()
         }
         if isLargeType {
             VStack(alignment: .leading, spacing: 2) {

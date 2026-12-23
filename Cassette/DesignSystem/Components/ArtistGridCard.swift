@@ -34,7 +34,7 @@ struct ArtistGridCard: View {
 
             Text(artist.name)
                 .font(.cassetteCellTitle)
-                .lineLimit(1)
+                .cassetteTitleLines()
                 .multilineTextAlignment(.center)
 
             if showAlbumCount, let count = artist.albumCount {

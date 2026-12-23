@@ -11,6 +11,9 @@ struct RadioCard: View {
     let station: InternetRadioStation
 
     @Environment(\.appContainer) private var container
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var width: CGFloat { CassetteLayout.carouselCard(typeSize) }
+    private var height: CGFloat { width + 20 }
 
     var body: some View {
         Button {
@@ -20,7 +23,7 @@ struct RadioCard: View {
                 cardBackground
                 bottomOverlay
             }
-            .frame(width: 140, height: 160)
+            .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.large, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -32,9 +35,9 @@ struct RadioCard: View {
         if let coverArt = station.coverArt, !coverArt.isEmpty {
             ZStack {
                 Color.black
-                CoverArtCard(id: coverArt, size: 160)
+                CoverArtCard(id: coverArt, size: height)
             }
-            .frame(width: 140, height: 160)
+            .frame(width: width, height: height)
             .clipped()
         } else {
             LinearGradient(
@@ -55,9 +58,9 @@ struct RadioCard: View {
 
     private var bottomOverlay: some View {
         Text(station.name)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.cassetteWaveLabel)
             .foregroundStyle(.white)
-            .lineLimit(2)
+            .cassetteTitleLines(2)
             .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CassetteSpacing.s)

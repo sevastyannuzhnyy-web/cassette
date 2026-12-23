@@ -13,6 +13,7 @@ import OSLog
 /// A–Z jump bar when sorted by title.
 struct SongsListView: View {
     @Environment(\.appContainer) private var container
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var viewModel: SongsListViewModel?
     /// Persisted sort — Title by default, plus Artist / Recently Added / Release Date.
     @AppStorage("cassette.songSort") private var songSort: SongSort = .title
@@ -140,7 +141,10 @@ struct SongsListView: View {
     /// Download-all keeps its icon-only button at the end, in the same accent tint.
     @ViewBuilder
     private func playShuffleHeader(_ vm: SongsListViewModel, _ songs: [DisplayableSong]) -> some View {
-        HStack(spacing: CassetteSpacing.m) {
+        // At accessibility sizes three buttons in a row left «Сл…» and «Пе…»: they stack instead.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CassetteSpacing.m)) : AnyLayout(HStackLayout(spacing: CassetteSpacing.m))
+        layout {
             Button {
                 HapticFeedback.medium.trigger()
                 Task {

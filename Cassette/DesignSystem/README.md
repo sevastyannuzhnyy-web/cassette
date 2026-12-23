@@ -95,7 +95,7 @@ All font styles are `Font` extensions defined in `CassetteTypography.swift`. Use
 | `.cassetteCaption` | `.caption` | Metadata (year, track count, duration) |
 | `.cassetteCaption2` | `.caption2` | Smallest text (footnotes, timestamps) |
 
-Titles in list rows take `.cassetteTitleLines()` instead of `.lineLimit(1)`: two lines at accessibility text sizes, where one line cuts names to a few letters.
+Titles in list rows and cards take `.cassetteTitleLines()` instead of `.lineLimit(1)`, the line under them `.cassetteSubtitleLines()`: six and four lines at accessibility text sizes, where one line cuts names to a few letters. Carousels take `CassetteLayout.carouselCard(_:)` for the card width and `CarouselStack` for the row.
 
 ## Cover-tinted screens
 

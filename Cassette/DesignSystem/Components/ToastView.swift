@@ -44,7 +44,7 @@ struct ToastView: View {
                         Text(LocalizedStringKey(subtitle))
                             .font(.cassetteCaption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .cassetteSubtitleLines()
                     }
                 }
                 .multilineTextAlignment(.leading)

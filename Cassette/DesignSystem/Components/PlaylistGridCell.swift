@@ -51,13 +51,13 @@ struct PlaylistGridCell: View {
 
             Text(PlaylistDisplayName.of(playlist.name))
                 .font(.cassetteCellTitle)
-                .lineLimit(1)
+                .cassetteTitleLines()
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Text(verbatim: caption)
                 .font(.cassetteCaption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .cassetteSubtitleLines()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: playlist.id) {

@@ -238,7 +238,7 @@ private struct AddMusicSongRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(song.title).font(.cassetteCellTitle).cassetteTitleLines()
                     if let artist = song.artist {
-                        Text(artist).font(.cassetteCellSubtitle).foregroundStyle(.secondary).lineLimit(1)
+                        Text(artist).font(.cassetteCellSubtitle).foregroundStyle(.secondary).cassetteSubtitleLines()
                     }
                 }
                 Spacer(minLength: CassetteSpacing.s)
@@ -605,7 +605,7 @@ private struct AddMusicCoverRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.cassetteCellTitle).cassetteTitleLines()
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.cassetteCellSubtitle).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle).font(.cassetteCellSubtitle).foregroundStyle(.secondary).cassetteSubtitleLines()
                 }
             }
         }

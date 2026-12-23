@@ -30,14 +30,14 @@ struct AlbumGridCell: View {
 
             Text(album.name)
                 .font(.cassetteCellTitle)
-                .lineLimit(1)
+                .cassetteTitleLines()
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             if let artist = album.artist {
                 Text(artist)
                     .font(.cassetteCaption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .cassetteSubtitleLines()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
