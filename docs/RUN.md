@@ -12,7 +12,7 @@
 
 ## Особые тесты
 
-- `WaveLiveTests` включаются `TEST_RUNNER_WAVE_LIVE=1` и ходят на настоящий сервер: сбрасывают и двигают курс живой волны. Пароль берут из файла в `~/.secrets/`.
+- `WaveLiveTests` включаются `TEST_RUNNER_WAVE_LIVE=https://<сервер>` и ходят на настоящий сервер: сбрасывают и двигают курс живой волны. Пароль берут из файла в `~/.secrets/`.
 - Снимки экрана волны (`WaveMapSnapshotTests`) выключены, включаются `TEST_RUNNER_WAVE_SNAPSHOTS=1`. Вывод в `/tmp/cassette-wave-screen` или `WAVE_SNAPSHOTS_OUT`.
 - `MainWindowFrameTests` (только macOS) работают с настоящим окном приложения. `minimumFollowsRail` падает, если в приложении не настроен сервер (остаётся экран входа).
 
@@ -32,8 +32,21 @@ scripts/deploy-adhoc.sh --skip-layout --testflight  # плюс загрузка 
 
 - `--skip-layout` обязателен: без него скрипт зовёт `scripts/layout-check.sh`, которого в репо нет, и выходит с ошибкой.
 - Нужно: чистое дерево (неотслеживаемый файл тоже останавливает), доступ `ssh media`, ключ App Store Connect в `~/.appstoreconnect/private_keys/`. Запускать вне песочницы.
+- На новом клоне задать `git config moozig.downloadUrl` (адрес страницы установки) и `git config moozig.deviceUdid`: в репо их нет, без них скрипт падает.
 - Порядок: `check-ru` → Release-архив → ad-hoc экспорт (`scripts/export/AdHoc.plist`) → проверка UDID телефона и номера сборки → копия на `media`, обновление страницы и манифеста, сверка sha256.
 - Успех: строка `готово: <версия> (<сборка>) на <адрес>`, страница на порту 8444 показывает ту же версию.
 - Номер сборки: минуты с 2026-01-01 UTC. Версия берётся из `MARKETING_VERSION` проекта.
 - Логи в `/tmp/cassette-deploy`: `archive.log`, `export.log`, `upload.log`.
 - Экспорту `PATH` урезан до системного: `rsync` из Homebrew без флага `-E` ломает его.
+
+## Сборка для App Store
+
+```sh
+scripts/deploy-store.sh            # архив и проверка, без выгрузки
+scripts/deploy-store.sh --upload   # плюс загрузка в App Store Connect
+```
+
+- Нужны чистое дерево и, для выгрузки, тот же ключ App Store Connect.
+- Собирает с `MOOZIG_STORE` и без `supporters.json`, потом ищет в готовом приложении запрещённые слова (`Яндекс`, `SongFetch`, `ko-fi` и другие) и `PrivacyInfo.xcprivacy` у приложения и расширений.
+- Новое имя типа или строка из загрузки песен и сбора денег вне `#if !MOOZIG_STORE` попадёт в сборку; список слов в скрипте ловит не всякое.
+- Архив и логи (`archive.log`, `upload.log`) в `/tmp/cassette-store`. Тексты карточки: `docs/appstore/`.

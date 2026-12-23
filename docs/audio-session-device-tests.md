@@ -13,6 +13,8 @@ reproduce is the real bug. This page is meant to be read on the phone, in the ca
 ## 1. Capture the log
 
 The log is **off by default**. The switches are links; no screen, no setting to find.
+The App Store build (`MOOZIG_STORE`) ignores these links: test with an ad-hoc or TestFlight build from
+`scripts/deploy-adhoc.sh`.
 
 1. **Turn it on.** In Safari, type in the address bar and confirm *Open in Cassette*:
    `cassette://diagnostics/audio-session/enable`
