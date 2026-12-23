@@ -15,7 +15,7 @@ SERVER ADD-ON
 If the user's server has the optional "wave" recommendation add-on, the "Волна" tab plays its recommendations. The demo server does not have it: there the tab shows a selection the app makes from the server's own library (on iPad, a button that shuffles the library). The user can also connect their own ListenBrainz account and their own AudioMuse-AI server in Settings; both are optional and off by default.
 
 PLAYLISTS
-The app creates five mood playlists ("Moozig · Night" and others) and a yearly one on the user's server and refreshes them. It never changes other playlists on its own.
+The app keeps up to five mood playlists ("Moozig · Night" and others) and a yearly one ("Moozig Wrapped 2026") on the user's server and refreshes them.
 
 DOWNLOADS
 Downloads are copies of files from the user's own server for offline listening. The app does not download from streaming services.

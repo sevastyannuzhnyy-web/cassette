@@ -118,8 +118,8 @@ struct WrappedYearTransitionTests {
         #expect(prefs.lastUpdatedMonth(serverId: "srv") == YearMonth(year: 2026, month: 4))
     }
 
-    // j: Dec 2025 events land in "Cassette Wrapped 2025";
-    //    after year transition, Jan 2026 events land in "Cassette Wrapped 2026"
+    // j: Dec 2025 events land in "Moozig Wrapped 2025";
+    //    after year transition, Jan 2026 events land in "Moozig Wrapped 2026"
     @Test func yearBascule_decUsesCurrentYearPlaylist_janCreatesNextYear() async throws {
         let mock = MockPlaylistSyncClient()
         let stats = try ytMakeStats()
@@ -130,7 +130,7 @@ struct WrappedYearTransitionTests {
         await stats.recordPlayback(ytMakeEvent(trackId: "dec-t", timestamp: ytDate(year: 2025, month: 12, day: 15)))
         await stats.recordPlayback(ytMakeEvent(trackId: "jan-t", timestamp: ytDate(year: 2026, month: 1, day: 15)))
 
-        // Sync 1: Dec 15, 2025 → year=2025, creates "Cassette Wrapped 2025", replaces with dec-t
+        // Sync 1: Dec 15, 2025 → year=2025, creates "Moozig Wrapped 2025", replaces with dec-t
         let resultDec = await service.runYearlyPlaylistSyncIfNeeded(
             serverId: "srv", calendar: ytCal, currentDate: ytDate(year: 2025, month: 12, day: 15)
         )
@@ -146,7 +146,7 @@ struct WrappedYearTransitionTests {
         #expect(prefs.lastWrappedYear(serverId: "srv") == 2026)
         #expect(prefs.lastUpdatedMonth(serverId: "srv") == nil)
 
-        // Sync 2: Jan 15, 2026 → year=2026, creates "Cassette Wrapped 2026", replaces with jan-t
+        // Sync 2: Jan 15, 2026 → year=2026, creates "Moozig Wrapped 2026", replaces with jan-t
         let resultJan = await service.runYearlyPlaylistSyncIfNeeded(
             serverId: "srv", calendar: ytCal, currentDate: ytDate(year: 2026, month: 1, day: 15)
         )

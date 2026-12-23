@@ -84,7 +84,11 @@ nonisolated struct MoodPreferences: Sendable {
         userDefaults.string(forKey: Self.playlistIdKey(mood, serverId))
     }
 
+    /// Another playlist has no generated cover yet.
     func setPlaylistId(_ id: String, mood: Mood, serverId: String) {
+        if playlistId(mood: mood, serverId: serverId) != id {
+            userDefaults.removeObject(forKey: Self.coverKey(mood, serverId))
+        }
         userDefaults.set(id, forKey: Self.playlistIdKey(mood, serverId))
     }
 

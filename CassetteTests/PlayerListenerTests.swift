@@ -150,8 +150,11 @@ struct PlayerListenerTests {
 
     @Test("радио упало, музыку остановили: виджет не пишет «играет»")
     func widgetLearnsAboutSilence() async throws {
+        let suite = "listener-widget-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let widget = { () -> SharedNowPlayingState? in
-            SharedStorage.defaults.data(forKey: SharedStorageKey.nowPlayingState.rawValue)
+            defaults.data(forKey: SharedStorageKey.nowPlayingState.rawValue)
                 .flatMap { try? JSONDecoder().decode(SharedNowPlayingState.self, from: $0) }
         }
         for stop in [false, true] {
@@ -159,7 +162,7 @@ struct PlayerListenerTests {
             await rig.player.setWidgetSyncService(WidgetSyncService(
                 dominantColorExtractor: rig.container.dominantColorExtractor, modelContainer: rig.container.modelContainer,
                 artworkCache: rig.container.artworkImageCache, coversDirectory: FileManager.default.temporaryDirectory,
-                serverState: rig.container.serverState, playStateInterval: 0
+                serverState: rig.container.serverState, playStateInterval: 0, defaults: defaults
             ))
             await rig.player.resume()
             await rig.player.widgetTask?.value

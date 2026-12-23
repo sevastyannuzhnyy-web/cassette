@@ -72,7 +72,7 @@ private nonisolated func libraryFixture() -> [Playlist] {
     [
         playlist("m1", "Cassette · Night"),
         playlist("m2", "Cassette · Workout"),
-        playlist("w1", "Cassette Wrapped 2025"),
+        playlist("w1", "Moozig Wrapped 2025"),
         playlist("u1", "Road trip"),
         playlist("u2", "Sunday morning")
     ]

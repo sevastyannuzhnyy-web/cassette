@@ -17,14 +17,11 @@ struct PlaylistDisplayNameTests {
         #expect(PlaylistDisplayName.of("Moozig Wrapped 2026") == "Итоги Moozig 2026")
     }
 
-    @Test func preMoozigNamesShownUnderTheNewName() {
-        #expect(PlaylistDisplayName.of(Mood.night.legacyPlaylistName) == "Moozig · Ночь")
-        #expect(PlaylistDisplayName.of("Cassette Wrapped 2025") == "Итоги Moozig 2025")
-    }
-
     @Test func userPlaylistsUntouched() {
-        #expect(PlaylistDisplayName.of("Cassette Wrapped Favourites") == "Cassette Wrapped Favourites")
-        #expect(PlaylistDisplayName.of("Cassette · Rainy") == "Cassette · Rainy")
+        #expect(PlaylistDisplayName.of("Moozig Wrapped Favourites") == "Moozig Wrapped Favourites")
+        #expect(PlaylistDisplayName.of("Moozig · Rainy") == "Moozig · Rainy")
+        #expect(PlaylistDisplayName.of("Cassette · Night") == "Cassette · Night")
+        #expect(PlaylistDisplayName.of("Cassette Wrapped 2025") == "Cassette Wrapped 2025")
         #expect(PlaylistDisplayName.of("Road trip") == "Road trip")
     }
 }

@@ -29,6 +29,7 @@ final class ListenBrainzSettingsViewModel {
 
     var scrobblingSnapshot: ScrobblingSnapshot = ScrobblingSnapshot(
         isEnabled: false,
+        hasToken: false,
         username: nil,
         serverRootURL: ListenBrainzService.defaultScrobblingServerURL,
         validationStatus: .unknown
@@ -116,9 +117,8 @@ final class ListenBrainzSettingsViewModel {
         scrobblingSnapshot = snap
         serverURLInput = snap.serverRootURL
         isScrobblingToggleOn = snap.isEnabled
-        if let username = snap.username {
-            scrobblingConnectionState = .connected(username: username)
-            isScrobblingToggleOn = snap.isEnabled
+        if snap.hasToken {
+            scrobblingConnectionState = .connected(username: snap.username)
         }
     }
 

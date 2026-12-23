@@ -97,11 +97,11 @@ actor ListenBrainzService {
         // Scrobbling
         scrobblingEnabled = userDefaults.bool(forKey: Self.scrobblingEnabledDefaultsKey)
         scrobblingUsername = try? await keychain.retrieve(String.self, forKey: Self.scrobblingUsernameKeychainKey)
-        if scrobblingUsername != nil {
-            scrobblingValidationStatus = .valid
-        }
         let storedToken = try? await keychain.retrieve(String.self, forKey: Self.scrobblingTokenKeychainKey)
         hasScrobblingToken = storedToken != nil
+        if hasScrobblingToken {
+            scrobblingValidationStatus = .valid
+        }
         Logger.listenBrainz.debug("Scrobbling state loaded — enabled=\(self.scrobblingEnabled, privacy: .public) hasToken=\(self.hasScrobblingToken, privacy: .public)")
 
         // Offline queue — load persisted listens then attempt an immediate flush
@@ -172,6 +172,7 @@ actor ListenBrainzService {
     func scrobblingSnapshot() -> ScrobblingSnapshot {
         ScrobblingSnapshot(
             isEnabled: scrobblingEnabled,
+            hasToken: hasScrobblingToken,
             username: scrobblingUsername,
             serverRootURL: userDefaults.string(forKey: Self.scrobblingServerURLDefaultsKey) ?? Self.defaultScrobblingServerURL,
             validationStatus: scrobblingValidationStatus
@@ -196,9 +197,11 @@ actor ListenBrainzService {
         }
         try await keychain.store(token, forKey: Self.scrobblingTokenKeychainKey)
         hasScrobblingToken = true
+        scrobblingUsername = result.username
         if let username = result.username {
             try await keychain.store(username, forKey: Self.scrobblingUsernameKeychainKey)
-            scrobblingUsername = username
+        } else {
+            try? await keychain.delete(forKey: Self.scrobblingUsernameKeychainKey)
         }
         let normalizedURL = Self.normalizeServerURL(rootURL.absoluteString)
         userDefaults.set(normalizedURL, forKey: Self.scrobblingServerURLDefaultsKey)
@@ -210,7 +213,7 @@ actor ListenBrainzService {
 
     /// Re-enables scrobbling without re-validating. No-op if no token has been stored.
     func enableScrobbling() async {
-        guard scrobblingUsername != nil else { return }
+        guard hasScrobblingToken else { return }
         scrobblingEnabled = true
         userDefaults.set(true, forKey: Self.scrobblingEnabledDefaultsKey)
         Logger.listenBrainz.info("Scrobbling re-enabled")

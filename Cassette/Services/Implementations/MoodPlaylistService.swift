@@ -228,13 +228,15 @@ actor MoodPlaylistService {
         }
     }
 
-    /// Cached id, else an existing playlist of the same name, else a newly created one.
+    /// Cached id if that playlist is still there and ours (the login may have changed), else an existing playlist of the same name, else a newly created one.
     ///
     /// The name lookup matters after a reinstall: UserDefaults is gone but the server playlists are
     /// not, and without it every reinstall would leave a second "Moozig · Night" behind.
     private func resolvePlaylistId(for mood: Mood, serverId: String, client: any PlaylistSyncClient) async throws -> String {
-        if let cached = preferences.playlistId(mood: mood, serverId: serverId) { return cached }
         let all = try await client.ownPlaylists()
+        if let cached = preferences.playlistId(mood: mood, serverId: serverId), all.contains(where: { $0.id == cached }) {
+            return cached
+        }
         if let existing = all.first(where: { $0.name == mood.playlistName }) {
             return existing.id
         }

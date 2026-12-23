@@ -41,7 +41,11 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
     private let lock = NSLock()
     private var _replacements: [(playlistId: String, songIds: [String])] = []
     private var _created: [String] = []
-    var existing: [Playlist] = []
+    var existing: [Playlist] {
+        get { lock.withLock { _existing } }
+        set { lock.withLock { _existing = newValue } }
+    }
+    private var _existing: [Playlist] = []
     var failWrites = false
     /// Emulates a server that accepts the call but stores none of the ids — the failure mode a
     /// foreign id format produces.
@@ -55,6 +59,7 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
     func createPlaylist(name: String?, playlistId: String?, songIds: [String]) async throws -> PlaylistWithSongs {
         if failWrites { throw URLError(.badServerResponse) }
         let id = playlistId ?? "created-\(name ?? "?")"
+        if playlistId == nil { existing.append(Playlist(id: id, name: name ?? "?", songCount: 0, duration: 0)) }
         lock.withLock {
             if playlistId == nil { _created.append(name ?? "?") } else { _replacements.append((id, songIds)) }
         }
@@ -288,13 +293,28 @@ struct MoodPlaylistServiceTests {
         #expect(h.playlists.replacements.allSatisfy { $0.playlistId.hasPrefix("existing-") })
     }
 
+    @Test("запомненный плейлист стал чужим или удалён: пишем в свой новый, со своей обложкой")
+    func staleCachedPlaylistIsNotWritten() async throws {
+        let h = try Harness()
+        for mood in Mood.allCases {
+            h.preferences.setPlaylistId("theirs-\(mood.rawValue)", mood: mood, serverId: h.serverId)
+            h.preferences.setHasCover(mood: mood, serverId: h.serverId)
+        }
+
+        _ = await h.service.runWeeklySyncIfNeeded(serverId: h.serverId, calendar: utc, currentDate: wednesday)
+
+        #expect(h.playlists.created.count == 5)
+        #expect(h.playlists.replacements.allSatisfy { !$0.playlistId.hasPrefix("theirs-") })
+        #expect(h.covers.applied.count == 5)
+    }
+
     @Test("плейлист оригинальной Cassette остаётся её плейлистом")
     func originalAppPlaylistIsLeftAlone() async throws {
         let h = try Harness()
         h.playlists.existing = try Mood.allCases.map { mood in
             try JSONDecoder().decode(
                 Playlist.self,
-                from: Data(#"{"id":"old-\#(mood.rawValue)","name":"\#(mood.legacyPlaylistName)","songCount":0,"duration":0}"#.utf8)
+                from: Data(#"{"id":"old-\#(mood.rawValue)","name":"Cassette · \#(mood.rawValue.capitalized)","songCount":0,"duration":0}"#.utf8)
             )
         }
 

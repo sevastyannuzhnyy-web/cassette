@@ -62,17 +62,13 @@ nonisolated enum SyncResult: Sendable, Equatable {
 /// or on the server — no SwiftData access.
 actor WrappedPlaylistService {
     nonisolated static let wrappedPlaylistNamePrefix = "Moozig Wrapped "
-    /// The prefix before the app became Moozig. Playlists under it are still found and renamed in place.
-    nonisolated static let legacyWrappedPlaylistNamePrefix = "Cassette Wrapped "
 
     nonisolated static func playlistName(year: Int) -> String { wrappedPlaylistNamePrefix + String(year) }
 
-    /// Year of a Wrapped playlist under either name, nil for anything else ("… Wrapped Favourites").
+    /// Year of a Wrapped playlist nil for anything else ("Moozig Wrapped Favourites").
     nonisolated static func wrappedYear(of name: String) -> Int? {
-        for prefix in [wrappedPlaylistNamePrefix, legacyWrappedPlaylistNamePrefix] where name.hasPrefix(prefix) {
-            return Int(name.dropFirst(prefix.count))
-        }
-        return nil
+        guard name.hasPrefix(wrappedPlaylistNamePrefix) else { return nil }
+        return Int(name.dropFirst(wrappedPlaylistNamePrefix.count))
     }
 
     private let statsService: StatsService

@@ -49,6 +49,14 @@ private final class VMKeychain: KeychainServiceProtocol {
 }
 
 @MainActor
+private struct NamelessTransport: ListenBrainzTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let url = try #require(request.url)
+        let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+        return (Data(#"{"code":200,"valid":true}"#.utf8), response)
+    }
+}
+
 private func makeComponents() -> (ListenBrainzSettingsViewModel, VMTransport, UserDefaults) {
     let transport = VMTransport()
     let keychain = VMKeychain()
@@ -167,6 +175,24 @@ struct ListenBrainzSettingsViewModelTests {
     }
 
     // MARK: Canary — username must not appear in userFacingError
+
+    @Test("свой сервер принял токен без имени: после повторного открытия токен всё ещё можно удалить")
+    @MainActor func tokenWithoutUsernameStaysRemovable() async throws {
+        let client = ListenBrainzClient(transport: NamelessTransport())
+        let defaults = try #require(UserDefaults(suiteName: "test-lb-vm-\(UUID().uuidString)"))
+        let service = ListenBrainzService(client: client, keychain: VMKeychain(), userDefaults: defaults)
+        try await service.validateAndSaveScrobblingToken("t", rootURL: try #require(URL(string: "https://lb.example.org")))
+        await service.disableScrobbling()
+
+        let reopened = ListenBrainzSettingsViewModel(service: service)
+        await reopened.refreshScrobblingSnapshot()
+        #expect(reopened.scrobblingConnectionState == .connected(username: nil))
+        await reopened.toggleScrobbling(true)
+        #expect(reopened.scrobblingSnapshot.isEnabled)
+
+        await reopened.resetScrobblingToken()
+        #expect(await service.scrobblingSnapshot().hasToken == false)
+    }
 
     @Test("userFacingError never exposes canary username (404)")
     @MainActor func canaryNotInUserNotFoundError() async {

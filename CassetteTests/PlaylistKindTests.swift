@@ -37,11 +37,11 @@ struct PlaylistClassifierTests {
     func wrappedNeedsAYear() {
         let classifier = PlaylistClassifier(moodPlaylistIds: [])
         #expect(classifier.kind(of: playlist(id: "w0", name: "Moozig Wrapped 2026")) == .wrapped)
-        // The pre-Moozig name still counts until the sync renames it.
-        #expect(classifier.kind(of: playlist(id: "w1", name: "Cassette Wrapped 2025")) == .wrapped)
-        #expect(classifier.kind(of: playlist(id: "m1", name: Mood.night.legacyPlaylistName)) == .moods)
+        // Плейлисты оригинальной Cassette Moozig не ведёт.
+        #expect(classifier.kind(of: playlist(id: "w1", name: "Cassette Wrapped 2025")) == .userCreated)
+        #expect(classifier.kind(of: playlist(id: "m1", name: "Cassette · Night")) == .userCreated)
         // No parseable year: this is something the user made, not a generated playlist.
-        #expect(classifier.kind(of: playlist(id: "w2", name: "Cassette Wrapped Favourites")) == .userCreated)
+        #expect(classifier.kind(of: playlist(id: "w2", name: "Moozig Wrapped Favourites")) == .userCreated)
     }
 
     @Test("Anything else is the user's own playlist")

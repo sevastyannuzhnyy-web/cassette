@@ -16,6 +16,8 @@ nonisolated struct ListenBrainzValidation: Sendable {
 /// Separate from ListenBrainzSnapshot (recommendations) — token-based auth vs username-based.
 nonisolated struct ScrobblingSnapshot: Sendable, Equatable {
     let isEnabled: Bool
+    /// A custom server may accept the token without a username, so the name alone does not tell.
+    let hasToken: Bool
     /// Username returned by /1/validate-token and persisted to Keychain for display on restart.
     let username: String?
     let serverRootURL: String

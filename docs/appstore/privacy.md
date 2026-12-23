@@ -1,16 +1,16 @@
 # Moozig: политика конфиденциальности
 
-Дата: 22 декабря 2026 · [English](#moozig-privacy-policy)
+Дата: 23 декабря 2026 · [English](#moozig-privacy-policy)
 
 Разработчик Moozig ничего о вас не собирает. У приложения нет своего сервера, аккаунтов, рекламы и аналитики.
 
-**Что хранится на устройстве.** Адрес вашего музыкального сервера, логин и пароль (пароль в Связке ключей), список песен, история прослушивания, загруженная музыка и настройки. Всё это хранится, пока вы не удалите. Вместе с приложением удалятся файлы и настройки, а пароли останутся в Связке ключей. Чтобы стереть и их, до удаления приложения: если подключали ListenBrainz, нажмите в его настройках «Забыть логин» и «Забыть данные для входа»; потом «Удалить сервер» в «Настройке сервера».
+**Что хранится на устройстве.** Адрес вашего музыкального сервера, логин и пароль (пароль в Связке ключей), список песен, история прослушивания, загруженная музыка и настройки. Всё это хранится, пока вы не удалите. Вместе с приложением удалятся файлы и настройки, а пароли останутся в Связке ключей. Чтобы стереть и их, до удаления приложения: если подключали ListenBrainz, нажмите в его настройках «Забыть логин» и «Забыть данные для входа» (какие из них есть); потом «Удалить сервер» в «Настройке сервера».
 
 **Куда приложение обращается.**
 
-- Ваш музыкальный сервер: вход, музыка, оценки, отметки о прослушивании, плейлисты (несколько своих «Moozig · …» приложение создаёт и обновляет само), ссылки, которыми вы делитесь, и запросы к «Волне», если она там стоит. Кто управляет сервером, тот и отвечает за эти данные.
+- Ваш музыкальный сервер: вход, музыка, оценки, отметки о прослушивании, плейлисты («Moozig · …» и «Moozig Wrapped …» приложение создаёт и обновляет само), ссылки, которыми вы делитесь, проверка, есть ли там «Волна», и запросы к ней. Кто управляет сервером, тот и отвечает за эти данные.
 - MusicBrainz, Wikidata и Wikimedia Commons: имена похожих исполнителей, чтобы найти их фотографии на странице исполнителя.
-- ListenBrainz: на странице исполнителя туда уходит его код в MusicBrainz, чтобы найти похожих. Если вы подключили свой аккаунт в настройках, ещё ваш логин, токен и прослушанные песни, оттуда приходят рекомендации. Прослушанное в ListenBrainz видно всем. Обложки рекомендаций загружаются с Cover Art Archive. Вместо ListenBrainz можно указать свой адрес, тогда песни уходят туда.
+- ListenBrainz: на странице исполнителя туда уходит его код в MusicBrainz, чтобы найти похожих. Если вы включили в настройках рекомендации, туда уходит ваш логин. Если включили отправку прослушанного, туда уходят токен и песни, в ListenBrainz их видно всем. Обложки рекомендаций загружаются с Cover Art Archive. Для отправки прослушанного можно указать свой адрес, тогда песни уходят туда.
 - AudioMuse, если вы указали его адрес в настройках: туда уходят ваш токен и слова для подбора плейлистов по настроению.
 - Радиостанции с вашего сервера: приложение соединяется с адресом станции напрямую, когда вы её включаете.
 
@@ -28,17 +28,17 @@
 
 # Moozig: privacy policy
 
-December 22, 2026
+December 23, 2026
 
 The developer of Moozig collects nothing about you. The app has no server of its own, no accounts, no ads and no analytics.
 
-**Stored on your device.** Your music server address, username and password (the password is in the Keychain), song list, listening history, downloaded music and settings. All of it stays until you delete it. Deleting the app deletes its files and settings, but passwords stay in the Keychain. To erase them too, before deleting the app: if you connected ListenBrainz, tap «Забыть логин» (Forget username) and «Забыть данные для входа» (Forget credentials) in its settings; then tap «Удалить сервер» (Remove server) in «Настройка сервера» (Server configuration).
+**Stored on your device.** Your music server address, username and password (the password is in the Keychain), song list, listening history, downloaded music and settings. All of it stays until you delete it. Deleting the app deletes its files and settings, but passwords stay in the Keychain. To erase them too, before deleting the app: if you connected ListenBrainz, tap «Забыть логин» (Forget username) and «Забыть данные для входа» (Forget credentials) in its settings, whichever are shown; then tap «Удалить сервер» (Remove server) in «Настройка сервера» (Server configuration).
 
 **What the app connects to.**
 
-- Your music server: sign-in, music, ratings, play reports, playlists (the app creates and refreshes a few of its own, "Moozig · …"), links you share, and requests to the Wave add-on if the server has it. Whoever runs the server is responsible for that data.
+- Your music server: sign-in, music, ratings, play reports, playlists (the app creates and refreshes "Moozig · …" and "Moozig Wrapped …" itself), links you share, a check for the Wave add-on and requests to it. Whoever runs the server is responsible for that data.
 - MusicBrainz, Wikidata and Wikimedia Commons: names of similar artists, to find their photos for the artist page.
-- ListenBrainz: an artist page sends the artist's MusicBrainz ID to find similar artists. If you connect your account in Settings, it also receives your username, token and the songs you play and returns recommendations. Listens on ListenBrainz are public. Recommendation covers load from the Cover Art Archive. You can enter your own address instead of ListenBrainz; the songs then go there.
+- ListenBrainz: an artist page sends the artist's MusicBrainz ID to find similar artists. If you turn on recommendations in Settings, it receives your username. If you turn on submitting listens, it receives your token and the songs you play; on ListenBrainz they are public. Recommendation covers load from the Cover Art Archive. You can enter your own address for submitting listens; the songs then go there.
 - AudioMuse, if you entered its address in Settings: it receives your token and the words used to build mood playlists.
 - Radio stations saved on your server: the app connects to the station's address directly when you play it.
 

@@ -56,12 +56,6 @@ nonisolated enum Mood: String, CaseIterable, Sendable, Identifiable {
 
     static let playlistPrefix = "Moozig · "
 
-    /// The name before the app became Moozig. Still recognised, and renamed in place on the next
-    /// sync, so an existing playlist keeps its id and is not duplicated.
-    var legacyPlaylistName: String { "\(Self.legacyPlaylistPrefix)\(rawValue.capitalized)" }
-
-    static let legacyPlaylistPrefix = "Cassette · "
-
     /// Tracks requested per mood. Above the 50 a listener plausibly gets through in a week, below
     /// the point where CLAP's tail stops resembling the prompt.
     static let trackCount = 75
