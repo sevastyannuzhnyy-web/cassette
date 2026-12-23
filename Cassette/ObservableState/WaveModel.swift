@@ -487,6 +487,11 @@ final class WaveModel {
             return
         }
         isDrivingPlayer = false
+        // Обогнали другой песней: play вернулся без ошибки, а очередь уже чужая.
+        guard player.state.queue.first?.id == anchorId else {
+            playerStateDidChange()
+            return
+        }
         let now = player.state
         seenQueue = now.queue.map(\.id)
         updatePlaying(now)
@@ -644,6 +649,11 @@ final class WaveModel {
             return
         }
         isDrivingPlayer = false
+        // Обогнали другой песней: play вернулся без ошибки, а очередь уже чужая.
+        guard player.state.queue.first?.id == anchorId else {
+            playerStateDidChange()
+            return
+        }
         let now = player.state
         updatePlaying(now)
         lastTrackId = now.currentTrack?.id
@@ -915,6 +925,8 @@ final class WaveModel {
         knownTracks[pick.id] = pick.track
         do {
             try await playWave([pick.track])
+        } catch is CancellationError {
+            return
         } catch {
             Logger.wave.error("Wave pick play failed: \(WaveLog.describe(error), privacy: .public)")
             toast?.showError("Не удалось включить песню")
@@ -957,6 +969,8 @@ final class WaveModel {
             setState(fresh)
             try await playWave(fresh.queue.filter { !hiddenOrRepeatIds.contains($0.id) })
             phase = .ready
+        } catch is CancellationError {
+            return
         } catch {
             Logger.wave.error("Wave vibe failed: \(WaveLog.describe(error), privacy: .public)")
             if startEpoch == epoch { toast?.showError("Не удалось включить «\(vibe.title)»") }
@@ -989,8 +1003,6 @@ final class WaveModel {
             }
             try await playWave(queue, after: heardBefore)
             phase = .ready
-            // Пока волна вставала в плеер, включили другое: тост был бы не о том, что играет.
-            guard player.state.queue.first?.id == queue.first?.id else { return .overtaken }
             toast?.showConfirmation("Волна от «\(song.title)»", coverArtId: song.coverArtId)
             return .started
         } catch is CancellationError {
@@ -1054,6 +1066,9 @@ final class WaveModel {
                 // Включалась раньше в этой сессии — «Продолжить волну», иначе «Включить волну».
                 phase = waveIds.isEmpty ? .idle : .ready
             }
+        } catch is CancellationError {
+            // Включили другое: волна ждёт следующего нажатия, это не сбой.
+            if loadEpoch == epoch || phase == .loading { phase = state == nil ? .idle : .ready }
         } catch {
             Logger.wave.error("Wave start failed: \(WaveLog.describe(error), privacy: .public)")
             if loadEpoch == epoch {
@@ -1092,6 +1107,18 @@ final class WaveModel {
             // Волну уже включают иначе: признак теперь её.
             if startEpoch == epoch { await player.setWavePlaying(false) }
             throw error
+        }
+        // Пока волна вставала в плеер, включили другое: обогнанный play возвращается без ошибки.
+        guard player.state.queue.first?.id == songs[0].id else {
+            if startEpoch == epoch {
+                if isPlayingWave {
+                    leaveWave()
+                } else {
+                    anchorId = nil
+                    await player.setWavePlaying(false)
+                }
+            }
+            throw CancellationError()
         }
         // Повтор из альбома гонял бы волну по кругу, а выключить его в листе волны нечем.
         await player.setRepeatMode(.off)
