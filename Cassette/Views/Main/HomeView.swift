@@ -11,6 +11,7 @@ struct HomeView: View {
     @Environment(\.appContainer) private var container
     @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \PinnedItem.sortOrder) private var allPinnedItems: [PinnedItem]
     @Query private var recentDownloadedAlbums: [DownloadedAlbum]
     @Query private var recentDownloadedPlaylists: [DownloadedPlaylist]
@@ -35,10 +36,10 @@ struct HomeView: View {
     // Local mutable copy for smooth drag-to-reorder; synced from @Query on count changes.
     @State private var localPinnedItems: [PinnedItem] = []
     @State private var dropTargetId: String?
-    private let recentColumns = [
+    private var recentColumns: [GridItem] {
         // Top-aligned: a two-line title must not push its neighbour's cover down off the row line.
-        GridItem(.adaptive(minimum: 140, maximum: 180), spacing: CassetteSpacing.m, alignment: .top)
-    ]
+        CassetteLayout.gridColumns(typeSize, GridItem(.adaptive(minimum: 140, maximum: 180), spacing: CassetteSpacing.m, alignment: .top))
+    }
     private var pinnedColumns: [GridItem] {
         horizontalSizeClass == .regular
             ? [GridItem(.adaptive(minimum: CassetteLayout.pinnedCoverMinimum,

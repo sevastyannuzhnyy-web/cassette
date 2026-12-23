@@ -17,6 +17,7 @@ struct PlaylistListView: View {
     @AppStorage("cassette.playlistListGrid") private var gridLayout = true
     #else
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("cassette.playlistListGrid") private var gridPreference: Bool?
 
     private var gridLayout: Bool {
@@ -160,7 +161,7 @@ struct PlaylistListView: View {
     @ViewBuilder
     private func playlistsGrid(_ vm: PlaylistListViewModel) -> some View {
         ScrollView {
-            LazyVGrid(columns: Self.gridColumns, spacing: CassetteSpacing.l) {
+            LazyVGrid(columns: gridColumns, spacing: CassetteSpacing.l) {
                 if !vm.visibleBestOfPlaylists.isEmpty {
                     Section {
                         ForEach(vm.visibleBestOfPlaylists) { bestOf in
@@ -215,11 +216,11 @@ struct PlaylistListView: View {
 
     /// Adaptive on both platforms: playlist covers carry a title, so they read fine a little
     /// larger than album cells, and the count follows the window rather than a fixed table.
-    private static var gridColumns: [GridItem] {
+    private var gridColumns: [GridItem] {
         #if os(macOS)
         [GridItem(.adaptive(minimum: 170, maximum: 240), spacing: 16)]
         #else
-        [GridItem(.adaptive(minimum: 110, maximum: 180), spacing: CassetteSpacing.l)]
+        CassetteLayout.gridColumns(typeSize, GridItem(.adaptive(minimum: 110, maximum: 180), spacing: CassetteSpacing.l))
         #endif
     }
 

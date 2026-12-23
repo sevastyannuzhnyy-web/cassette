@@ -94,20 +94,16 @@ private struct CassetteTextLines: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
-        if typeSize.isAccessibilitySize {
-            // Names carry no language of their own, so a long word broke mid-syllable without a hyphen.
-            content.lineLimit(accessibility).typesettingLanguage(Locale.current.language)
-        } else {
-            content.lineLimit(regular)
-        }
+        // No `typesettingLanguage` here: SwiftUI sizes the text before hyphenation and cuts the last line.
+        content.lineLimit(typeSize.isAccessibilitySize ? accessibility : regular)
     }
 }
 
 extension View {
-    /// Title of a list row or card: one line (or `regular`), six at accessibility sizes, where
+    /// Title of a list row or card: one line (or `regular`), eight at accessibility sizes, where
     /// fewer cut names to a couple of words.
     func cassetteTitleLines(_ regular: Int = 1) -> some View {
-        modifier(CassetteTextLines(regular: regular, accessibility: 6))
+        modifier(CassetteTextLines(regular: regular, accessibility: 8))
     }
 
     /// The line under a title (artist, owner, date): one line, four at accessibility sizes.

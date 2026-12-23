@@ -60,7 +60,7 @@ struct RadioCard: View {
         Text(station.name)
             .font(.cassetteWaveLabel)
             .foregroundStyle(.white)
-            .cassetteTitleLines(2)
+            .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CassetteSpacing.s)

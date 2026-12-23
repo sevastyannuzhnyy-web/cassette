@@ -18,6 +18,7 @@ struct AlbumsListView: View {
     @AppStorage("cassette.albumListGrid") private var gridLayout = true
     #else
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("cassette.albumListGrid") private var gridPreference: Bool?
 
     private var gridLayout: Bool {
@@ -157,7 +158,7 @@ struct AlbumsListView: View {
         }
         #else
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110, maximum: 180), spacing: CassetteSpacing.l)], spacing: CassetteSpacing.l) {
+            LazyVGrid(columns: gridColumns, spacing: CassetteSpacing.l) {
                 ForEach(sortedAlbums(vm)) { album in
                     NavigationLink(value: HomeDestination.album(album)) {
                         AlbumGridCell(album: album)
@@ -171,6 +172,12 @@ struct AlbumsListView: View {
         .miniPlayerBottomMargin()
         #endif
     }
+
+    #if os(iOS)
+    private var gridColumns: [GridItem] {
+        CassetteLayout.gridColumns(typeSize, GridItem(.adaptive(minimum: 110, maximum: 180), spacing: CassetteSpacing.l))
+    }
+    #endif
 
     #if os(macOS)
     private static func gridColumnCount(for width: CGFloat) -> Int {

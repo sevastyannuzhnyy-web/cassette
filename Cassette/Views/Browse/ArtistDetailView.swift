@@ -91,9 +91,9 @@ struct ArtistDetailView: View {
         viewModel.flatMap { latestRelease($0) }?.coverArt
     }
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 150, maximum: 200), spacing: CassetteSpacing.l)
-    ]
+    private var columns: [GridItem] {
+        CassetteLayout.gridColumns(typeSize, GridItem(.adaptive(minimum: 150, maximum: 200), spacing: CassetteSpacing.l))
+    }
 
     var body: some View {
         Group {
@@ -638,7 +638,6 @@ struct ArtistDetailView: View {
                     .font(.cassetteCellTitle)
                     .foregroundStyle(headerTextColor)
                     .lineLimit(albumTitleLines)
-                    .typesettingLanguage(Locale.current.language)
                 if let year = album.year {
                     Text(verbatim: "\(year)")
                         .font(.cassetteCaption)

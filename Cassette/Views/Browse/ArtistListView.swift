@@ -13,7 +13,10 @@ struct ArtistListView: View {
     @AppStorage("cassette.artistSort") private var artistSort: ArtistSort = .name
     @AppStorage("cassette.artistListGrid") private var gridLayout = false
 
-    private let gridColumns = [GridItem(.adaptive(minimum: 110, maximum: 150), spacing: CassetteSpacing.l)]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var gridColumns: [GridItem] {
+        CassetteLayout.gridColumns(typeSize, GridItem(.adaptive(minimum: 110, maximum: 150), spacing: CassetteSpacing.l))
+    }
 
     var body: some View {
         Group {

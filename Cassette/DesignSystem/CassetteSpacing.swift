@@ -50,6 +50,13 @@ enum CassetteLayout {
         typeSize.isAccessibilitySize ? 240 : 140
     }
 
+    /// Columns of a cover grid: `regular`, or wide enough for a whole word at accessibility sizes
+    /// (one on a phone, two or three on an iPad).
+    static func gridColumns(_ typeSize: DynamicTypeSize, _ regular: GridItem) -> [GridItem] {
+        guard typeSize.isAccessibilitySize else { return [regular] }
+        return [GridItem(.adaptive(minimum: 240), spacing: regular.spacing, alignment: .top)]
+    }
+
     /// Below this width a detail screen stacks its cover and metadata; above it, they sit
     /// side by side. Chosen to stay narrow in a half-screen Split View (~507pt) and go wide on a
     /// full iPad.
