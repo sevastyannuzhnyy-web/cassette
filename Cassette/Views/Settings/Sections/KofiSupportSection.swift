@@ -33,7 +33,7 @@ struct KofiSupportSection: View {
                 // Plain text instead of Ko-fi's artwork: the official badge is drawn in English.
                 Label("Support me on Ko-fi", systemImage: "cup.and.saucer.fill")
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
