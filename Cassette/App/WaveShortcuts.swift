@@ -7,16 +7,34 @@
 import AppIntents
 
 extension ToggleWaveIntent: ForegroundContinuableIntent {
-    /// Мост из `CassetteApp.init`: процесс мог подняться без окна. Нет сервера: открывает приложение на входе.
+    /// Мост из `CassetteApp.init`.
     static func perform(_ intent: ToggleWaveIntent) async throws {
+        try await intent.runWave(onlyStarts: false)
+    }
+}
+
+/// «Включи волну» словами и ярлыком: играющую не трогает. Переключатель остаётся кнопке Пункта управления.
+struct StartWaveIntent: AudioPlaybackIntent, ForegroundContinuableIntent {
+    nonisolated static let title: LocalizedStringResource = "Включить волну"
+
+    func perform() async throws -> some IntentResult {
+        try await runWave(onlyStarts: true)
+        return .result()
+    }
+}
+
+private extension ForegroundContinuableIntent {
+    /// Процесс мог подняться без окна. Нет сервера: открывает приложение на входе.
+    func runWave(onlyStarts: Bool) async throws {
         guard let container = await AppContainer.launched() else { throw WaveIntentError.failed }
         await AppContainer.sessionRestored()
         do {
             try await PlaybackCommandOrigin.$current.withValue(.intent) {
-                try await container.waveModel.toggleFromOutside(isOnline: container.serverState.isOnline)
+                try await container.waveModel.toggleFromOutside(
+                    isOnline: container.serverState.isOnline, onlyStarts: onlyStarts)
             }
         } catch WaveIntentError.noServer {
-            throw intent.needsToContinueInForegroundError(IntentDialog(WaveIntentError.noServer.localizedStringResource))
+            throw needsToContinueInForegroundError(IntentDialog(WaveIntentError.noServer.localizedStringResource))
         }
     }
 }
@@ -60,7 +78,7 @@ extension AppContainer {
 
 struct MoozigShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: ToggleWaveIntent(), phrases: [
+        AppShortcut(intent: StartWaveIntent(), phrases: [
             "Включи волну в \(.applicationName)",
             "Поставь волну в \(.applicationName)",
             "Включить волну в \(.applicationName)",

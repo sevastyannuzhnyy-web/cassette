@@ -81,7 +81,7 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     var upcomingIds: [String] { state.queue.dropFirst(state.currentIndex + 1).map(\.id) }
 
     func playShuffled(tracks: [DisplayableSong]) async throws {}
-    func resume() async {}
+    func resume() async { state.playbackState = .playing }
     func pause() async {}
     func stop() async {}
     /// Как PlayerService.skipToPrevious: до трёх секунд на предыдущий трек, после — сначала.

@@ -23,10 +23,11 @@ nonisolated enum WaveIntentError: Error, Equatable, CustomLocalizedStringResourc
 }
 
 #if os(iOS)
-/// «Включить волну» из Пункта управления, кнопкой «Действие» и через Siri. Приложение не открывает.
+/// Кнопка «Волна» в Пункте управления, на экране блокировки и на кнопке «Действие»: включает и ставит на паузу.
+/// Приложение не открывает. Словами и ярлыком: `StartWaveIntent`.
 struct ToggleWaveIntent: AudioPlaybackIntent {
-    nonisolated static let title: LocalizedStringResource = "Включить волну"
-    nonisolated static let description = IntentDescription("Если волна уже играет, ставит её на паузу и снимает с паузы.")
+    nonisolated static let title: LocalizedStringResource = "Волна"
+    nonisolated static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
         try await NowPlayingBridge.performToggleWave?(self)

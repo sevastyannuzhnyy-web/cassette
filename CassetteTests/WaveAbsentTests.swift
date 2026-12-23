@@ -324,6 +324,21 @@ struct WaveAbsentTests {
         #expect(h.player.playCalls.count == 3)
     }
 
+    @Test("«Включи волну» словами: играющую волну и подборку не останавливает, с паузы снимает")
+    func spokenStartKeepsPlaying() async throws {
+        for h in [makeHarness(failure: nil), makeHarness()] {
+            for _ in 0..<2 {
+                try await h.model.toggleFromOutside(isOnline: true, onlyStarts: true)
+                #expect(h.player.state.playbackState == .playing)
+            }
+            await h.player.togglePlayPause()
+            #expect(h.player.state.playbackState == .paused)
+            try await h.model.toggleFromOutside(isOnline: true, onlyStarts: true)
+            #expect(h.player.state.playbackState == .playing)
+            #expect(h.player.playCalls.count == 1)
+        }
+    }
+
     @Test("не вышло: ответ словами по причине")
     func outsideErrors() async {
         let noServer = makeHarness()

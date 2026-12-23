@@ -1052,10 +1052,15 @@ final class WaveModel {
 
     /// «Включить волну» снаружи приложения: играющую ставит на паузу и снимает с неё, без волны на сервере
     /// включает подборку из медиатеки. Не вышло: ошибка со словами для человека.
-    func toggleFromOutside(isOnline: Bool) async throws {
+    /// `onlyStarts`: просьба словами («Включи волну»), играющую на паузу не ставит.
+    func toggleFromOutside(isOnline: Bool, onlyStarts: Bool = false) async throws {
         guard let player, serverKey() != nil else { throw WaveIntentError.noServer }
         if isPlayingWave || (!libraryQueue.isEmpty && player.state.queue.map(\.id) == libraryQueue) {
-            await player.togglePlayPause()
+            if !onlyStarts {
+                await player.togglePlayPause()
+            } else if player.state.playbackState != .playing, player.state.playbackState != .loading {
+                await player.resume()
+            }
             return
         }
         if !isAbsent {
