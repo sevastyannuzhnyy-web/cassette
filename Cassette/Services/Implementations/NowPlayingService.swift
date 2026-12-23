@@ -12,16 +12,19 @@ import OSLog
 /// Architected as the direct extension point for CarPlay (v1.2) — no refactor needed.
 actor NowPlayingService: NowPlayingServiceProtocol {
     private let playerService: any PlayerServiceProtocol
-    private let artworkLoader = ArtworkLoader()
+    private let artworkLoader: ArtworkLoader
     private let artworkImageCache: ArtworkImageCache
     private var commandsRegistered = false
     private var currentSong: NowPlayingSnapshot?
+    /// The cover of the current song on its way from the server.
+    private(set) var artworkTask: Task<Void, Never>?
     /// Wired after init — FavoritesService is built later in AppContainer, same as the
     /// PlayerService→NowPlayingService link.
     private var favoritesService: (any FavoritesServiceProtocol)?
 
-    init(playerService: any PlayerServiceProtocol, artworkImageCache: ArtworkImageCache) {
+    init(playerService: any PlayerServiceProtocol, artworkImageCache: ArtworkImageCache, artworkLoader: ArtworkLoader = ArtworkLoader()) {
         self.playerService = playerService
+        self.artworkLoader = artworkLoader
         self.artworkImageCache = artworkImageCache
     }
 
@@ -138,6 +141,7 @@ actor NowPlayingService: NowPlayingServiceProtocol {
     }
 
     func stop() async {
+        artworkTask?.cancel()
         await MainActor.run {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             #if os(macOS)
@@ -152,6 +156,8 @@ actor NowPlayingService: NowPlayingServiceProtocol {
     // MARK: - Update
 
     func update(with snapshot: NowPlayingSnapshot) async {
+        // Another song or a radio took the lock screen: the cover still on the way is not theirs.
+        if snapshot.isLiveStream || snapshot.artworkURL != nil { artworkTask?.cancel() }
         if snapshot.isLiveStream {
             // Live stream: fresh dict with the IsLiveStream flag set.
             // Duration and elapsed time are intentionally omitted — Control Center hides
@@ -280,19 +286,16 @@ actor NowPlayingService: NowPlayingServiceProtocol {
             return
         }
 
-        // Slow path: fetch from URL and populate both caches.
-        if let artworkURL = snapshot.artworkURL,
-           let artwork = await artworkLoader.artwork(for: artworkURL, headers: snapshot.artworkHeaders),
-           // The song may have changed while its cover was on the way.
-           currentSong?.songId == snapshot.songId {
-            let fallback = baseInfo
+        // Slow path: not awaited. Session restore and song start wait for this method, and a server that
+        // does not answer for the cover would hold Siri, the widget and Control Center for the whole timeout.
+        guard let artworkURL = snapshot.artworkURL else { return }
+        artworkTask = Task { [artworkLoader] in
+            guard let artwork = await artworkLoader.artwork(for: artworkURL, headers: snapshot.artworkHeaders),
+                  !Task.isCancelled else { return }
             await MainActor.run {
-                var infoWithArt = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? fallback
-                infoWithArt[MPMediaItemPropertyArtwork] = artwork
-                MPNowPlayingInfoCenter.default().nowPlayingInfo = infoWithArt
-                #if os(macOS)
-                MPNowPlayingInfoCenter.default().playbackState = snapshot.playbackRate > 0 ? .playing : .paused
-                #endif
+                guard var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return }
+                info[MPMediaItemPropertyArtwork] = artwork
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             }
         }
     }

@@ -18,8 +18,7 @@ actor ArtworkLoader {
     private var cache: [URL: MPMediaItemArtwork] = [:]
     private let session: URLSession
 
-    init() {
-        let config = URLSessionConfiguration.default
+    init(config: URLSessionConfiguration = .default) {
         config.timeoutIntervalForRequest = 10
         config.timeoutIntervalForResource = 30
         session = ServerSession.make(config)
