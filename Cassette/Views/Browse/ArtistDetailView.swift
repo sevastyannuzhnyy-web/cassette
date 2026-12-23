@@ -100,7 +100,7 @@ struct ArtistDetailView: View {
                     let albums = vm.artist?.album ?? []
                     if albums.isEmpty {
                         if vm.isOffline || !isOnline {
-                            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+                            EmptyStateView.offline
                         } else {
                             EmptyStateView(systemImage: "square.stack", title: "No Albums")
                         }
