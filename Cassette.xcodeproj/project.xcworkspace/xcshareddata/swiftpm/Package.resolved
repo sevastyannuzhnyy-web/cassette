@@ -1,24 +1,6 @@
 {
-  "originHash" : "152d64c72a704cef76b9ffaff758b7ba8dc0ff8eb3168325a80e9c5fdcfc3b44",
+  "originHash" : "bcf313a13f570bd26bb6132de4ec870817c95215f6cfda658b216f4fbbdab37f",
   "pins" : [
-    {
-      "identity" : "audiostreaming",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/dimitris-c/AudioStreaming",
-      "state" : {
-        "revision" : "e28a74b7b8632fc14312b7a79dcd82fa302779af",
-        "version" : "1.4.5"
-      }
-    },
-    {
-      "identity" : "ogg-binary-xcframework",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sbooth/ogg-binary-xcframework",
-      "state" : {
-        "revision" : "c0e822e18738ad913864e98d9614927ac1e9337c",
-        "version" : "0.1.2"
-      }
-    },
     {
       "identity" : "swiftmuse",
       "kind" : "remoteSourceControl",
@@ -35,15 +17,6 @@
       "state" : {
         "revision" : "ab64756ba41ea68522f9fcb7a4b2045884737004",
         "version" : "0.9.1"
-      }
-    },
-    {
-      "identity" : "vorbis-binary-xcframework",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sbooth/vorbis-binary-xcframework",
-      "state" : {
-        "revision" : "842020eabcebe410e698c68545d6597b2d232e51",
-        "version" : "0.1.2"
       }
     }
   ],

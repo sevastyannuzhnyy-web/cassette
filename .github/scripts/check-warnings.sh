@@ -17,6 +17,7 @@ warnings=$(
         | grep -v '/SourcePackages/' \
         | grep -v '/DerivedData/' \
         | grep -v '/\.spm/' \
+        | grep -v '/Vendor/' \
         | sed "s|^${GITHUB_WORKSPACE:-$PWD}/||" \
         | sort -u || true
 )

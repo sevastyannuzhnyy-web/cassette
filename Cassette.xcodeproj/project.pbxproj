@@ -351,7 +351,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				DBA4A77B2F9BE3C8008BC5A9 /* XCRemoteSwiftPackageReference "swiftsonic" */,
-				DB2EFE072FBF805C00C2C11F /* XCRemoteSwiftPackageReference "AudioStreaming" */,
+				DB2EFE072FBF805C00C2C11F /* XCLocalSwiftPackageReference "Vendor/AudioStreaming" */,
 				DB4F5D3C3010E1F4004C2F1F /* XCRemoteSwiftPackageReference "SwiftMuse" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -964,15 +964,14 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		DB2EFE072FBF805C00C2C11F /* XCRemoteSwiftPackageReference "AudioStreaming" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/dimitris-c/AudioStreaming";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.4.4;
-			};
+/* Begin XCLocalSwiftPackageReference section */
+		DB2EFE072FBF805C00C2C11F /* XCLocalSwiftPackageReference "Vendor/AudioStreaming" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/AudioStreaming;
 		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
 		DB4F5D3C3010E1F4004C2F1F /* XCRemoteSwiftPackageReference "SwiftMuse" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/cassettelab/SwiftMuse";
@@ -994,7 +993,6 @@
 /* Begin XCSwiftPackageProductDependency section */
 		DB2EFE082FBF805C00C2C11F /* AudioStreaming */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = DB2EFE072FBF805C00C2C11F /* XCRemoteSwiftPackageReference "AudioStreaming" */;
 			productName = AudioStreaming;
 		};
 		DB4F5D3D3010E1F4004C2F1F /* SwiftMuse */ = {

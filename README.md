@@ -89,7 +89,7 @@ Join the beta: <https://testflight.apple.com/join/pxCpfpxF>
    cd cassette
    open Cassette.xcodeproj
    ```
-   Swift Package Manager resolves the dependencies (SwiftSonic and AudioStreaming) automatically — no extra setup.
+   Swift Package Manager resolves SwiftSonic automatically; AudioStreaming lives in [`Vendor/`](Vendor/README.md) with two fixes of ours. No extra setup.
 
 3. **Sign and run**
    - Select your team in Signing & Capabilities
@@ -207,7 +207,7 @@ Cassette is licensed under [MPL-2.0](LICENSE).
 - Modified files stay under MPL-2.0; you may combine them with proprietary code in a Larger Work.
 - The distributed builds (Homebrew, TestFlight) are the same source, signed for convenience.
 
-Dependencies: [SwiftSonic](https://github.com/CassetteLab/swiftsonic) (MIT) and [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) by Dimitris C. (MIT) — both compatible with MPL-2.0.
+Dependencies: [SwiftSonic](https://github.com/CassetteLab/swiftsonic) (MIT) and [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) by Dimitris C. (MIT, patched copy in `Vendor/`) — both compatible with MPL-2.0.
 
 > Code prior to commit 21f9227 was licensed under GPL-3.0-or-later.
 

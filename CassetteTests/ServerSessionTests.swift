@@ -2,6 +2,7 @@
 // Licensed under the Mozilla Public License 2.0.
 // See LICENSE file in the project root for full license information.
 
+import AudioStreaming
 import Foundation
 import Network
 import Testing
@@ -12,6 +13,8 @@ private final class OneShotServer: @unchecked Sendable {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "one-shot-server")
     private(set) var request = ""
+    /// Проходит, когда пришёл первый запрос.
+    let (arrivals, arrived) = AsyncStream.makeStream(of: Void.self)
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
     init(reply: String) async throws {
@@ -20,6 +23,7 @@ private final class OneShotServer: @unchecked Sendable {
             connection.start(queue: queue)
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, _, _ in
                 self?.request = String(decoding: data ?? Data(), as: UTF8.self)
+                self?.arrived.yield()
                 connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
             }
         }
@@ -52,6 +56,24 @@ struct ServerSessionTests {
         #expect(stranger.request.contains("GET /x"))
         #expect(!stranger.request.contains("proxy-secret"))
         #expect(stranger.request.contains("bytes=0-"))
+    }
+
+    @MainActor
+    @Test("the player's own network layer drops them too", .timeLimit(.minutes(1)))
+    func playerRedirectDropsHeaders() async throws {
+        let stranger = try await OneShotServer(reply: "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+        let server = try await OneShotServer(
+            reply: "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:\(stranger.port)/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        let player = AudioPlayer()
+        player.play(url: try #require(URL(string: "http://127.0.0.1:\(server.port)/rest/stream")),
+                    headers: ["CF-Access-Client-Secret": "proxy-secret"])
+
+        for await _ in stranger.arrivals { break }
+        player.stop()
+
+        #expect(server.request.contains("proxy-secret"))
+        #expect(stranger.request.contains("GET /x"))
+        #expect(!stranger.request.contains("proxy-secret"))
     }
 
     @Test("headers survive the same origin and the upgrade to https", arguments: [
