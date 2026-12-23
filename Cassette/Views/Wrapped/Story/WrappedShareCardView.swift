@@ -44,16 +44,16 @@ struct WrappedShareCardView: View {
                     shareStatRow(
                         icon: "clock.fill",
                         primary: data.totalSecondsListened.wrappedCompactLabel(),
-                        secondary: "listened this year"
+                        secondary: "за год"
                     )
                     if let track = data.topTracks.first {
                         shareStatRow(icon: "music.note", primary: track.title, secondary: track.artistName)
                     }
                     if let artist = data.topArtists.first {
-                        shareStatRow(icon: "person.fill", primary: artist.name, secondary: "top artist")
+                        shareStatRow(icon: "person.fill", primary: artist.name, secondary: "исполнитель года")
                     }
                     if let genre = data.dominantGenre {
-                        shareStatRow(icon: "guitars.fill", primary: genre, secondary: "top genre")
+                        shareStatRow(icon: "guitars.fill", primary: genre, secondary: "жанр года")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
