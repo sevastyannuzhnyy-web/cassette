@@ -34,7 +34,6 @@ struct SleepTimerMenu: View {
                     Text(verbatim: title)
                 }
             }
-            .menuOrder(.fixed)
         }
     }
 
