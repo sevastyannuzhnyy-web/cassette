@@ -54,10 +54,10 @@ struct ArtistListView: View {
             if let serverId = container?.serverState.activeServer?.id {
                 OfflineBrowseContent(serverId: serverId)
             } else {
-                EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+                EmptyStateView.offline
             }
         } else if let error = vm.error, vm.indexes.isEmpty {
-            EmptyStateView(error: error) { Task { await vm.load() } }
+            EmptyStateView(error: error, offersDownloads: true) { Task { await vm.load() } }
         } else if vm.indexes.isEmpty {
             EmptyStateView(systemImage: "music.mic", title: "No Artists")
         } else if gridLayout {
@@ -221,7 +221,7 @@ private struct OfflineBrowseContent: View {
 
     var body: some View {
         if tracks.isEmpty {
-            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+            EmptyStateView.offline
         } else {
             List {
                 Section("Downloaded Artists") {

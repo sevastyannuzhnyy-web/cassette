@@ -340,6 +340,8 @@ struct RootViewMacOS: View {
                 case .libraryFavorites:
                     // Строка «Любимое · N из M» в «Загрузках».
                     FavoritesView()
+                case .libraryDownloads:
+                    DownloadedView()
                 default:
                     EmptyView()
                 }

@@ -79,10 +79,10 @@ struct AlbumsListView: View {
             if let serverId = container?.serverState.activeServer?.id {
                 OfflineAlbumsContent(serverId: serverId)
             } else {
-                EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+                EmptyStateView.offline
             }
         } else if let error = vm.error, vm.albums.isEmpty {
-            EmptyStateView(error: error) { Task { await vm.load() } }
+            EmptyStateView(error: error, offersDownloads: true) { Task { await vm.load() } }
         } else if vm.albums.isEmpty {
             EmptyStateView(systemImage: "square.stack", title: "No Albums")
         } else if gridLayout {
@@ -207,7 +207,7 @@ private struct OfflineAlbumsContent: View {
 
     var body: some View {
         if displayAlbums.isEmpty {
-            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+            EmptyStateView.offline
         } else {
             List {
                 Section("Downloaded Albums") {

@@ -60,9 +60,9 @@ struct SongsListView: View {
         if vm.isLoading && vm.displaySongs.isEmpty {
             loadingProgress(vm)
         } else if container?.serverState.isOnline == false && vm.displaySongs.isEmpty {
-            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+            EmptyStateView.offline
         } else if let error = vm.error, vm.displaySongs.isEmpty {
-            EmptyStateView(error: error) { Task { await vm.load(sort: songSort) } }
+            EmptyStateView(error: error, offersDownloads: true) { Task { await vm.load(sort: songSort) } }
         } else if vm.displaySongs.isEmpty {
             EmptyStateView(systemImage: "music.note", title: "No Songs")
         } else {

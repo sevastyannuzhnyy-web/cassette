@@ -93,10 +93,10 @@ struct PlaylistListView: View {
             if let serverId = container?.serverState.activeServer?.id {
                 OfflinePlaylistContent(serverId: serverId)
             } else {
-                EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+                EmptyStateView.offline
             }
         } else if let error = vm.error, vm.playlists.isEmpty {
-            EmptyStateView(error: error) { Task { await vm.load() } }
+            EmptyStateView(error: error, offersDownloads: true) { Task { await vm.load() } }
         } else if vm.playlists.isEmpty && vm.bestOfPlaylists.isEmpty {
             EmptyStateView(systemImage: "list.bullet", title: "No Playlists")
         } else if vm.isEmptyBecauseFiltered {
@@ -380,7 +380,7 @@ private struct OfflinePlaylistContent: View {
 
     var body: some View {
         if playlists.isEmpty {
-            EmptyStateView(systemImage: "wifi.slash", title: "You're Offline")
+            EmptyStateView.offline
         } else {
             List {
                 Section("Downloaded Playlists") {
