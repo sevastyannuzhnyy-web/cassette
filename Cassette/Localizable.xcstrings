@@ -1348,16 +1348,6 @@
         }
       }
     },
-    "Copy Public Link" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скопировать публичную ссылку"
-          }
-        }
-      }
-    },
     "Copyright" : {
       "localizations" : {
         "ru" : {
@@ -4257,16 +4247,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настройки"
-          }
-        }
-      }
-    },
-    "Share" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поделиться"
           }
         }
       }

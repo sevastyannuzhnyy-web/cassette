@@ -13,7 +13,7 @@ import UIKit
 
 /// The consistent native share actions used by player menus and song context menus.
 ///
-/// There are two, deliberately. Sharing the title and artist as text works everywhere, offline
+/// There are two, deliberately, behind one «Поделиться». Sharing the title and artist as text works everywhere, offline
 /// included. A public link only means something when the server is reachable by whoever receives
 /// it — many libraries live on a LAN or behind a VPN — and it exposes the track to anyone holding
 /// the URL. That is a choice someone makes on purpose, not a side effect of tapping "Share".
@@ -24,19 +24,28 @@ struct SongShareButton: View {
     @Environment(\.appContainer) private var container
 
     var body: some View {
-        Group {
-            shareDetailsButton
-            if canCreatePublicLink {
+        if canCreatePublicLink {
+            Menu {
+                shareDetailsButton { label("Текстом", systemImage: "text.quote") }
                 Button {
                     createPublicLink()
                 } label: {
-                    if showsIcon {
-                        Label("Copy Public Link", systemImage: "link")
-                    } else {
-                        Text("Copy Public Link")
-                    }
+                    label("Ссылкой для прослушивания", systemImage: "link")
                 }
+            } label: {
+                label("Поделиться", systemImage: "square.and.arrow.up")
             }
+        } else {
+            shareDetailsButton { label("Поделиться", systemImage: "square.and.arrow.up") }
+        }
+    }
+
+    @ViewBuilder
+    private func label(_ title: String, systemImage: String) -> some View {
+        if showsIcon {
+            Label { Text(verbatim: title) } icon: { Image(systemName: systemImage) }
+        } else {
+            Text(verbatim: title)
         }
     }
 
@@ -68,8 +77,7 @@ struct SongShareButton: View {
         }
     }
 
-    @ViewBuilder
-    private var shareDetailsButton: some View {
+    private func shareDetailsButton(@ViewBuilder label: () -> some View) -> some View {
         #if os(macOS)
         Button {
             let text = SongShareContent(song: song).text
@@ -78,16 +86,10 @@ struct SongShareButton: View {
                 MacOSSongSharePresenter.present(text: text)
             }
         } label: {
-            if showsIcon {
-                Label("Share", systemImage: "square.and.arrow.up")
-            } else {
-                Text("Share")
-            }
+            label()
         }
         #else
-        ShareLink(item: SongShareContent(song: song).text) {
-            Label("Share", systemImage: "square.and.arrow.up")
-        }
+        ShareLink(item: SongShareContent(song: song).text, label: label)
         #endif
     }
 }

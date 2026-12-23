@@ -984,7 +984,7 @@ func goToPlayingArtist(playerState: PlayerState, container: AppContainer?) {
 
 // MARK: - «…» menu of the playing track
 
-/// The player's «…» menu: album, artist, playlist, share, instant mix, smart shuffle. Shared by the
+/// The player's «…» menu: album, artist, playlist, instant mix, sleep timer, share, smart shuffle. Shared by the
 /// full player and the iPhone wave-style player; `whyThisTrack` adds the wave's explanation item.
 struct PlayerTrackMenu<MenuLabel: View>: View {
     let playerState: PlayerState
@@ -1025,17 +1025,16 @@ struct PlayerTrackMenu<MenuLabel: View>: View {
                     songToAddToPlaylist = playerState.currentTrack
                 }
                 .disabled(!isOnline || playerState.currentTrack == nil)
-                Divider()
-                if let track = playerState.currentTrack {
-                    SongShareButton(song: track)
-                    Divider()
-                }
                 Button("Instant Mix", systemImage: instantMixSymbol) {
                     guard let track = playerState.currentTrack else { return }
                     startInstantMix(from: .song(id: track.id), using: container, startingWith: track)
                 }
                 .disabled(!isOnline || playerState.currentTrack == nil)
-                Divider()
+            }
+            SleepTimerMenu(playerState: playerState, container: container)
+            Divider()
+            if let track = playerState.currentTrack {
+                SongShareButton(song: track)
             }
             if showsSmartShuffle {
                 Button {
@@ -1050,6 +1049,8 @@ struct PlayerTrackMenu<MenuLabel: View>: View {
         } label: {
             label()
         }
+        // The menu opens upwards and would put its last rows on top, the wave's first one near the finger.
+        .menuOrder(whyThisTrack == nil ? .fixed : .automatic)
         .buttonStyle(.plain)
         .accessibilityLabel("More options")
         .sheet(isPresented: $showAlbumSheet) {

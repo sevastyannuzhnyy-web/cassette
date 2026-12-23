@@ -450,6 +450,9 @@ struct FullPlayerExpandedView: View {
             Divider()
             Button("Add to Playlist…") { showAddToPlaylist = true }
                 .disabled(!isOnline)
+            if let state = container?.playerState {
+                SleepTimerMenu(playerState: state, container: container, showsIcon: false)
+            }
             if let track = currentTrack {
                 Divider()
                 SongShareButton(song: track, showsIcon: false)
@@ -464,7 +467,7 @@ struct FullPlayerExpandedView: View {
         .foregroundStyle(Color.white.opacity(0.8))
         .tint(Color.white)
         .fixedSize()
-        .disabled(noTrack)
+        .disabled(container?.playerState.hasNowPlaying != true)
         .accessibilityLabel("More")
     }
 
@@ -681,55 +684,73 @@ struct FullPlayerExpandedView: View {
             ContentUnavailableView("No tracks in queue", systemImage: "list.bullet.indent")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            List {
-                if let current = currentTrack {
-                    Section("Now Playing") {
-                        ExpandedQueueRow(track: current, isCurrent: true)
-                    }
-                }
-
-                if !upNext.isEmpty {
-                    Section("Up Next") {
-                        ForEach(Array(upNext.enumerated()), id: \.offset) { offset, track in
-                            let absoluteIndex = currentIndex + 1 + offset
-                            ExpandedQueueRow(track: track, isCurrent: false)
-                                .contentShape(Rectangle())
-                                .overlay(alignment: .top) {
-                                    if dropTargetGap == absoluteIndex { queueInsertionLine }
-                                }
-                                .overlay(alignment: .bottom) {
-                                    if offset == upNext.count - 1 && dropTargetGap == absoluteIndex + 1 { queueInsertionLine }
-                                }
-                                .onTapGesture {
-                                    Task { await container?.play(queue, at: absoluteIndex) }
-                                }
-                                .onDrag {
-                                    // Positional payload — the delegate resolves by position, never song id.
-                                    draggedQueueIndex = absoluteIndex
-                                    return NSItemProvider(object: "\(absoluteIndex)" as NSString)
-                                }
-                                .onDrop(of: [UTType.text], delegate: QueueReorderDropDelegate(
-                                    targetIndex: absoluteIndex,
-                                    draggedIndex: $draggedQueueIndex,
-                                    dropTargetGap: $dropTargetGap,
-                                    move: { from, toOffset in
-                                        Task { await container?.playerService.moveInQueue(fromIndex: from, toIndex: toOffset) }
+            ScrollViewReader { proxy in
+                List {
+                    if let played = container?.playerState.played, !played.isEmpty {
+                        Section {
+                            ForEach(played) { played in
+                                ExpandedQueueRow(track: played.song, isCurrent: false, isReorderable: false)
+                                    .opacity(0.6)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        Task { await container?.play(queue, at: played.index) }
                                     }
-                                ))
+                            }
+                        } header: { Text(verbatim: "Играло") }
+                    }
+
+                    if let current = currentTrack {
+                        Section("Now Playing") {
+                            ExpandedQueueRow(track: current, isCurrent: true)
+                                .id("current")
                         }
-                        .onDelete { indexSet in
-                            let absoluteIndices = indexSet.sorted(by: >).map { currentIndex + 1 + $0 }
-                            Task {
-                                for absoluteIndex in absoluteIndices {
-                                    await container?.playerService.removeFromQueue(at: absoluteIndex)
+                    }
+
+                    if !upNext.isEmpty {
+                        Section("Up Next") {
+                            ForEach(Array(upNext.enumerated()), id: \.offset) { offset, track in
+                                let absoluteIndex = currentIndex + 1 + offset
+                                ExpandedQueueRow(track: track, isCurrent: false)
+                                    .contentShape(Rectangle())
+                                    .overlay(alignment: .top) {
+                                        if dropTargetGap == absoluteIndex { queueInsertionLine }
+                                    }
+                                    .overlay(alignment: .bottom) {
+                                        if offset == upNext.count - 1 && dropTargetGap == absoluteIndex + 1 { queueInsertionLine }
+                                    }
+                                    .onTapGesture {
+                                        Task { await container?.play(queue, at: absoluteIndex) }
+                                    }
+                                    .onDrag {
+                                        // Positional payload — the delegate resolves by position, never song id.
+                                        draggedQueueIndex = absoluteIndex
+                                        return NSItemProvider(object: "\(absoluteIndex)" as NSString)
+                                    }
+                                    .onDrop(of: [UTType.text], delegate: QueueReorderDropDelegate(
+                                        targetIndex: absoluteIndex,
+                                        draggedIndex: $draggedQueueIndex,
+                                        dropTargetGap: $dropTargetGap,
+                                        move: { from, toOffset in
+                                            Task { await container?.playerService.moveInQueue(fromIndex: from, toIndex: toOffset) }
+                                        }
+                                    ))
+                            }
+                            .onDelete { indexSet in
+                                let absoluteIndices = indexSet.sorted(by: >).map { currentIndex + 1 + $0 }
+                                Task {
+                                    for absoluteIndex in absoluteIndices {
+                                        await container?.playerService.removeFromQueue(at: absoluteIndex)
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .onAppear { proxy.scrollTo("current", anchor: .top) }
+                .onChange(of: currentIndex) { proxy.scrollTo("current", anchor: .top) }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
         }
     }
 
@@ -776,6 +797,7 @@ struct FullPlayerExpandedView: View {
 private struct ExpandedQueueRow: View {
     let track: DisplayableSong
     let isCurrent: Bool
+    var isReorderable = true
 
     @Environment(\.appContainer) private var container
     @Environment(\.cassettePlayingAccent) private var playingAccent
@@ -806,7 +828,7 @@ private struct ExpandedQueueRow: View {
 
             if isCurrent {
                 NowPlayingBarsIndicator(isPlaying: isPlaying)
-            } else {
+            } else if isReorderable {
                 ReorderIndicator()
             }
         }
