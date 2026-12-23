@@ -197,6 +197,7 @@ struct WaveAbsentTests {
         let h = makeHarness()
         await h.model.loadPicks()
         let ids = h.model.picks.map(\.id)
+        try #require(ids.count == 20)
 
         await h.model.playFromDevice(h.model.picks[3])
 
@@ -314,7 +315,7 @@ struct WaveAbsentTests {
     func outsidePlaysLibrary() async throws {
         let h = makeHarness()
         try await h.model.toggleFromOutside(isOnline: true)
-        #expect(h.player.playCalls.count == 1 && h.player.playCalls[0].count == 100)
+        #expect(h.player.playCalls.map(\.count) == [100])
         try await h.model.toggleFromOutside(isOnline: true)
         #expect(h.player.state.playbackState == .paused && h.player.playCalls.count == 1)
 
