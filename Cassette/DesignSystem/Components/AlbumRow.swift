@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Flat list cell for an album — cover 60pt, name, artist, year.
+/// Flat list cell for an album — cover 56pt, name, then artist and year.
 /// Used in search results and any flat album list (not grids; see ArtistDetailView).
 struct AlbumRow: View {
     let albumId: String
@@ -26,16 +26,10 @@ struct AlbumRow: View {
                     .font(.cassetteCellTitle)
                     .foregroundStyle(.primary)
                     .cassetteTitleLines()
-                if let artist {
-                    Text(artist)
-                        .font(.cassetteCellSubtitle)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                if let year {
-                    Text(String(year))
-                        .font(.cassetteCaption)
-                        .foregroundStyle(.tertiary)
+                // The year drops to its own line rather than cut the artist short.
+                ViewThatFits(in: .horizontal) {
+                    subtitle([[artist, year.map(String.init)].compactMap(\.self).joined(separator: " · ")])
+                    subtitle([artist, year.map(String.init)].compactMap(\.self))
                 }
             }
 
@@ -55,6 +49,17 @@ struct AlbumRow: View {
             coverImage: coverImage,
             favoriteType: .album
         )
+    }
+
+    private func subtitle(_ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(lines.filter { !$0.isEmpty }, id: \.self) { line in
+                Text(verbatim: line)
+                    .font(.cassetteCellSubtitle)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
     }
 }
 
