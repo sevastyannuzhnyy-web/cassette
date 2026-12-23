@@ -25,8 +25,10 @@ extension AppContainer {
     /// stays behind it. A station has no queue to join.
     static func placeForFetched(in state: PlayerState) -> FetchedSongPlace {
         if state.isLiveStream { return .libraryOnly }
+        // A queue on its way has a place too, even when nothing has played before it.
+        if state.playbackState == .loading { return .next }
         guard state.queue.indices.contains(state.currentIndex) else { return .alone }
-        return state.playbackState == .playing || state.playbackState == .loading ? .next : .now
+        return state.playbackState == .playing ? .next : .now
     }
 
     func playFetched(_ song: DisplayableSong) async {

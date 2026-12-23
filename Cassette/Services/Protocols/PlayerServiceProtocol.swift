@@ -72,6 +72,8 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
     /// Applies the given volume (0.0–1.0) to AVPlayer and persists it to UserDefaults.
     func setVolume(_ volume: Float) async
     func togglePlayPause() async
+    /// Pauses at the date, fading out, or at the end of the song; nil turns the timer off.
+    func setSleepTimer(_ timer: SleepTimer?) async
     /// Lightweight position-only flush — called from scenePhase .inactive on iOS.
     func saveCurrentPosition() async
     /// Re-reads ReplayGainSettings and reapplies gain to the current track.
@@ -88,4 +90,5 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
 extension PlayerServiceProtocol {
     func restoreFromOtherDevice() async -> Bool { false }
     func setWavePlaying(_ playing: Bool) async {}
+    func setSleepTimer(_ timer: SleepTimer?) async {}
 }

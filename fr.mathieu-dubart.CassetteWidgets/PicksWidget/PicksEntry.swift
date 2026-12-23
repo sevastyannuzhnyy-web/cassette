@@ -44,21 +44,26 @@ struct PicksProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PicksEntry>) -> Void) {
         let picks = SharedPicks.load()
-        let dates = SharedPicks.timelineDates(from: Date(), builtAt: picks?.builtAt)
-        completion(Timeline(entries: entries(at: dates, of: picks), policy: .atEnd))
+        let now = Date()
+        let dates = SharedPicks.timelineDates(from: now, builtAt: picks?.builtAt) + [nowPlaying()?.stopDate(after: now)].compactMap { $0 }
+        completion(Timeline(entries: entries(at: dates.sorted(), of: picks), policy: .atEnd))
     }
 
     private func entries(at dates: [Date], of picks: SharedPicks?) -> [PicksEntry] {
         guard let picks else { return dates.map { PicksEntry(date: $0) } }
         let rows = picks.rows(page: SharedPicks.page()).map { PicksEntry.Row(pick: $0, cover: cover($0.coverArtFilename)) }
         let defaults = SharedStorage.defaults
-        let playing = defaults.data(forKey: SharedStorageKey.nowPlayingState.rawValue)
-            .flatMap { try? JSONDecoder().decode(SharedNowPlayingState.self, from: $0) }
+        let playing = nowPlaying()
         return dates.map {
             PicksEntry(date: $0, rows: rows, isStale: picks.isStale(at: $0), hasMore: picks.hasMore,
-                       playingId: playing?.isPlaying == true ? playing?.track?.id : nil,
+                       playingId: playing?.isPlaying(at: $0) == true ? playing?.track?.id : nil,
                        isWavePlaying: defaults.bool(forKey: SharedStorageKey.isWavePlaying.rawValue))
         }
+    }
+
+    private func nowPlaying() -> SharedNowPlayingState? {
+        SharedStorage.defaults.data(forKey: SharedStorageKey.nowPlayingState.rawValue)
+            .flatMap { try? JSONDecoder().decode(SharedNowPlayingState.self, from: $0) }
     }
 
     /// Сразу маленькой: файл 600 px, а памяти у расширения 30 МБ на все записи таймлайна.

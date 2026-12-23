@@ -93,23 +93,23 @@ actor WidgetSyncService {
 
     /// Записи не чаще раза в `playStateInterval`; последнее состояние в пачке не теряется, а пишется позже,
     /// иначе виджет остался бы на предыдущем.
-    func onPlayStateChanged(isPlaying: Bool, track: SharedTrackInfo?) async {
+    func onPlayStateChanged(isPlaying: Bool, track: SharedTrackInfo?, endsAt: Date? = nil) async {
         playStateTask?.cancel()
         playStateTask = nil
         let wait = playStateInterval - Date().timeIntervalSince(lastPlayStateChangeDate)
         guard wait > 0 else {
-            await writePlayState(isPlaying: isPlaying, track: track)
+            await writePlayState(isPlaying: isPlaying, track: track, endsAt: endsAt)
             return
         }
         playStateTask = Task {
             do { try await Task.sleep(for: .seconds(wait)) } catch { return }
-            await writePlayState(isPlaying: isPlaying, track: track)
+            await writePlayState(isPlaying: isPlaying, track: track, endsAt: endsAt)
         }
     }
 
-    private func writePlayState(isPlaying: Bool, track: SharedTrackInfo?) async {
+    private func writePlayState(isPlaying: Bool, track: SharedTrackInfo?, endsAt: Date?) async {
         lastPlayStateChangeDate = Date()
-        let nowPlaying = SharedNowPlayingState(track: track, isPlaying: isPlaying, lastUpdated: Date())
+        let nowPlaying = SharedNowPlayingState(track: track, isPlaying: isPlaying, lastUpdated: Date(), endsAt: endsAt)
         if let encoded = try? JSONEncoder().encode(nowPlaying) {
             defaults.set(encoded, forKey: SharedStorageKey.nowPlayingState.rawValue)
         }

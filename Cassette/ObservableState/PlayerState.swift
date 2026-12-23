@@ -7,6 +7,12 @@ import Foundation
 import Observation
 import SwiftSonic
 
+/// When the music stops by itself. A date, not a counter: it holds through a suspended app.
+nonisolated enum SleepTimer: Equatable, Sendable {
+    case at(Date)
+    case endOfTrack
+}
+
 /// Observable UI state for playback. Updated by PlayerService via MainActor.run.
 /// Single source of truth consumed by MiniPlayer, FullPlayer, NowPlayingService,
 /// and (v1.2) CarPlay scene — no duplicated playback state anywhere else.
@@ -45,6 +51,26 @@ final class PlayerState {
     static var savedContinuesWithWave: Bool {
         get { UserDefaults.standard.object(forKey: "cassette.player.waveAfterQueue") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "cassette.player.waveAfterQueue") }
+    }
+
+    /// Set and cleared by PlayerService.
+    var sleepTimer: SleepTimer?
+
+    struct PlayedSong: Identifiable {
+        let index: Int
+        let song: DisplayableSong
+        var id: String { "played-\(index)" }
+    }
+
+    /// Songs of this queue that have started: an album opened in the middle did not play its first ones.
+    var startedIds: Set<String> = []
+
+    /// What has been on before the current song, the freshest last.
+    var played: [PlayedSong] {
+        guard queue.indices.contains(currentIndex) else { return [] }
+        return queue[..<currentIndex].enumerated()
+            .filter { startedIds.contains($1.id) }
+            .map { PlayedSong(index: $0, song: $1) }
     }
 
     // MARK: - Derived UI state

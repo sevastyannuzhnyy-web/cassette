@@ -11,4 +11,16 @@ nonisolated struct SharedNowPlayingState: Codable, Hashable, Sendable {
     let track: SharedTrackInfo?
     let isPlaying: Bool
     let lastUpdated: Date
+    /// Past it the song is over and a living app would have written again: it was killed. Nil for a radio
+    /// and in JSON written before the field.
+    var endsAt: Date?
+
+    func isPlaying(at date: Date) -> Bool {
+        isPlaying && (endsAt.map { date < $0 } ?? true)
+    }
+
+    /// The moment a widget has to redraw itself without the app.
+    func stopDate(after now: Date) -> Date? {
+        isPlaying(at: now) ? endsAt : nil
+    }
 }

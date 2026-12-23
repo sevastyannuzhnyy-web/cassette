@@ -1348,16 +1348,6 @@
         }
       }
     },
-    "Copy Public Link" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скопировать публичную ссылку"
-          }
-        }
-      }
-    },
     "Could not change library." : {
       "localizations" : {
         "ru" : {
@@ -4167,16 +4157,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настройки"
-          }
-        }
-      }
-    },
-    "Share" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поделиться"
           }
         }
       }

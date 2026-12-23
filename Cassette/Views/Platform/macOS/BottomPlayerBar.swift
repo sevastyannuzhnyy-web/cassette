@@ -136,7 +136,7 @@ struct BottomPlayerBar: View {
 
                 Spacer(minLength: 0)
 
-                if !noTrack {
+                if container?.playerState.hasNowPlaying == true {
                     ellipsisMenu
                 }
             }
@@ -230,6 +230,9 @@ struct BottomPlayerBar: View {
                 showAddToPlaylist = true
             }
             .disabled(noTrack || container?.serverState.isOnline != true)
+            if let state = container?.playerState {
+                SleepTimerMenu(playerState: state, container: container, showsIcon: false)
+            }
             if let track = currentTrack {
                 Divider()
                 SongShareButton(song: track, showsIcon: false)
@@ -253,7 +256,6 @@ struct BottomPlayerBar: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .disabled(noTrack)
         .accessibilityLabel("More")
     }
 
