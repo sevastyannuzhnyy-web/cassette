@@ -1,3 +1,5 @@
+// В App Store поиска по чужим каталогам нет: сборка с MOOZIG_STORE его не содержит.
+#if !MOOZIG_STORE
 import SwiftUI
 
 /// Песни из Яндекс Музыки и Apple Music под результатами библиотеки: тап качает песню на сервер и включает её.
@@ -156,3 +158,4 @@ private struct DownloadStopRing: View {
         .onAppear { spinning = true }
     }
 }
+#endif

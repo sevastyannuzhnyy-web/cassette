@@ -86,7 +86,9 @@ struct SearchView: View {
     @Binding var path: NavigationPath
     @Environment(\.appContainer) private var container
     @State private var viewModel: SearchViewModel?
+    #if !MOOZIG_STORE
     @State private var fetchModel: SongFetchModel?
+    #endif
     @State private var songToAddToPlaylist: DisplayableSong?
     @State private var connectionChanges = 0
 
@@ -222,9 +224,11 @@ struct SearchView: View {
             if viewModel == nil, let state = container?.serverState {
                 viewModel = SearchViewModel(libraryService: svc, serverState: state)
             }
+            #if !MOOZIG_STORE
             if fetchModel == nil, let container {
                 fetchModel = Self.makeFetchModel(container)
             }
+            #endif
             Logger.ui.debug("[SEARCH-OPEN] SearchView.onAppear done — \(Int(Date().timeIntervalSince(t0) * 1000))ms — viewModel \(wasNil ? "created" : "already existed", privacy: .public)")
         }
         // Сеть слушает дочерний вью: наблюдение isOnline прямо в этом body ломало навигацию.
@@ -236,9 +240,13 @@ struct SearchView: View {
             // trigger a SwiftUI re-render while the search bar animation is in flight.
             let t0 = Date()
             Logger.ui.debug("[SEARCH-OPEN] task(id:searchQuery) fired — query='\(searchQuery, privacy: .public)'")
+            #if MOOZIG_STORE
+            await viewModel?.search(query: searchQuery)
+            #else
             async let catalog: Void = fetchModel?.search(query: searchQuery) ?? ()
             await viewModel?.search(query: searchQuery)
             await catalog
+            #endif
             Logger.ui.debug("[SEARCH-OPEN] task(id:searchQuery) done — \(Int(Date().timeIntervalSince(t0) * 1000))ms")
         }
         .sheet(item: $songToAddToPlaylist) { song in
@@ -290,11 +298,19 @@ struct SearchView: View {
 
     @ViewBuilder
     private func catalogSection(libraryEmpty: Bool, hiddenSongIds: Set<String>) -> some View {
+        #if MOOZIG_STORE
+        if libraryEmpty {
+            EmptyStateView(systemImage: "magnifyingglass", title: "Ничего не нашлось")
+                .listRowSeparator(.hidden)
+        }
+        #else
         if let fetchModel {
             CatalogSearchSection(model: fetchModel, libraryEmpty: libraryEmpty, hiddenSongIds: hiddenSongIds)
         }
+        #endif
     }
 
+    #if !MOOZIG_STORE
     /// Песня, что уже была в библиотеке, играет как тап в результатах библиотеки: волна дальше идёт от неё.
     /// Скачанную волна ещё не знает (/seed ответил бы 400): она встаёт следующей, повторный тап играет её одну.
     private static func makeFetchModel(_ container: AppContainer) -> SongFetchModel {
@@ -313,6 +329,7 @@ struct SearchView: View {
             showError: { container.toastService.showError($0) }
         )
     }
+    #endif
 
     /// While a newer query is in flight the previous results stay in place, dimmed, with a small
     /// spinner in the first title row: the list never blanks out between keystrokes.

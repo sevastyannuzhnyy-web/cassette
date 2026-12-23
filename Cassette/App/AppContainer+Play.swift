@@ -18,6 +18,7 @@ extension AppContainer {
         await orTell { try await playerService.playShuffled(tracks: songs) }
     }
 
+    #if !MOOZIG_STORE
     /// Where a song the server has just downloaded goes (GET-01).
     enum FetchedSongPlace: Equatable { case next, now, alone, libraryOnly }
 
@@ -47,6 +48,7 @@ extension AppContainer {
         }
         toastService.showConfirmation(title, subtitle: [song.title, song.artist].compactMap(\.self).joined(separator: " · "), coverArtId: song.coverArtId)
     }
+    #endif
 
     private func orTell(_ start: () async throws -> Void) async -> Bool {
         do {

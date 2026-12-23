@@ -1,3 +1,5 @@
+// В App Store поиска по чужим каталогам нет: сборка с MOOZIG_STORE его не содержит.
+#if !MOOZIG_STORE
 import Foundation
 import OSLog
 import SwiftSonic
@@ -134,6 +136,8 @@ final class SongFetchClient {
             Logger.wave.error("SongFetch /\(path, privacy: .public) unreachable: \(WaveLog.describe(error), privacy: .public)")
             throw WaveClientError.unreachable
         }
+        // 404 тут бывает и у живого сервиса (загрузка забыта), поэтому остаётся статусом.
+        if http.isForeign(to: request, apiPath: Self.apiPath, body: data) { throw WaveClientError.absent }
         switch http.statusCode {
         case 200..<300: return data
         case 401: throw WaveClientError.unauthorized
@@ -155,3 +159,4 @@ final class SongFetchClient {
         }
     }
 }
+#endif

@@ -74,9 +74,13 @@ private func track() throws -> CatalogTrack {
 
     @Test func serverWithoutServiceStaysQuiet() async throws {
         // Сервер без getsong (чужой Navidrome): не «каталоги не ответили» на каждый запрос, а тишина.
-        let model = makeModel(WaveStubTransport { _ in .init(status: 404) }, played: Played())
-        await model.search(query: "x")
-        #expect(model.search == .idle)
+        // Navidrome уводит незнакомый путь на свою страницу.
+        let page = WaveStubTransport.Reply(status: 200, body: Data("<!doctype html>".utf8), url: URL(string: "https://wave.test:8443/app/")!)
+        for reply in [WaveStubTransport.Reply(status: 404), page] {
+            let model = makeModel(WaveStubTransport { _ in reply }, played: Played())
+            await model.search(query: "x")
+            #expect(model.search == .idle)
+        }
     }
 
     @Test func loadingShowsBeforeDebounceEnds() async throws {
