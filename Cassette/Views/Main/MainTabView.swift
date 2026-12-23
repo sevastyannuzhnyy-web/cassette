@@ -38,6 +38,13 @@ struct MainTabView: View {
     @MainActor private static var usesSidebarLayout: Bool {
         UIDevice.current.userInterfaceIdiom == .pad
     }
+
+    /// На iPad система прячет поле за лупу, и вкладка «Поиск» открывается пустой.
+    @MainActor private static var searchPlacement: SearchFieldPlacement {
+        usesSidebarLayout ? .navigationBarDrawer(displayMode: .always) : .automatic
+    }
+    #else
+    private static let searchPlacement = SearchFieldPlacement.automatic
     #endif
 
     private var hasTrack: Bool {
@@ -214,7 +221,7 @@ struct MainTabView: View {
                     SearchView(searchQuery: $searchText, path: $searchPath)
                         .navigationTitle("Search")
                 }
-                .searchable(text: $searchText, prompt: "Artists, albums, songs\u{2026}")
+                .searchable(text: $searchText, placement: Self.searchPlacement, prompt: "Artists, albums, songs\u{2026}")
             }
         }
         #if os(iOS)
