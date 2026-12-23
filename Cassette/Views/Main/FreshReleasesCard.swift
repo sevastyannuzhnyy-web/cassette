@@ -21,9 +21,7 @@ struct FreshReleasesCard: View {
                 Spacer(minLength: 0)
                 if !releases.isEmpty {
                     Button(action: onSeeAll) {
-                        Text("See all")
-                            .font(.cassetteCaption)
-                            .foregroundStyle(Color.cassetteAccent)
+                        SeeAllLabel()
                     }
                     .buttonStyle(.plain)
                 }

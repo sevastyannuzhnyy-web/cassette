@@ -275,9 +275,7 @@ struct DiscoverView: View {
                 NavigationLink {
                     WrappedYearlyListView()
                 } label: {
-                    Text("See all")
-                        .font(.cassetteCaption)
-                        .foregroundStyle(Color.cassetteAccent)
+                    SeeAllLabel()
                 }
                 .buttonStyle(.plain)
             }
@@ -324,9 +322,7 @@ struct DiscoverView: View {
                     NavigationLink {
                         RadioListView()
                     } label: {
-                        Text("See all")
-                            .font(.cassetteCaption)
-                            .foregroundStyle(Color.cassetteAccent)
+                        SeeAllLabel()
                     }
                     .buttonStyle(.plain)
                 }
