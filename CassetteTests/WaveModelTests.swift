@@ -210,7 +210,7 @@ final class WaveServerStub {
     private let catalog = (1...40).map { "t\($0)" }
     private var head = 0
     private var courseY = 0.5
-    private var tune = WaveTune(flow: 0.3, novelty: 0.2)
+    private var tune = WaveTune(flow: 0.3)
     private var answer: String?
     private var log: [String] = []
     private var gates: [String: WaveGate] = [:]
@@ -282,8 +282,7 @@ final class WaveServerStub {
             case "course": courseY = Double(body["y"] ?? "") ?? courseY
             case "reset": courseY = 0.5
             case "tune":
-                tune = WaveTune(flow: Double(body["flow"] ?? "") ?? tune.flow,
-                                novelty: Double(body["novelty"] ?? "") ?? tune.novelty)
+                tune = WaveTune(flow: Double(body["flow"] ?? "") ?? tune.flow)
             case "ask":
                 answer = "Понял: \(body["text"] ?? "")"
                 if let askHead { head = askHead }
@@ -1486,9 +1485,9 @@ struct WaveModelTests {
         let h = makeHarness()
         await h.model.start()
         await settle(h)
-        #expect(h.model.state?.tune == WaveTune(flow: 0.3, novelty: 0.2))
+        #expect(h.model.state?.tune == WaveTune(flow: 0.3))
         let gate = h.server.gate("tune")
-        let wanted = WaveTune(flow: 0, novelty: 0.5)
+        let wanted = WaveTune(flow: 0)
 
         let first = Task { await h.model.setTune(wanted) }
         await gate.arrived()
@@ -1501,7 +1500,7 @@ struct WaveModelTests {
         #expect(h.model.state?.tune == wanted)
         let sent = h.transport.requests.filter { $0.url?.lastPathComponent == "tune" }
         #expect(sent.count == 1)
-        #expect(sent.first.map(WaveAPIFixtures.bodyJSON) == ["flow": "0", "novelty": "0.5"])
+        #expect(sent.first.map(WaveAPIFixtures.bodyJSON) == ["flow": "0"])
         #expect(h.player.state.currentTrack?.id == "t1")
     }
 
@@ -1511,13 +1510,13 @@ struct WaveModelTests {
         await h.model.start()
         await settle(h)
         let gate = h.server.gate("tune")
-        let change = Task { await h.model.setTune(WaveTune(flow: 1, novelty: 0.2)) }
+        let change = Task { await h.model.setTune(WaveTune(flow: 1)) }
         await gate.arrived()
         h.server.setOffline(true)
         gate.open()
         await change.value
         #expect(h.model.pendingTune == nil)
-        #expect(h.model.state?.tune == WaveTune(flow: 0.3, novelty: 0.2))
+        #expect(h.model.state?.tune == WaveTune(flow: 0.3))
     }
 
     @Test("«Как обычно»: подпись сразу, ошибка сервера снимает ожидание")
@@ -1654,6 +1653,44 @@ struct WaveModelTests {
         #expect(h.player.state.currentTrack?.id == "t25")
         #expect(h.player.playCalls.count == calls)
         #expect(!h.server.events.contains { $0.hasPrefix("skipped") })
+    }
+
+    @Test("карту или ползунок увели далеко: хвост уже новый, тост «Включить сейчас»; рядом тоста нет",
+          arguments: [(0.9, true), (0.6, false)])
+    func farCourseOffersNow(y: Double, offers: Bool) async {
+        let h = makeHarness()
+        await h.model.start()
+        await settle(h)
+        await h.model.setCourse(x: 0.55, y: y)
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "t1")
+        #expect(h.toast.current?.action == (offers ? .playCourseNow(trackId: "t2") : nil))
+    }
+
+    // MARK: «Волна от песни» (SIM-02)
+
+    @Test("волна от песни: играет сразу, хвост от неё")
+    func waveFromSong() async {
+        let h = makeHarness()
+        #expect(await h.model.playWave(from: WaveAPIFixtures.track("t20").displayableSong))
+        await settle(h)
+        #expect(h.player.playCalls == [["t20"]])
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.upcomingIds.first == "t21")
+        #expect(h.model.pendingCourse == nil)
+    }
+
+    @Test("волна не знает песню или молчит: песня доигрывает вне волны, зовущий собирает Instant Mix", arguments: [false, true])
+    func waveFromSongFallsBack(offline: Bool) async {
+        let h = makeHarness()
+        h.server.unknownSeeds = ["mine-a"]
+        h.server.setOffline(offline)
+        #expect(await h.model.playWave(from: WaveAPIFixtures.track("mine-a").displayableSong) == false)
+        await settle(h)
+        #expect(h.player.state.currentTrack?.id == "mine-a")
+        #expect(!h.model.isPlayingWave)
+        #expect(h.player.wavePlayingCalls == [true, false])
+        #expect(h.toast.current == nil)
     }
 
     @Test("ask «не понял»: курс тот же, тоста нет, песня та же")

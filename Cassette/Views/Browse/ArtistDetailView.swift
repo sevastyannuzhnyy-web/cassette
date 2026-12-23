@@ -293,8 +293,8 @@ struct ArtistDetailView: View {
             }
 
             HStack(spacing: CassetteSpacing.l) {
-                // Instant Mix — mirrors the favorite button on the right so the Play disc stays centred.
-                // Shows a spinner while generating so a slow mix can't be spam-tapped.
+                // «Волна от исполнителя» — mirrors the favorite button on the right so the Play disc stays centred.
+                // Shows a spinner while starting so a slow server can't be spam-tapped.
                 Button {
                     guard !isGeneratingMix else { return }
                     Task {
@@ -307,7 +307,8 @@ struct ArtistDetailView: View {
                         if isGeneratingMix {
                             ProgressView().controlSize(.small).tint(headerTextColor)
                         } else {
-                            Image(systemName: instantMixSymbol)
+                            InstantMixLabel(seed: .artist(id: artist.id))
+                                .labelStyle(.iconOnly)
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(headerTextColor)
                         }
@@ -317,7 +318,6 @@ struct ArtistDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!isOnline || albums.isEmpty || isGeneratingMix)
-                .accessibilityLabel("Instant Mix")
 
                 // Big white round Play (= shuffle) — just the play glyph.
                 Button {

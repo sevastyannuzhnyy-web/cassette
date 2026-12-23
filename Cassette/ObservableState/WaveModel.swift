@@ -471,9 +471,15 @@ final class WaveModel {
         await steer(PendingCourse(label: Self.label(dir), nudge: dir)) { try await $0.nudge(dir) }
     }
 
-    /// Отпускание точки на карте или клик по карте.
+    /// Отпускание точки на карте или ползунка «Только моё · Незнакомое», клик по карте.
     func setCourse(x: Double, y: Double) async {
-        await perform { try await $0.setCourse(x: x, y: y) }
+        let before = state?.course
+        let seq = actionSeq + 1
+        if await perform({ try await $0.setCourse(x: x, y: y) }), actionSeq == seq,
+           let before, let course = state?.course,
+           hypot(course.x - before.x, course.y - before.y) >= Self.turnDistance {
+            offerCourseNow(since: before)
+        }
         // Черновик держится до ответа, чтобы точка не прыгала назад; новый драг за это время не трогаем.
         if let draft = draftCourse, draft.x == x, draft.y == y { draftCourse = nil }
     }
@@ -485,10 +491,13 @@ final class WaveModel {
         await steer(pending) { try await $0.reset() }
     }
 
-    /// Ручки, которые ушли на сервер и ждут ответа: ползунки стоят там, куда их поставили, а не прыгают назад.
+    /// Сдвиг курса, после которого волна уже другая и предлагается «Включить сейчас»: два шага стрелки.
+    nonisolated static let turnDistance = 0.3
+
+    /// Ручка, которая ушла на сервер и ждёт ответа: ползунок стоит там, куда его поставили, а не прыгает назад.
     private(set) var pendingTune: WaveTune?
 
-    /// Ползунки «Похожие на эту ↔ Разные» и «Незнакомых песен»: очередь после играющего собирается заново.
+    /// Ползунок «Похожие на эту ↔ Разные»: очередь после играющего собирается заново.
     func setTune(_ tune: WaveTune) async {
         guard tune != (pendingTune ?? state?.tune) else { return }
         pendingTune = tune
@@ -535,7 +544,7 @@ final class WaveModel {
         picksStore.removeObject(forKey: Self.recentAsksKey)
     }
 
-    /// Курс словами повернул, а песня играет: она доигрывает (запрос мог быть подстройкой), тост
+    /// Курс повернули (словами, картой, ползунком), а песня играет: она доигрывает (запрос мог быть подстройкой), тост
     /// предлагает включить первую песню нового курса сейчас. «Не понял» (курс тот же) — без тоста.
     private func offerCourseNow(since before: WaveCourse?) {
         guard isPlayingWave, let before, let course = state?.course, course.x != before.x || course.y != before.y,
@@ -1129,23 +1138,53 @@ final class WaveModel {
             await playAlone(pick.track.displayableSong)
             return
         }
-        commitPendingDislike()
-        epoch += 1
-        hiddenIds.remove(pick.id)
-        knownTracks[pick.id] = pick.track
-        do {
-            try await playWave([pick.track])
-        } catch is CancellationError {
-            return
-        } catch {
-            Logger.wave.error("Wave pick play failed: \(WaveLog.describe(error), privacy: .public)")
-            toast?.showError("Не удалось включить песню")
-            return
-        }
-        phase = .ready
+        guard await startWave(with: pick.track) else { return }
         // Подпись «от «…»» сразу, как у сервера: до ответа /seed висела бы подпись прошлого курса.
         await steer(PendingCourse(label: "от «\(pick.track.title)»", nudge: nil), alone: true) {
             try await $0.seed(trackId: pick.id)
+        }
+    }
+
+    /// Песня играет сразу, как начало новой волны; хвост от /seed ставит зовущий. False: не заиграла или включили другое.
+    private func startWave(with track: WaveTrack) async -> Bool {
+        commitPendingDislike()
+        epoch += 1
+        hiddenIds.remove(track.id)
+        knownTracks[track.id] = track
+        do {
+            try await playWave([track])
+        } catch is CancellationError {
+            return false
+        } catch {
+            Logger.wave.error("Wave pick play failed: \(WaveLog.describe(error), privacy: .public)")
+            toast?.showError("Не удалось включить песню")
+            return false
+        }
+        phase = .ready
+        return true
+    }
+
+    /// «Волна от песни / альбома / исполнителя» (SIM-02). False: волны нет, она не ответила или не знает песню,
+    /// тогда зовущий собирает прежний Instant Mix; песня при этом уже играет одна.
+    func playWave(from song: DisplayableSong) async -> Bool {
+        guard let client, !isAbsent else { return false }
+        guard await startWave(with: knownTracks[song.id] ?? WaveTrack(song: song)) else { return true }
+        let pending = PendingCourse(label: "от «\(song.title)»", nudge: nil)
+        pendingCourse = pending
+        defer { if pendingCourse == pending { pendingCourse = nil } }
+        actionSeq += 1
+        let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: true)
+        do {
+            let fresh = try await client.seed(trackId: song.id)
+            if isCurrent(ticket) { await apply(fresh) }
+            return true
+        } catch {
+            guard isCurrent(ticket) else { return true }
+            Logger.wave.error("Wave from song failed: \(WaveLog.describe(error), privacy: .public)")
+            if case WaveClientError.absent = error { checkAvailability() }
+            leaveWave()
+            phase = .idle
+            return false
         }
     }
 

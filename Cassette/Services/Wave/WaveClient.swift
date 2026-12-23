@@ -239,7 +239,7 @@ final class WaveClient {
         try await call("reset", body: Optional<CourseBody>.none)
     }
 
-    /// POST /tune: ручки «Похожие на эту ↔ Разные» и «Незнакомых песен».
+    /// POST /tune: ручка «Похожие на эту ↔ Разные».
     func tune(_ tune: WaveTune) async throws -> WaveState {
         try await call("tune", body: tune)
     }

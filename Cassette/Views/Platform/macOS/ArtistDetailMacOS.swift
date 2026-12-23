@@ -282,7 +282,7 @@ struct ArtistDetailMacOS: View {
                     if isGeneratingMix {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label("Instant Mix", systemImage: instantMixSymbol)
+                        InstantMixLabel(seed: .artist(id: artistId))
                             .font(.system(size: 13, weight: .semibold))
                     }
                 }

@@ -3,21 +3,46 @@
 // Licensed under the Mozilla Public License 2.0.
 // See LICENSE file in the project root for full license information.
 
-import Foundation
 import OSLog
+import SwiftUI
 
-/// The SF Symbol used everywhere an Instant Mix can be started, so the action reads the same across menus.
-let instantMixSymbol = "sparkles"
+/// «Волна от песни / альбома / исполнителя» in every menu; without a wave on the server it stays Instant Mix.
+struct InstantMixLabel: View {
+    let seed: InstantMixSeed
+    @Environment(\.appContainer) private var container
 
-/// Builds and starts an Instant Mix from a seed, surfacing the outcome, so every entry point (song / album /
-/// artist menus, detail headers, the player) behaves identically. `instantMixEmpty` is shown as a gentle info
-/// toast (the server simply has no similarity data yet), other failures as an error toast. Returns only once
-/// playback has started (or failed) — callers with a persistent button await it to drive a loading spinner.
+    var body: some View {
+        let hasWave = container?.waveModel.isAvailable == true
+        Label {
+            if hasWave { Text(verbatim: seed.waveTitle) } else { Text("Instant Mix") }
+        } icon: {
+            Image(systemName: hasWave ? "waveform" : "sparkles")
+        }
+    }
+}
+
+extension InstantMixSeed {
+    var waveTitle: String {
+        switch self {
+        case .song: "Волна от песни"
+        case .album: "Волна от альбома"
+        case .artist: "Волна от исполнителя"
+        }
+    }
+}
+
+/// Starts the wave from a seed: its song plays at once, the wave follows. No wave on the server (or it does not
+/// know the song) → a plain Instant Mix built by the server. `instantMixEmpty` is shown as a gentle info toast
+/// (no similarity data yet), other failures as an error toast. Returns only once playback has started (or
+/// failed): callers with a persistent button await it to drive a loading spinner.
 @MainActor
 func runInstantMix(from seed: InstantMixSeed, using container: AppContainer?, startingWith seedTrack: DisplayableSong? = nil) async {
     guard let container else { return }
+    var starter = seedTrack
+    if starter == nil { starter = await container.libraryService.starterTrack(for: seed) }
+    if let starter, await container.waveModel.playWave(from: starter) { return }
     do {
-        try await container.playerService.playInstantMix(from: seed, startingWith: seedTrack)
+        try await container.playerService.playInstantMix(from: seed, startingWith: starter)
     } catch CassetteError.instantMixEmpty {
         container.toastService.show(
             String(localized: "No similar tracks found for an Instant Mix yet."),
@@ -30,7 +55,7 @@ func runInstantMix(from seed: InstantMixSeed, using container: AppContainer?, st
     }
 }
 
-/// Fire-and-forget Instant Mix for menu items (the menu dismisses on tap, so there is no spam risk and no
+/// Fire-and-forget `runInstantMix` for menu items (the menu dismisses on tap, so there is no spam risk and no
 /// need for a spinner). Persistent buttons should instead `await runInstantMix` behind their own loading state.
 @MainActor
 func startInstantMix(from seed: InstantMixSeed, using container: AppContainer?, startingWith seedTrack: DisplayableSong? = nil) {

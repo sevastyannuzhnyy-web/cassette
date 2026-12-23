@@ -517,6 +517,23 @@ struct PlayerListenerTests {
         await rig.player.stop()
     }
 
+    @Test("микс от песни, которая уже играет одна (волна её не знала): не начинается заново")
+    func mixBehindTheSongAlreadyPlaying() async throws {
+        let library = CoverTestLibraryService()
+        let mix = [song("m1")]
+        library.mix = { mix }
+        let rig = try makeRig(library: library)
+        try await rig.player.playInstantMix(from: .song(id: "x"), startingWith: song("x"))
+        await rig.player.mixTask?.value
+        await rig.player.removeFromQueue(at: 1)
+        rig.state.position = 42
+        try await rig.player.playInstantMix(from: .song(id: "x"), startingWith: song("x"))
+        #expect(rig.state.position == 42)
+        await rig.player.mixTask?.value
+        #expect(rig.state.queue.map(\.id) == ["x", "m1"])
+        await rig.player.stop()
+    }
+
     @Test("микс ещё собирается, песня кончилась: волна его не выбрасывает, он встаёт в очередь")
     func mixBeingBuiltComesBeforeTheWave() async throws {
         let library = CoverTestLibraryService()

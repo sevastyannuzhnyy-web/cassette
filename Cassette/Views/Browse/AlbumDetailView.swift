@@ -280,9 +280,11 @@ struct AlbumDetailView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Instant Mix", systemImage: instantMixSymbol) {
+                    Button {
                         HapticFeedback.medium.trigger()
                         startInstantMix(from: .album(id: albumId), using: container)
+                    } label: {
+                        InstantMixLabel(seed: .album(id: albumId))
                     }
                     .disabled(displaySongs().isEmpty || !isOnline)
                     Divider()

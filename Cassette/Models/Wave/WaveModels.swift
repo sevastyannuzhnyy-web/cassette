@@ -115,11 +115,10 @@ struct WaveStep: Codable, Hashable, Sendable {
     let reaction: Reaction
 }
 
-/// Ручки волны, 0…1. flow: 0 = следующий как сейчас (похож по звуку, энергия плавно), 1 = разнообразно;
-/// novelty: доля нового (ещё не в библиотеке) в очереди.
+/// Ручка волны, 0…1. flow: 0 = следующий как сейчас (похож по звуку, энергия плавно), 1 = разнообразно.
+/// Доля нового отдельной ручки не имеет: её задаёт курс x («Только моё · Незнакомое»).
 struct WaveTune: Codable, Hashable, Sendable {
     var flow: Double
-    var novelty: Double
 }
 
 struct WaveState: Codable, Hashable, Sendable {

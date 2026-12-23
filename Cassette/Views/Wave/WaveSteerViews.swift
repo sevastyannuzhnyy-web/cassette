@@ -478,8 +478,6 @@ struct WaveTuneControls: View {
         layout {
             row(leading: "Похожие на эту", trailing: "Разные", key: \.flow, label: "Похожие или разные песни",
                 spoken: Self.flowValue)
-            row(leading: "Незнакомых песен", trailing: Self.percent(shown.novelty), key: \.novelty,
-                label: "Незнакомые песни", spoken: { "\(Self.percent($0)) незнакомых" })
         }
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)

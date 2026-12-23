@@ -901,15 +901,19 @@ actor PlayerService: PlayerServiceProtocol {
         if let seedTrack {
             resolved = seedTrack
         } else {
-            resolved = await starterTrack(for: seed)
+            resolved = await libraryService.starterTrack(for: seed)
         }
         guard let starter = resolved else {
             try await buildThenPlayInstantMix(from: seed)
             return
         }
         mixSeedId = starter.id
+        // The wave already started this song and then turned out not to know it: let it play on.
+        let playsAlone = await MainActor.run {
+            state.queue.map(\.id) == [starter.id] && [.playing, .loading].contains(state.playbackState)
+        }
         do {
-            try await play(tracks: [starter], startIndex: 0)
+            if !playsAlone { try await play(tracks: [starter], startIndex: 0) }
         } catch {
             mixSeedId = nil
             throw error
@@ -920,29 +924,6 @@ actor PlayerService: PlayerServiceProtocol {
         // The seed is already playing, so the audio background mode covers this on its own — the
         // assertion is the safety net for the user who hits pause while the mix is still building.
         mixTask = Task { await BackgroundActivity.run("instant-mix") { await self.appendInstantMix(from: seed, behind: starter) } }
-    }
-
-    /// A track to start on when the caller had none. Album and artist mixes are offered from menus and
-    /// headers that hold no song, so resolving one here — rather than at each call site — is what makes
-    /// the instant start universal instead of song-only.
-    ///
-    /// Costs one or two catalogue calls, ~100 ms each measured, against a mix build of 30 s and more.
-    /// Returning nil falls back to the blocking path, so a failure here is never worse than before.
-    private func starterTrack(for seed: InstantMixSeed) async -> DisplayableSong? {
-        switch seed {
-        case .song:
-            // Every song entry point already passes the track it was invoked on, and LibraryService
-            // has no single-song fetch to fall back on.
-            return nil
-        case .album(let id):
-            guard let song = (try? await libraryService.album(id: id))?.song?.first else { return nil }
-            return DisplayableSong(from: song)
-        case .artist(let id):
-            guard let albumId = (try? await libraryService.artist(id: id))?.album?.first?.id,
-                  let song = (try? await libraryService.album(id: albumId))?.song?.first
-            else { return nil }
-            return DisplayableSong(from: song)
-        }
     }
 
     /// Builds the mix off the critical path and grafts it behind the already-playing seed.

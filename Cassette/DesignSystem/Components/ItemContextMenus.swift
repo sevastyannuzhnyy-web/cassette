@@ -146,7 +146,7 @@ struct SongMenuItems<Extra: View>: View {
         Button {
             startInstantMix(from: .song(id: song.id), using: container, startingWith: song)
         } label: {
-            Label("Instant Mix", systemImage: instantMixSymbol)
+            InstantMixLabel(seed: .song(id: song.id))
         }
 
         Divider()
@@ -261,12 +261,12 @@ struct CollectionContextMenuModifier: ViewModifier {
                     Divider()
                 }
 
-                // Instant Mix seeds from the album itself (similarity), so only albums — not playlists.
+                // The wave (or an Instant Mix) starts from the album itself, so only albums — not playlists.
                 if itemType == .album {
                     Button {
                         startInstantMix(from: .album(id: itemId), using: container)
                     } label: {
-                        Label("Instant Mix", systemImage: instantMixSymbol)
+                        InstantMixLabel(seed: .album(id: itemId))
                     }
 
                     Divider()
@@ -387,12 +387,12 @@ struct LazyCollectionContextMenuModifier: ViewModifier {
 
                 Divider()
 
-                // Instant Mix seeds from the album itself (similarity), so only albums — not playlists.
+                // The wave (or an Instant Mix) starts from the album itself, so only albums — not playlists.
                 if itemType == .album {
                     Button {
                         startInstantMix(from: .album(id: itemId), using: container)
                     } label: {
-                        Label("Instant Mix", systemImage: instantMixSymbol)
+                        InstantMixLabel(seed: .album(id: itemId))
                     }
 
                     Divider()

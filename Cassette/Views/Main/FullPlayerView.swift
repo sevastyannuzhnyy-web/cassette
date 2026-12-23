@@ -1039,9 +1039,11 @@ struct PlayerTrackMenu<MenuLabel: View>: View {
                     songToAddToPlaylist = playerState.currentTrack
                 }
                 .disabled(!isOnline || playerState.currentTrack == nil)
-                Button("Instant Mix", systemImage: instantMixSymbol) {
+                Button {
                     guard let track = playerState.currentTrack else { return }
                     startInstantMix(from: .song(id: track.id), using: container, startingWith: track)
+                } label: {
+                    InstantMixLabel(seed: .song(id: playerState.currentTrack?.id ?? ""))
                 }
                 .disabled(!isOnline || playerState.currentTrack == nil)
             }

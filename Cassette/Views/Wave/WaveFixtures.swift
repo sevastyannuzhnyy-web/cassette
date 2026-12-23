@@ -118,7 +118,7 @@ enum WaveFixtures {
         WaveState(course: course, isDefault: isDefault,
                   queue: queue ?? queueIds[index...].map(track),
                   history: history, answer: answer, answerTrackIds: answerTrackIds,
-                  tune: WaveTune(flow: 0.3, novelty: 0.2))
+                  tune: WaveTune(flow: 0.3))
     }
 
     // MARK: Состояния экрана

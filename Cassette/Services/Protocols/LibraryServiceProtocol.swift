@@ -136,6 +136,21 @@ protocol LibraryServiceProtocol: AnyObject, Sendable {
 }
 
 extension LibraryServiceProtocol {
+    /// The track an album or artist mix (or wave) starts on when the menu holds no song. A song seed always
+    /// comes with its track, and there is no single-song fetch, so it answers nil.
+    func starterTrack(for seed: InstantMixSeed) async -> DisplayableSong? {
+        switch seed {
+        case .song:
+            return nil
+        case .album(let id):
+            guard let song = (try? await album(id: id))?.song?.first else { return nil }
+            return DisplayableSong(from: song)
+        case .artist(let id):
+            guard let albumId = (try? await artist(id: id))?.album?.first?.id else { return nil }
+            return await starterTrack(for: .album(id: albumId))
+        }
+    }
+
     /// Default: no libraries to choose between, which is what an offline or stub conformer should
     /// report. Keeps the existing lightweight conformers source-compatible.
     func musicFolders() async throws -> [MusicFolder] { [] }
