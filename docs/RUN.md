@@ -41,6 +41,8 @@ scripts/deploy-adhoc.sh --skip-layout --testflight  # плюс загрузка 
 
 ## Сборка для App Store
 
+Решение Севы 23.12.2026: в App Store пока не отправляем, приложение своё. Черновик 1.16.0 (513689) в App Store Connect заполнен и не отправлен.
+
 ```sh
 scripts/deploy-store.sh            # архив и проверка, без выгрузки
 scripts/deploy-store.sh --upload   # плюс загрузка в App Store Connect
@@ -53,7 +55,7 @@ scripts/deploy-store.sh --upload   # плюс загрузка в App Store Conn
 
 ## Выкладка только по прямой ссылке (unlisted)
 
-Приложение не попадает в общий поиск, если держать этот порядок:
+Понадобится, если Сева решит выкладывать. Приложение не попадает в общий поиск, если держать этот порядок:
 
 1. Черновик: distribution Public, выпуск версии вручную (`releaseType: MANUAL`), в Notes for Review пометка про unlisted.
 2. Отправить на ревью.
