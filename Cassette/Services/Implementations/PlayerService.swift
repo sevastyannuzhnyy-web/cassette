@@ -34,6 +34,10 @@ actor PlayerService: PlayerServiceProtocol {
     private var nowPlayingService: (any NowPlayingServiceProtocol)?
     private var widgetSyncService: WidgetSyncService?
     private(set) var widgetTask: Task<Void, Never>?
+    /// When the widget thinks the song ends. A killed app says no goodbye, so past it, with some grace
+    /// for a late next song, the widget stops claiming to play.
+    private var widgetSongEnd: Date?
+    nonisolated static let widgetEndGrace: TimeInterval = 30
     private var replayGainService: ReplayGainService?
     private let toastService: ToastService
     private let statsService: StatsService
@@ -41,7 +45,8 @@ actor PlayerService: PlayerServiceProtocol {
 
     // AudioStreaming — single instance for the session lifetime.
     // nonisolated(unsafe): constant references; AudioPlayer has its own internal queue.
-    private nonisolated(unsafe) let audioPlayer: AudioPlayer
+    // internal: tests read its volume
+    nonisolated(unsafe) let audioPlayer: AudioPlayer
     private let audioDelegate: AudioStreamingDelegate
     private var progressTask: Task<Void, Never>?
     /// Serialises reports so a rapid pause/resume or stop/start transition cannot arrive out of order.
@@ -115,21 +120,34 @@ actor PlayerService: PlayerServiceProtocol {
     /// Cancelled when track changes via cancelPendingCacheDownload().
     private var cacheDownloadTask: Task<Void, Never>?
     private let cacheSession: URLSession
-    /// Task that prefetches the next queued track into cache a few seconds into the current one,
-    /// so «Дальше» and the crossfade play it without waiting for the network.
-    /// Cancelled on every track transition via cancelPendingPrefetch().
-    private var prefetchTask: Task<Void, Never>?
+    /// Puts the next songs of the queue into cache one by one, a few seconds into the current one, so
+    /// «Дальше» and the crossfade do not wait for the network and a tunnel does not stop the music.
+    /// Readable by tests.
+    private(set) var prefetchTask: Task<Void, Never>?
     /// Bumped by every play(); a play whose number is no longer current does not start audio.
     private var playRequest = 0
-    /// Next track the prefetch was planned for while the current one plays; nil after a track change.
-    private var prefetchPlannedSongId: String?
+    /// The new queue's `playRequest` until its first song can start; the songs to play next wait for it.
+    private var loadingQueueRequest: Int?
+    private var songsForLoadingQueue: [DisplayableSong] = []
+    /// The next songs the prefetch was planned for while the current one plays; empty after a track change.
+    private var prefetchPlan: [String] = []
+    /// Planned songs whose turn has not come yet.
+    private var prefetchQueue: [DisplayableSong] = []
+    private(set) var prefetchingSongId: String?
     private let prefetchSession: URLSession
     /// Fade-out task running during the crossfade window at the end of the current track.
     private var fadeOutTask: Task<Void, Never>?
     /// Fade-in task running at the start of the next track after a crossfade.
     private var fadeInTask: Task<Void, Never>?
     /// True while a crossfade fade-out is in progress; guards checkFadeOutThreshold against re-entry.
-    private var isFadingOut = false
+    private(set) var isFadingOut = false
+    /// Waits for the sleep timer's date and fades the music out. Tests await it, not the clock.
+    private(set) var sleepTimerTask: Task<Void, Never>?
+    /// The sleep timer is fading the music out; whoever stops the music first ends the fade.
+    private var isSleepFading = false
+    private let sleepFadeDuration: Duration
+    private let now: @Sendable () -> Date
+    private let sleep: @Sendable (Duration) async throws -> Void
     // Saved before a shuffle activation; nil when shuffle is off.
     private var originalQueueOrder: [DisplayableSong]?
     /// The wave plays: it refills its own queue, and its end is not the end of an album.
@@ -192,9 +210,15 @@ actor PlayerService: PlayerServiceProtocol {
         statsService: StatsService,
         listenBrainzService: ListenBrainzService,
         bufferingIndicatorDelay: Duration = .milliseconds(300),
-        startRetryDelays: [Duration] = [.seconds(15), .seconds(15), .seconds(20)]
+        startRetryDelays: [Duration] = [.seconds(15), .seconds(15), .seconds(20)],
+        sleepFadeDuration: Duration = .seconds(10),
+        now: @escaping @Sendable () -> Date = { Date() },
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.state = state
+        self.sleepFadeDuration = sleepFadeDuration
+        self.now = now
+        self.sleep = sleep
         self.startRetryDelays = startRetryDelays
         self.bufferingIndicatorDelay = bufferingIndicatorDelay
         self.mediaResolver = mediaResolver
@@ -271,7 +295,7 @@ actor PlayerService: PlayerServiceProtocol {
     // MARK: - Play
 
     func play(tracks: [DisplayableSong], startIndex: Int) async throws {
-        try await play(tracks: tracks, startIndex: startIndex, markShuffled: false)
+        try await play(tracks: tracks, startIndex: startIndex, shuffledFrom: nil)
     }
 
     /// Plays `tracks` shuffled and marks the session shuffled in one step, so the queue toggle
@@ -282,13 +306,12 @@ actor PlayerService: PlayerServiceProtocol {
     /// live queue once playback has actually taken it.
     func playShuffled(tracks: [DisplayableSong]) async throws {
         guard !tracks.isEmpty else { return }
-        try await play(tracks: SameSong.spreadingAdjacent(tracks.shuffled(), song: \.sameSong), startIndex: 0, markShuffled: true)
-        originalQueueOrder = tracks
+        try await play(tracks: SameSong.spreadingAdjacent(tracks.shuffled(), song: \.sameSong), startIndex: 0, shuffledFrom: tracks)
     }
 
     /// `position`: where the song starts, for a song that is started over in the middle.
     private func play(
-        tracks: [DisplayableSong], startIndex: Int, markShuffled: Bool, from position: TimeInterval = 0
+        tracks: [DisplayableSong], startIndex: Int, shuffledFrom original: [DisplayableSong]?, from position: TimeInterval = 0
     ) async throws {
         guard tracks.indices.contains(startIndex) else { return }
         // The wave answers a wait that is over: something else was started meanwhile.
@@ -311,6 +334,7 @@ actor PlayerService: PlayerServiceProtocol {
             (queue: state.queue, index: state.currentIndex, hasRadio: state.currentRadio != nil, playback: state.playbackState)
         }
         let isNewQueue = tracks.map(\.id) != before.queue.map(\.id)
+        if request == playRequest { loadingQueueRequest = isNewQueue ? request : nil }
         await MainActor.run {
             if !isNewQueue {
                 state.queue = tracks
@@ -339,6 +363,7 @@ actor PlayerService: PlayerServiceProtocol {
                     state.playbackState = (error as? CassetteError).map(PlaybackState.error) ?? .idle
                 }
             }
+            await insertSongsForLoadingQueue(request)
             throw error
         }
 
@@ -350,24 +375,35 @@ actor PlayerService: PlayerServiceProtocol {
         // A new queue takes the place of the one that sounds only once its song can start: whoever watches
         // the queue (the wave) must not lose it to a song that is not in the phone.
         // Reset shuffle only here, not on internal skips (skipToNext/skipToPrevious pass state.queue
-        // unchanged, so IDs match). markShuffled makes this the shuffle entry point: the new queue is
-        // already shuffled, so adopt isShuffled=true (playShuffled records the original order after).
-        if isNewQueue { originalQueueOrder = nil }
+        // unchanged, so IDs match). `original` makes this the shuffle entry point: the new queue is
+        // already shuffled, so adopt isShuffled=true and the order it was shuffled from.
+        if isNewQueue { originalQueueOrder = original }
         await MainActor.run {
             if state.currentRadio != nil {
                 Logger.player.debug("Ending live stream session — switching to queue playback")
             }
             state.currentRadio = nil
             guard isNewQueue else { return }
+            state.startedIds.formIntersection(tracks.map(\.id))
             state.queue = tracks
             state.currentIndex = startIndex
-            state.isShuffled = markShuffled
+            state.isShuffled = original != nil
             if state.isSmartShuffleActive {
                 state.isSmartShuffleActive = false
                 Logger.player.debug("Ending Smart Shuffle session — starting new explicit queue")
             }
         }
+        await insertSongsForLoadingQueue(request)
         await startPlayback(song: song, source: source, serverId: serverId, request: request, from: position)
+    }
+
+    /// The queue is settled: the songs asked for «next» while it was loading go right after its first song.
+    private func insertSongsForLoadingQueue(_ request: Int) async {
+        guard request == playRequest else { return }
+        loadingQueueRequest = nil
+        let songs = songsForLoadingQueue
+        songsForLoadingQueue = []
+        if !songs.isEmpty { await insertNext(songs) }
     }
 
     /// `request`: the play() call this start belongs to; nil for starts that are not play() requests.
@@ -382,7 +418,7 @@ actor PlayerService: PlayerServiceProtocol {
         // Cancel any pending +30s scrobble, cache download, and prefetch from the previous track.
         cancelPendingScrobble()
         cancelPendingCacheDownload()
-        cancelPendingPrefetch()
+        await dropStalePrefetch()
         // Capture crossfade intent before cancelling fade tasks.
         // Manual cancel here (without volume restore) — volume is set explicitly below.
         let shouldFadeIn = isFadingOut && crossfadeConfig.duration > 0
@@ -506,6 +542,7 @@ actor PlayerService: PlayerServiceProtocol {
         let duration = song.duration
         await MainActor.run {
             state.currentTrack = song
+            state.startedIds.insert(song.id)
             state.duration = duration
             state.position = startingPosition
             state.playbackState = .playing
@@ -554,11 +591,26 @@ actor PlayerService: PlayerServiceProtocol {
     /// Что играет, для виджета «Сейчас играет»: песня или радио.
     private func syncWidget() async {
         guard let ws = widgetSyncService else { return }
-        let (isPlaying, track) = await MainActor.run {
+        let (isPlaying, track, remaining) = await MainActor.run {
             (state.playbackState == .playing,
-             state.currentRadio.map { SharedTrackInfo(station: $0) } ?? state.currentTrack.map { SharedTrackInfo(song: $0) })
+             state.currentRadio.map { SharedTrackInfo(station: $0) } ?? state.currentTrack.map { SharedTrackInfo(song: $0) },
+             state.isLiveStream || state.duration <= 0 ? nil : max(0, state.duration - state.position))
         }
-        widgetTask = Task { await ws.onPlayStateChanged(isPlaying: isPlaying, track: track) }
+        widgetSongEnd = isPlaying ? remaining.map { now().addingTimeInterval($0) } : nil
+        let endsAt = widgetSongEnd?.addingTimeInterval(Self.widgetEndGrace)
+        widgetTask = Task { await ws.onPlayStateChanged(isPlaying: isPlaying, track: track, endsAt: endsAt) }
+    }
+
+    /// The song will end at another moment than the widget was told (a repeat, a stall, the real length
+    /// read from the stream): without this it would say «не играет» over the music.
+    func syncWidgetIfEndMoved() async {
+        let remaining = await MainActor.run {
+            state.playbackState == .playing && !state.isLiveStream && state.duration > 0 ? state.duration - state.position : nil
+        }
+        guard let remaining else { return }
+        let end = now().addingTimeInterval(remaining)
+        if let widgetSongEnd, abs(end.timeIntervalSince(widgetSongEnd)) < Self.widgetEndGrace / 3 { return }
+        await syncWidget()
     }
 
     // MARK: - Live Stream
@@ -583,6 +635,7 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
 
+        cancelPendingPrefetch()
         stopProgressTimer()
         liveStreamStallTask?.cancel()
         liveStreamStallTask = nil
@@ -607,6 +660,7 @@ actor PlayerService: PlayerServiceProtocol {
         await MainActor.run {
             state.currentTrack = nil
             state.currentRadio = station
+            if state.sleepTimer == .endOfTrack { state.sleepTimer = nil }
             state.isSmartShuffleActive = false
             state.playbackState = .loading
             state.position = 0
@@ -1033,9 +1087,11 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
         stopWatchingStart()
-        cancelFadeTasks()
         finalizePlaySegment()
         audioPlayer.pause()
+        // Only now: these bring the volume back.
+        cancelFadeTasks()
+        await endSleepFade()
         // A pause while waiting for sound is a pause: the spinner gives way to play.
         _ = await endAwaitingSound()
         // The button flips before the session work: setActive(false) blocks while the output winds down.
@@ -1061,6 +1117,7 @@ actor PlayerService: PlayerServiceProtocol {
         #if os(iOS)
         interruptedWhilePlaying = false
         #endif
+        _ = await dropExpiredSleepTimer()
         // The queue is over and the wave is on its way: there is nothing else to resume.
         guard !isAwaitingWave else { return }
         let restoredPosition = pendingRestoreInfo?.seekTime
@@ -1156,7 +1213,7 @@ actor PlayerService: PlayerServiceProtocol {
         guard isEmpty else { return false }
         AudioSessionLog.log("[CMD] resume path=start-over engine=\(audioPlayer.state) → play(tracks:) origin=\(PlaybackCommandOrigin.current.rawValue)")
         do {
-            try await play(tracks: now.queue, startIndex: now.index, markShuffled: false,
+            try await play(tracks: now.queue, startIndex: now.index, shuffledFrom: nil,
                            from: pendingRestoreInfo?.seekTime ?? now.position)
         } catch {
             await showPlaybackError(error)
@@ -1230,7 +1287,10 @@ actor PlayerService: PlayerServiceProtocol {
         liveStreamStallTask?.cancel()
         liveStreamStallTask = nil
         waveWait = nil
+        loadingQueueRequest = nil
+        songsForLoadingQueue = []
         audioPlayer.stop()
+        await setSleepTimer(nil)
         _ = await endAwaitingSound()
         let (stoppedTrack, stoppedPosition) = await MainActor.run { (state.currentTrack, state.position) }
         if let stoppedTrack {
@@ -1258,6 +1318,67 @@ actor PlayerService: PlayerServiceProtocol {
             state.duration = 0
         }
         await syncWidget()
+    }
+
+    // MARK: - Sleep timer
+
+    func setSleepTimer(_ timer: SleepTimer?) async {
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+        if isSleepFading {
+            isSleepFading = false
+            audioPlayer.volume = restoredVolume
+        }
+        switch timer {
+        case .at(let date): sleepTimerTask = Task { [weak self] in await self?.runSleepTimer(until: date) }
+        // The song may already be fading into the next one: it plays to its end after all.
+        case .endOfTrack: cancelFadeTasks()
+        case nil: break
+        }
+        await MainActor.run { state.sleepTimer = timer }
+    }
+
+    private func runSleepTimer(until date: Date) async {
+        while now() < date {
+            do { try await sleep(.seconds(date.timeIntervalSince(now()))) } catch { return }
+        }
+        let playback = await MainActor.run { state.playbackState }
+        guard !Task.isCancelled else { return }
+        if playback == .playing || playback == .loading {
+            // Takes the volume over from a crossfade.
+            fadeOutTask?.cancel(); fadeOutTask = nil
+            fadeInTask?.cancel(); fadeInTask = nil
+            isFadingOut = false
+            isSleepFading = true
+            let volume = audioPlayer.volume, steps = 200
+            for step in 1...steps {
+                audioPlayer.volume = Self.crossfadeVolume(base: volume, progress: Double(step) / Double(steps), phase: .fadeOut)
+                try? await sleep(sleepFadeDuration / steps)
+                guard !Task.isCancelled, isSleepFading else { return }
+            }
+            await pause()
+        } else {
+            #if os(iOS)
+            // Silent because of a call: the music must not come back after it.
+            interruptedWhilePlaying = false
+            #endif
+            await MainActor.run { state.sleepTimer = nil }
+        }
+    }
+
+    /// The music has stopped inside the fade: the volume comes back and the timer is done.
+    private func endSleepFade() async {
+        guard isSleepFading else { return }
+        isSleepFading = false
+        audioPlayer.volume = restoredVolume
+        await MainActor.run { state.sleepTimer = nil }
+    }
+
+    /// The date passed while the app was suspended: play now means play. True when there was such a timer.
+    private func dropExpiredSleepTimer() async -> Bool {
+        guard !isSleepFading, case .at(let date) = await MainActor.run(body: { state.sleepTimer }), date <= now() else { return false }
+        await setSleepTimer(nil)
+        return true
     }
 
     // MARK: - Seek
@@ -1294,6 +1415,7 @@ actor PlayerService: PlayerServiceProtocol {
         await MainActor.run { state.position = position }
         await pushPositionSnapshot()
         await saveSession()
+        await syncWidget()
     }
 
     // MARK: - Skip
@@ -1470,6 +1592,11 @@ actor PlayerService: PlayerServiceProtocol {
             Logger.player.debug("insertNext ignored — live stream mode")
             return
         }
+        // The queue on screen is about to be replaced: the songs belong to the one that wins.
+        if let loadingQueueRequest, loadingQueueRequest == playRequest {
+            songsForLoadingQueue.insert(contentsOf: songs, at: 0)
+            return
+        }
         let (queue, currentIndex) = await MainActor.run { (state.queue, state.currentIndex) }
         if queue.isEmpty {
             do {
@@ -1611,6 +1738,7 @@ actor PlayerService: PlayerServiceProtocol {
 
         await MainActor.run {
             state.queue = queue
+            state.startedIds = Set(queue[...currentIndex].map(\.id))
             state.currentIndex = currentIndex
             state.currentTrack = track
             state.currentRadio = nil
@@ -1722,6 +1850,7 @@ actor PlayerService: PlayerServiceProtocol {
         let track = data.queue[data.currentIndex]
         await MainActor.run {
             state.queue = data.queue
+            state.startedIds = Set(data.queue[...data.currentIndex].map(\.id))
             state.currentIndex = data.currentIndex
             state.currentTrack = track
             state.currentRadio = nil
@@ -1890,6 +2019,7 @@ actor PlayerService: PlayerServiceProtocol {
                 await self.checkScrobbleThreshold()
                 await self.checkPrefetchThreshold()
                 await self.checkFadeOutThreshold()
+                await self.syncWidgetIfEndMoved()
             }
         }
     }
@@ -1940,7 +2070,24 @@ actor PlayerService: PlayerServiceProtocol {
     private func cancelPendingPrefetch() {
         prefetchTask?.cancel()
         prefetchTask = nil
-        prefetchPlannedSongId = nil
+        prefetchingSongId = nil
+        prefetchQueue = []
+        prefetchPlan = []
+    }
+
+    /// How many songs ahead are kept in cache: enough for a few tunnels in a row.
+    nonisolated static let prefetchDepth = 3
+
+    /// Another song starts: its own plan comes later, but a download it still needs goes on.
+    private func dropStalePrefetch() async {
+        let ahead = await MainActor.run { Set(songsAhead.map(\.id)) }
+        prefetchPlan = []
+        prefetchQueue.removeAll { !ahead.contains($0.id) }
+        if let prefetchingSongId, !ahead.contains(prefetchingSongId) { cancelPendingPrefetch() }
+    }
+
+    @MainActor private var songsAhead: [DisplayableSong] {
+        Array(state.queue.dropFirst(state.currentIndex + 1).prefix(Self.prefetchDepth))
     }
 
     nonisolated static func shouldSchedulePrefetch(crossfadeDuration: Double, remaining: Double) -> Bool {
@@ -1948,32 +2095,31 @@ actor PlayerService: PlayerServiceProtocol {
         return remaining <= crossfadeDuration + 15.0
     }
 
-    /// What the progress tick does about the next track's prefetch.
+    /// What the progress tick does about the prefetch of the next songs.
     enum PrefetchStep: Equatable, Sendable {
         case wait
-        /// The queue no longer has the planned track next: drop the in-flight download.
+        /// Nothing is next any more: drop the in-flight download.
         case cancel
-        case start(songId: String)
+        case start
     }
 
     /// Playback seconds before the next track is prefetched, so «Дальше» plays from cache.
     /// Not at 0: flicking through tracks would download each next one for nothing.
     nonisolated static let earlyPrefetchDelay: Double = 5
 
-    /// `plannedSongId`: the track already prefetched or being prefetched for the current one (nil after a track change).
+    /// `next`: the nearest songs of the queue; `planned`: those already taken care of (empty after a track change).
     /// `isSwitchingTrack`: the queue index already points at a new track that has not started yet
     /// (position still belongs to the old one); that start resets the plan anyway.
     nonisolated static func prefetchStep(position: Double, remaining: Double, crossfadeDuration: Double,
-                                         nextSongId: String?, plannedSongId: String?,
+                                         next: [String], planned: [String],
                                          isSwitchingTrack: Bool = false) -> PrefetchStep {
-        if isSwitchingTrack { return .wait }
-        guard let nextSongId else { return plannedSongId == nil ? .wait : .cancel }
-        if nextSongId == plannedSongId { return .wait }
+        if isSwitchingTrack || next == planned { return .wait }
+        if next.isEmpty { return .cancel }
         // Queue changed under a planned prefetch (the wave reshuffled what comes next): switch right away.
-        if plannedSongId != nil { return .start(songId: nextSongId) }
+        if !planned.isEmpty { return .start }
         let due = position >= earlyPrefetchDelay
             || shouldSchedulePrefetch(crossfadeDuration: crossfadeDuration, remaining: remaining)
-        return due ? .start(songId: nextSongId) : .wait
+        return due ? .start : .wait
     }
 
     nonisolated static func shouldProceedWithPrefetch(isExpensive: Bool, allowCellular: Bool) -> Bool {
@@ -1981,54 +2127,49 @@ actor PlayerService: PlayerServiceProtocol {
         return true
     }
 
-    private func checkPrefetchThreshold() async {
-        // Snapshot only scalars and the next id each tick — never copy the whole `state.queue` array
-        // (it can be large and this runs every 500ms).
-        let (currentIndex, duration, position, nextSongId, switching) = await MainActor.run {
-            let index = state.currentIndex, next = index + 1
+    // internal: called from tests instead of waiting for the tick
+    func checkPrefetchThreshold() async {
+        let (duration, position, ahead, serverId, switching) = await MainActor.run {
             // skip moves the index before the new track starts and resets position.
-            let switching = !state.queue.indices.contains(index) || state.queue[index].id != state.currentTrack?.id
-            return (index, state.duration, state.position,
-                    state.queue.indices.contains(next) ? state.queue[next].id : nil, switching)
+            let switching = !state.queue.indices.contains(state.currentIndex)
+                || state.queue[state.currentIndex].id != state.currentTrack?.id
+            return (state.duration, state.position, songsAhead, serverService.state.activeServer?.id, switching)
         }
-        guard duration > 0 else { return }
-        let remaining = duration - position
-        switch PlayerService.prefetchStep(position: position, remaining: remaining,
+        guard duration > 0, let serverId else { return }
+        switch PlayerService.prefetchStep(position: position, remaining: duration - position,
                                           crossfadeDuration: crossfadeConfig.duration,
-                                          nextSongId: nextSongId, plannedSongId: prefetchPlannedSongId,
+                                          next: ahead.map(\.id), planned: prefetchPlan,
                                           isSwitchingTrack: switching) {
         case .wait:
             return
         case .cancel:
             cancelPendingPrefetch()
-        case .start(let songId):
-            let resolved: (nextSong: DisplayableSong, serverId: UUID)? = await MainActor.run {
-                let next = currentIndex + 1
-                guard state.currentIndex == currentIndex, state.queue.indices.contains(next),
-                      state.queue[next].id == songId,
-                      let serverId = serverService.state.activeServer?.id else { return nil }
-                return (state.queue[next], serverId)
-            }
-            guard let resolved else { return }
-            // A newer tick may have planned while we were on MainActor.
-            guard prefetchPlannedSongId != songId else { return }
-            prefetchTask?.cancel()
-            prefetchTask = nil
-            prefetchPlannedSongId = songId
-            Logger.player.info("[PREFETCH] scheduling prefetch for '\(resolved.nextSong.title, privacy: .public)' (position=\(String(format: "%.1f", position))s)")
-            await prefetchNextTrack(nextSong: resolved.nextSong, serverId: resolved.serverId)
+        case .start:
+            Logger.player.info("[PREFETCH] planning \(ahead.count) song(s) (position=\(String(format: "%.1f", position))s)")
+            let isInFlightNeeded = prefetchingSongId.map { id in ahead.contains { $0.id == id } } ?? false
+            if !isInFlightNeeded { cancelPendingPrefetch() }
+            prefetchPlan = ahead.map(\.id)
+            prefetchQueue = ahead.filter { $0.id != prefetchingSongId }
+            guard !isInFlightNeeded else { return }
+            prefetchTask = Task { [weak self] in await self?.runPrefetch(serverId: serverId) }
         }
     }
 
-    private func prefetchNextTrack(nextSong: DisplayableSong, serverId: UUID) async {
-        let songId = nextSong.id
-
-        if await audioStreamCache.cachedURL(forSongId: songId, serverId: serverId) != nil {
-            Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' already cached — skip")
-            return
+    /// One song at a time: the nearest one gets the whole network.
+    private func runPrefetch(serverId: UUID) async {
+        while !Task.isCancelled, !prefetchQueue.isEmpty {
+            let songId = prefetchQueue.removeFirst().id
+            prefetchingSongId = songId
+            await prefetch(songId: songId, serverId: serverId)
+            // Whoever cancelled the task has already planned anew.
+            guard !Task.isCancelled else { return }
+            prefetchingSongId = nil
         }
-        if await downloadService.isDownloaded(songId: songId, serverId: serverId) {
-            Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' already downloaded — skip")
+    }
+
+    private func prefetch(songId: String, serverId: UUID) async {
+        if await isLocal(songId, serverId: serverId) {
+            Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' already in the phone — skip")
             return
         }
 
@@ -2058,23 +2199,19 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
 
-        // The awaits above let a track change or a re-plan in; that plan owns the prefetch now.
-        guard prefetchPlannedSongId == songId else { return }
-        prefetchTask = Task { [prefetchSession, weak self] in
-            guard !Task.isCancelled else { return }
-            do {
-                try await self?.downloadAndCache(
-                    songId: songId,
-                    serverId: serverId,
-                    streamURL: streamURL,
-                    customHeaders: customHeaders,
-                    authRevision: authRevision,
-                    using: prefetchSession
-                )
-                Logger.player.info("[PREFETCH] '\(songId, privacy: .public)' prefetch complete")
-            } catch {
-                Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' prefetch failed: \(error.logText, privacy: .public)")
-            }
+        guard !Task.isCancelled else { return }
+        do {
+            try await downloadAndCache(
+                songId: songId,
+                serverId: serverId,
+                streamURL: streamURL,
+                customHeaders: customHeaders,
+                authRevision: authRevision,
+                using: prefetchSession
+            )
+            Logger.player.info("[PREFETCH] '\(songId, privacy: .public)' prefetch complete")
+        } catch {
+            Logger.player.debug("[PREFETCH] '\(songId, privacy: .public)' prefetch failed: \(error.logText, privacy: .public)")
         }
     }
 
@@ -2125,9 +2262,12 @@ actor PlayerService: PlayerServiceProtocol {
         return remaining > 0 && remaining <= crossfadeDuration
     }
 
-    private func checkFadeOutThreshold() async {
-        guard !isFadingOut else { return }
+    // internal: called from tests instead of waiting for the tick
+    func checkFadeOutThreshold() async {
+        guard !isFadingOut, !isSleepFading else { return }
         guard crossfadeConfig.duration > 0 else { return }
+        // The music stops after this song: it plays to its end.
+        guard await MainActor.run(body: { state.sleepTimer }) != .endOfTrack else { return }
         let (duration, position, isPlaying, currentIndex, queueCount, repeatMode, title) = await MainActor.run {
             (state.duration, state.position, state.playbackState == .playing,
              state.currentIndex, state.queue.count, state.repeatMode,
@@ -2327,8 +2467,12 @@ actor PlayerService: PlayerServiceProtocol {
         }
         isHandlingEndOfTrack = true
         defer { isHandlingEndOfTrack = false }
-        let repeatMode = await MainActor.run { state.repeatMode }
-        if repeatMode == .one {
+        let (repeatMode, sleepTimer) = await MainActor.run { (state.repeatMode, state.sleepTimer) }
+        if isSleepFading || sleepTimer == .endOfTrack {
+            wasTrackCompletedNaturally = true
+            await pauseAtEndOfQueue()
+            await setSleepTimer(nil)
+        } else if repeatMode == .one {
             // Record this completed listen, then restart the same track.
             wasTrackCompletedNaturally = true
             await recordCurrentTrackPlayback(trigger: "repeat_one")
@@ -2360,6 +2504,7 @@ actor PlayerService: PlayerServiceProtocol {
                 try await skipToNext()
             } catch {
                 Logger.player.error("[TRANSITION] handleEndOfTrack: skipToNext() failed: \(error.logText, privacy: .public)")
+                if case CassetteError.offlineUnavailable = error, await playNearestLocalSong() { return }
                 // The song is over and the next one cannot start: silence must not claim to play.
                 await pauseAtEndOfQueue()
                 if case CassetteError.offlineUnavailable = error {
@@ -2369,6 +2514,29 @@ actor PlayerService: PlayerServiceProtocol {
                 }
             }
         }
+    }
+
+    /// No network and the next song is not in the phone: the music goes on with the nearest one that is.
+    private func playNearestLocalSong() async -> Bool {
+        let (queue, index, serverId) = await MainActor.run {
+            (state.queue, state.currentIndex, serverService.state.activeServer?.id)
+        }
+        guard let serverId else { return false }
+        for next in queue.indices.dropFirst(index + 1) where await isLocal(queue[next].id, serverId: serverId) {
+            do {
+                try await play(tracks: queue, startIndex: next)
+                return true
+            } catch {
+                Logger.player.error("[TRANSITION] nearest local song failed: \(error.logText, privacy: .public)")
+                return false
+            }
+        }
+        return false
+    }
+
+    private func isLocal(_ songId: String, serverId: UUID) async -> Bool {
+        if await audioStreamCache.cachedURL(forSongId: songId, serverId: serverId) != nil { return true }
+        return await downloadService.isDownloaded(songId: songId, serverId: serverId)
     }
 
     /// The last track of the queue ended naturally with repeat off, or the next one could not start. Stop cleanly AT THE END — no wrap, and no
@@ -2390,6 +2558,7 @@ actor PlayerService: PlayerServiceProtocol {
         stopPositionSaveTimer()
         // The engine is at EOF — stop it (NO parking play) and release the session.
         audioPlayer.stop()
+        await endSleepFade()
         #if os(iOS)
         sessionActivationRetryTask?.cancel()
         sessionActivationRetryTask = nil
@@ -2922,7 +3091,8 @@ extension PlayerService {
             AudioSessionLog.log("[INTERRUPTION #\(seq)] ended options=\(AudioSessionLog.describe(interruptionOptions: notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)) shouldResume=\(shouldResume) routeDisconnectFlag=\(wasRouteDisconnect) beganSeen=\(beganSeen) engine=\(audioPlayer.state) engineRunning=\(audioPlayer.isEngineRunning) \(AudioSessionLog.activitySummary()) → wasPlaying=\(interruptedWhilePlaying) \(shouldResume && interruptedWhilePlaying && !wasRouteDisconnect ? "resume()" : shouldResume ? "stay paused: route-disconnect flag or nothing was playing" : "stay paused: no shouldResume")")
             let wasPlaying = interruptedWhilePlaying
             interruptedWhilePlaying = false
-            if shouldResume && wasPlaying && !wasRouteDisconnect {
+            // The sleep timer ran out during the call: the music must not come back at night.
+            if shouldResume, wasPlaying, !wasRouteDisconnect, await !dropExpiredSleepTimer() {
                 await PlaybackCommandOrigin.$current.withValue(.interruption) {
                     await resume()
                 }

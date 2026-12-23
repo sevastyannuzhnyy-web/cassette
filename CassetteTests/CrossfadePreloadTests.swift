@@ -202,46 +202,46 @@ struct IsGaplessPairTests {
 @Suite("PlayerService.prefetchStep")
 struct PrefetchStepTests {
     func step(position: Double = 30, remaining: Double = 200, crossfade: Double = 0,
-              next: String?, planned: String?) -> PlayerService.PrefetchStep {
+              next: [String], planned: [String]) -> PlayerService.PrefetchStep {
         PlayerService.prefetchStep(position: position, remaining: remaining, crossfadeDuration: crossfade,
-                                   nextSongId: next, plannedSongId: planned)
+                                   next: next, planned: planned)
     }
 
     @Test("вскоре после старта следующий трек готовится и без кроссфейда")
     func earlyWithoutCrossfade() {
-        #expect(step(position: 6, next: "b", planned: nil) == .start(songId: "b"))
+        #expect(step(position: 6, next: ["b"], planned: []) == .start)
     }
 
     @Test("первые секунды трека не качают: пролистывание не тянет каждый следующий")
     func notRightAtStart() {
-        #expect(step(position: 2, next: "b", planned: nil) == .wait)
+        #expect(step(position: 2, next: ["b"], planned: []) == .wait)
     }
 
     @Test("окно кроссфейда по-прежнему готовит следующий, даже в начале короткого трека")
     func crossfadeWindow() {
-        #expect(step(position: 1, remaining: 10, crossfade: 5, next: "b", planned: nil) == .start(songId: "b"))
+        #expect(step(position: 1, remaining: 10, crossfade: 5, next: ["b"], planned: []) == .start)
     }
 
     @Test("тот же следующий уже запланирован: повторно не качать")
     func samePlannedNoRepeat() {
-        #expect(step(next: "b", planned: "b") == .wait)
-        #expect(step(remaining: 3, crossfade: 5, next: "b", planned: "b") == .wait)
+        #expect(step(next: ["b", "c"], planned: ["b", "c"]) == .wait)
+        #expect(step(remaining: 3, crossfade: 5, next: ["b", "c"], planned: ["b", "c"]) == .wait)
     }
 
     @Test("очередь сменилась: следующий другой, перепланировать на него")
     func queueChangedReplans() {
-        #expect(step(next: "c", planned: "b") == .start(songId: "c"))
+        #expect(step(next: ["c", "d"], planned: ["b", "c"]) == .start)
     }
 
     @Test("трек ещё переключается (индекс новый, позиция старого): не планировать, план сбросит старт трека")
     func midSwitchWaits() {
-        #expect(PlayerService.prefetchStep(position: 63, remaining: 100, crossfadeDuration: 0, nextSongId: "c",
-                                           plannedSongId: nil, isSwitchingTrack: true) == .wait)
+        #expect(PlayerService.prefetchStep(position: 63, remaining: 100, crossfadeDuration: 0, next: ["c"],
+                                           planned: [], isSwitchingTrack: true) == .wait)
     }
 
     @Test("следующего больше нет: начатую загрузку отменить, нечего — ждать")
     func queueEmptied() {
-        #expect(step(next: nil, planned: "b") == .cancel)
-        #expect(step(next: nil, planned: nil) == .wait)
+        #expect(step(next: [], planned: ["b"]) == .cancel)
+        #expect(step(next: [], planned: []) == .wait)
     }
 }
