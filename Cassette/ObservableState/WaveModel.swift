@@ -530,6 +530,11 @@ final class WaveModel {
         picksStore.set(recentAsks, forKey: Self.recentAsksKey)
     }
 
+    func forgetAsks() {
+        recentAsks = []
+        picksStore.removeObject(forKey: Self.recentAsksKey)
+    }
+
     /// Курс словами повернул, а песня играет: она доигрывает (запрос мог быть подстройкой), тост
     /// предлагает включить первую песню нового курса сейчас. «Не понял» (курс тот же) — без тоста.
     private func offerCourseNow(since before: WaveCourse?) {

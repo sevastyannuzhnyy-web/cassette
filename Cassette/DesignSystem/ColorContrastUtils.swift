@@ -44,7 +44,7 @@ extension CassetteColors {
     }
 
     /// Unified (background, glyph/label) for ALL hero over-cover buttons (chevron/pencil, transport, Play).
-    /// Dark cover -> WHITE surface + the cover's `dominantColor` glyph; light/mid/dead-zone -> the dark-violet
+    /// Dark cover -> WHITE surface + the cover's `dominantColor` glyph; light/mid/dead-zone -> the dark
     /// accent surface + white glyph. Single source so every hero button stays consistent.
     /// No cover colour yet (`.clear`): a neutral button for the page's own scheme — the label used to take
     /// the clear colour itself and the capsule read as empty.

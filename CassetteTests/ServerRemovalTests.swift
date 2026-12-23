@@ -14,7 +14,11 @@ struct ServerRemovalTests {
 
     @Test("удалили сервер: стёрто его, чужое на месте, приложение снова просит сервер")
     func removalErasesOnlyThatServer() async throws {
+        let history = SharedStorageKey.recentlyPlayedItems.rawValue
+        SharedStorage.defaults.set(Data("[]".utf8), forKey: history)
+        UserDefaults.standard.set(["потише"], forKey: WaveModel.recentAsksKey)
         let app = try AppContainer(inMemory: true)
+        #expect(app.waveModel.recentAsks == ["потише"])
         let config = ServerConfig(displayName: "Дом", baseURL: "http://127.0.0.1:9", username: "u", isActive: true)
         let id = config.id, other = UUID()
         let context = ModelContext(app.modelContainer)
@@ -37,6 +41,8 @@ struct ServerRemovalTests {
         #expect(app.serverState.activeServer == nil)
         #expect(app.playerState.queue.isEmpty)
         #expect(app.pinService.currentPinnedCount() == 0)
+        #expect(SharedStorage.defaults.data(forKey: history) == nil)
+        #expect(app.waveModel.recentAsks.isEmpty)
         #expect(try after.fetchCount(FetchDescriptor<ServerConfig>()) == 0)
         #expect(try after.fetch(FetchDescriptor<FavoriteRecord>()).map(\.serverId) == [other])
         #expect(try after.fetch(FetchDescriptor<SearchHistoryEntry>()).map(\.serverId) == [other.uuidString])

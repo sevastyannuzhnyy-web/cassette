@@ -5925,7 +5925,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нужен сервер Navidrome"
+            "value" : "Нужен сервер Navidrome или Subsonic"
           }
         }
       }

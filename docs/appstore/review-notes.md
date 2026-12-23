@@ -6,13 +6,16 @@ The text below goes to App Store Connect as is.
 Moozig is a music player for a self-hosted server with the Subsonic API (for example Navidrome). It contains no music and has no accounts of its own. The interface is in Russian.
 
 HOW TO TEST
-1. Open the app, tap the start button and enter the server address, username and password from the Sign-In section (public Navidrome demo).
+1. Open the app and tap "Начать" (Start). Server address: https://demo.navidrome.org, username: demo, password: demo (public Navidrome demo).
 2. Tap "Подключить и сохранить" (Connect and save). The next setup steps are optional: tap the bottom button on each of them.
 3. Open any album and tap a song. Lock the device to see background playback.
-The demo server is run by the Navidrome project and is reset regularly.
+The demo server is run by the Navidrome project.
 
 SERVER ADD-ON
-If the user's server has the optional "wave" recommendation add-on, the app also shows a recommendations screen ("Волна"). The demo server does not have it, so that screen is not shown there. The user can also connect their own ListenBrainz account and their own AudioMuse-AI server in Settings; both are optional and off by default.
+If the user's server has the optional "wave" recommendation add-on, the "Волна" tab plays its recommendations. The demo server does not have it: there the tab shows a selection the app makes from the server's own library (on iPad, a button that shuffles the library). The user can also connect their own ListenBrainz account and their own AudioMuse-AI server in Settings; both are optional and off by default.
+
+PLAYLISTS
+The app creates five mood playlists ("Moozig · Night" and others) and a yearly one on the user's server and refreshes them. It never changes other playlists on its own.
 
 DOWNLOADS
 Downloads are copies of files from the user's own server for offline listening. The app does not download from streaming services.

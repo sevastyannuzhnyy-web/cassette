@@ -18,6 +18,8 @@ extension AppContainer {
         await DownloadsViewModel(modelContainer: modelContainer, downloadService: downloadService,
                                  serverState: serverState).clearAll()
         await audioStreamCache.clearAllForServer(id)
+        await widgetSyncService.forgetHistory()
+        waveModel.forgetAsks()
 
         let context = ModelContext(modelContainer)
         for item in (try? context.fetch(FetchDescriptor<PinnedItem>())) ?? [] where item.serverId == id {

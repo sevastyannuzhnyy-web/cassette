@@ -12,14 +12,25 @@ import OSLog
 /// Minimal protocol over the SwiftSonic playlist calls used by WrappedPlaylistService and
 /// MoodPlaylistService.
 nonisolated protocol PlaylistSyncClient: Sendable {
-    func getPlaylists(username: String?) async throws -> [Playlist]
+    /// Плейлисты этого пользователя. Сервер отдаёт и открытые чужие, а админ может их переписать,
+    /// поэтому искать свой по имени можно только среди своих.
+    func ownPlaylists() async throws -> [Playlist]
     func createPlaylist(name: String?, playlistId: String?, songIds: [String]) async throws -> PlaylistWithSongs
-    func renamePlaylist(id: String, to name: String) async throws
 }
 
 extension SwiftSonicClient: PlaylistSyncClient {
-    func renamePlaylist(id: String, to name: String) async throws {
-        try await updatePlaylist(id: id, name: name)
+    func ownPlaylists() async throws -> [Playlist] {
+        let all = try await getPlaylists()
+        guard case .tokenAuth(let username, _, _) = configuration.auth else { return all }
+        return all.filter { $0.isOwned(by: username) }
+    }
+}
+
+extension Playlist {
+    /// Старые серверы Subsonic владельца не присылают: такой плейлист считается своим.
+    nonisolated func isOwned(by username: String) -> Bool {
+        guard let owner else { return true }
+        return owner.caseInsensitiveCompare(username) == .orderedSame
     }
 }
 
@@ -176,7 +187,6 @@ actor WrappedPlaylistService {
     }
 
     /// Returns all server playlists whose names match the wrapped prefix, sorted by year descending.
-    /// Ones still under the pre-Moozig name are renamed on the way.
     func fetchYearlyPlaylists(
         serverId: String,
         calendar: Calendar = .current,
@@ -190,7 +200,7 @@ actor WrappedPlaylistService {
             return []
         }
         do {
-            let all = try await client.getPlaylists(username: nil)
+            let all = try await client.ownPlaylists()
             // The playlist list is already in hand, so reconciliation costs nothing extra: if the
             // id we cached for this year's playlist is no longer on the server, it was deleted out
             // from under us (a server rebuild wipes playlists). Clearing the cached id and the
@@ -200,8 +210,7 @@ actor WrappedPlaylistService {
             var yearly: [WrappedYearlyPlaylist] = []
             for playlist in all {
                 guard let year = Self.wrappedYear(of: playlist.name) else { continue }
-                let name = await renameIfLegacy(playlist, year: year, client: client)
-                yearly.append(WrappedYearlyPlaylist(id: playlist.id, year: year, name: name, coverArtId: playlist.coverArt))
+                yearly.append(WrappedYearlyPlaylist(id: playlist.id, year: year, name: playlist.name, coverArtId: playlist.coverArt))
             }
             return yearly.sorted { $0.year > $1.year }
         } catch {
@@ -277,43 +286,22 @@ actor WrappedPlaylistService {
         Logger.wrapped.info("[WRAPPED] \(year, privacy: .public) playlist \(cached, privacy: .public) gone from server — cleared markers so it rebuilds next launch")
     }
 
-    // MARK: - Rename from the pre-Moozig name
-
-    /// Renames a "Cassette Wrapped <year>" playlist to the current name in place — same id, same
-    /// tracks — and returns the name it now has. If the server refuses, the old name stays and the
-    /// rename is retried on the next pass.
-    private func renameIfLegacy(_ playlist: Playlist, year: Int, client: any PlaylistSyncClient) async -> String {
-        guard playlist.name == Self.legacyWrappedPlaylistNamePrefix + String(year) else { return playlist.name }
-        let name = Self.playlistName(year: year)
-        do {
-            try await client.renamePlaylist(id: playlist.id, to: name)
-            Logger.wrapped.info("Renamed '\(playlist.name, privacy: .public)' → '\(name, privacy: .public)' id=\(playlist.id, privacy: .public)")
-            return name
-        } catch {
-            Logger.wrapped.warning("[WRAPPED] rename of \(playlist.id, privacy: .public) failed: \(error.logText, privacy: .public)")
-            return playlist.name
-        }
-    }
-
     // MARK: - Get-or-create annual playlist
 
     private func getOrCreatePlaylist(for year: Int, serverId: String, client: any PlaylistSyncClient) async throws -> String {
         let name = Self.playlistName(year: year)
-        let legacyName = Self.legacyWrappedPlaylistNamePrefix + String(year)
         // Fetch the live list first and trust the cached id ONLY if it is still on the server.
         // A cached id that points to a deleted playlist (server rebuilt, or the user removed it)
         // would otherwise be handed straight to the replace, which writes into nothing. This is the
         // only path where getOrCreatePlaylist runs — once a month — so the extra fetch is cheap.
-        let playlists = try await client.getPlaylists(username: nil)
+        let playlists = try await client.ownPlaylists()
 
         if let cached = preferences.playlistId(year: year, serverId: serverId),
-           let live = playlists.first(where: { $0.id == cached }) {
-            _ = await renameIfLegacy(live, year: year, client: client)
+           playlists.contains(where: { $0.id == cached }) {
             return cached
         }
 
-        if let existing = playlists.first(where: { $0.name == name }) ?? playlists.first(where: { $0.name == legacyName }) {
-            _ = await renameIfLegacy(existing, year: year, client: client)
+        if let existing = playlists.first(where: { $0.name == name }) {
             preferences.setPlaylistId(existing.id, year: year, serverId: serverId)
             Logger.wrapped.info("Found '\(name, privacy: .public)' id=\(existing.id, privacy: .public)")
             return existing.id

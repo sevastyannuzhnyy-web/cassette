@@ -41,7 +41,6 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
     private let lock = NSLock()
     private var _replacements: [(playlistId: String, songIds: [String])] = []
     private var _created: [String] = []
-    private var _renames: [(id: String, name: String)] = []
     var existing: [Playlist] = []
     var failWrites = false
     /// Emulates a server that accepts the call but stores none of the ids — the failure mode a
@@ -50,9 +49,8 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
 
     var replacements: [(playlistId: String, songIds: [String])] { lock.withLock { _replacements } }
     var created: [String] { lock.withLock { _created } }
-    var renames: [(id: String, name: String)] { lock.withLock { _renames } }
 
-    func getPlaylists(username: String?) async throws -> [Playlist] { existing }
+    func ownPlaylists() async throws -> [Playlist] { existing }
 
     func createPlaylist(name: String?, playlistId: String?, songIds: [String]) async throws -> PlaylistWithSongs {
         if failWrites { throw URLError(.badServerResponse) }
@@ -67,11 +65,6 @@ private final class PlaylistStub: PlaylistSyncClient, @unchecked Sendable {
             PlaylistWithSongs.self,
             from: Data(#"{"id":"\#(id)","name":"\#(storedName)","songCount":\#(stored),"duration":0}"#.utf8)
         )
-    }
-
-    func renamePlaylist(id: String, to name: String) async throws {
-        if failWrites { throw URLError(.badServerResponse) }
-        lock.withLock { _renames.append((id, name)) }
     }
 }
 
@@ -295,8 +288,8 @@ struct MoodPlaylistServiceTests {
         #expect(h.playlists.replacements.allSatisfy { $0.playlistId.hasPrefix("existing-") })
     }
 
-    @Test("a pre-Moozig playlist is found by its old name and renamed in place, not duplicated")
-    func legacyPlaylistIsRenamedInPlace() async throws {
+    @Test("плейлист оригинальной Cassette остаётся её плейлистом")
+    func originalAppPlaylistIsLeftAlone() async throws {
         let h = try Harness()
         h.playlists.existing = try Mood.allCases.map { mood in
             try JSONDecoder().decode(
@@ -307,27 +300,18 @@ struct MoodPlaylistServiceTests {
 
         _ = await h.service.runWeeklySyncIfNeeded(serverId: h.serverId, calendar: utc, currentDate: wednesday)
 
-        #expect(h.playlists.created.isEmpty)
-        #expect(Set(h.playlists.replacements.map(\.playlistId)) == Set(Mood.allCases.map { "old-\($0.rawValue)" }))
-        #expect(Set(h.playlists.renames.map(\.id)) == Set(Mood.allCases.map { "old-\($0.rawValue)" }))
-        #expect(Set(h.playlists.renames.map(\.name)) == Set(Mood.allCases.map(\.playlistName)))
+        #expect(Set(h.playlists.created) == Set(Mood.allCases.map(\.playlistName)))
+        #expect(h.playlists.replacements.allSatisfy { !$0.playlistId.hasPrefix("old-") })
     }
 
-    @Test("a cached playlist still under the pre-Moozig name is renamed on its next refresh")
-    func cachedLegacyPlaylistIsRenamed() async throws {
-        let h = try Harness()
-        h.playlists.existing = [try JSONDecoder().decode(
-            Playlist.self,
-            from: Data(#"{"id":"old-night","name":"\#(Mood.night.legacyPlaylistName)","songCount":0,"duration":0}"#.utf8)
-        )]
-        h.preferences.setPlaylistId("old-night", mood: .night, serverId: h.serverId)
-
-        _ = await h.service.runWeeklySyncIfNeeded(serverId: h.serverId, calendar: utc, currentDate: wednesday)
-
-        // Only the legacy one is renamed; the four created fresh already carry the new name.
-        #expect(h.playlists.renames.map(\.id) == ["old-night"])
-        #expect(h.playlists.renames.map(\.name) == [Mood.night.playlistName])
-        #expect(!h.playlists.created.contains(Mood.night.playlistName))
+    @Test("одноимённый плейлист другого пользователя сервера не свой", arguments: [
+        (#","owner":"seva""#, true), (#","owner":"Seva""#, true), (#","owner":"wavetest""#, false), ("", true)
+    ])
+    func ownership(owner: String, isOwn: Bool) throws {
+        let playlist = try JSONDecoder().decode(
+            Playlist.self, from: Data(#"{"id":"1","name":"Moozig · Night","songCount":0,"duration":0\#(owner)}"#.utf8)
+        )
+        #expect(playlist.isOwned(by: "seva") == isOwn)
     }
 
     @Test("no AudioMuse configured means the feature is simply absent")

@@ -89,6 +89,17 @@ actor WidgetSyncService {
         Logger.widget.debug("onTrackStarted: updated recently played (\(items.count) items)")
     }
 
+    /// Сервер удалили: сыгранное с него виджету больше не показывать.
+    func forgetHistory() {
+        playStateTask?.cancel()
+        playStateTask = nil
+        defaults.removeObject(forKey: SharedStorageKey.recentlyPlayedItems.rawValue)
+        defaults.removeObject(forKey: SharedStorageKey.nowPlayingState.rawValue)
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+    }
+
     // MARK: - Now playing state
 
     /// Записи не чаще раза в `playStateInterval`; последнее состояние в пачке не теряется, а пишется позже,

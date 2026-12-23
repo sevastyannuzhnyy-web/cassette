@@ -24,11 +24,10 @@ final actor MockPlaylistSyncClient: PlaylistSyncClient {
     // Call tracking
     private(set) var getPlaylistsCalls: Int = 0
     private(set) var createPlaylistCalls: [(name: String?, playlistId: String?, songIds: [String])] = []
-    private(set) var renameCalls: [(id: String, name: String)] = []
 
     private var createCount = 0
 
-    func getPlaylists(username: String?) async throws -> [Playlist] {
+    func ownPlaylists() async throws -> [Playlist] {
         getPlaylistsCalls += 1
         if let err = getPlaylistsError { throw err }
         return playlists
@@ -38,7 +37,7 @@ final actor MockPlaylistSyncClient: PlaylistSyncClient {
         if let err = createPlaylistError { throw err }
         createPlaylistCalls.append((name: name, playlistId: playlistId, songIds: songIds))
         // Replace mode: preserve the given id. Create mode: generate a new one and, like a real
-        // server, make it visible to subsequent getPlaylists calls.
+        // server, make it visible to subsequent ownPlaylists calls.
         let returnId: String
         if let pid = playlistId {
             returnId = pid
@@ -48,11 +47,6 @@ final actor MockPlaylistSyncClient: PlaylistSyncClient {
             playlists.append(Playlist(id: returnId, name: name ?? "", songCount: songIds.count, duration: 0))
         }
         return PlaylistWithSongs(id: returnId, name: name ?? "", songCount: songIds.count, duration: 0)
-    }
-
-    func renamePlaylist(id: String, to name: String) async throws {
-        renameCalls.append((id: id, name: name))
-        playlists = playlists.map { $0.id == id ? Playlist(id: id, name: name, songCount: $0.songCount, duration: $0.duration) : $0 }
     }
 }
 
@@ -413,66 +407,23 @@ struct WrappedPlaylistServiceTests {
     }
 }
 
-// MARK: - Rename to Moozig
+// MARK: - Плейлисты оригинальной Cassette
 
-@Suite("WrappedPlaylistService pre-Moozig rename")
-struct WrappedLegacyRenameTests {
+@Suite("WrappedPlaylistService и оригинальная Cassette")
+struct WrappedOriginalAppTests {
 
-    // A reinstall finds the playlist by its old name: it is renamed in place and refilled, never
-    // duplicated under the new name.
-    @Test func legacyPlaylist_foundByName_isRenamedInPlace() async throws {
+    @Test func originalAppPlaylistIsLeftAlone() async throws {
         let mock = MockPlaylistSyncClient()
         await mock.seedPlaylists([Playlist(id: "pl-old", name: "Cassette Wrapped 2026", songCount: 0, duration: 0)])
         let stats = try makeStats()
         let prefs = makePrefs()
         let service = makeService(mock: mock, stats: stats, prefs: prefs)
-        await stats.recordPlayback(makeEvent(trackId: "t1", timestamp: wDate(year: 2026, month: 3, day: 1)))
-
-        let result = await service.runYearlyPlaylistSyncIfNeeded(serverId: "srv", calendar: wrappedCal, currentDate: testNow)
-
-        #expect(result == .updated(tracksCount: 1))
-        let creates = await mock.createPlaylistCalls
-        #expect(!creates.contains { $0.playlistId == nil }, "the old playlist must be reused, not duplicated")
-        #expect(creates.allSatisfy { $0.playlistId == "pl-old" })
-        let renames = await mock.renameCalls
-        #expect(renames.map(\.id) == ["pl-old"])
-        #expect(renames.map(\.name) == ["Moozig Wrapped 2026"])
-        #expect(prefs.playlistId(year: 2026, serverId: "srv") == "pl-old")
-    }
-
-    // The usual case after an update: the id is cached, so the lookup is by id, and the old name
-    // is still renamed.
-    @Test func legacyPlaylist_cachedById_isRenamed() async throws {
-        let mock = MockPlaylistSyncClient()
-        await mock.seedPlaylists([Playlist(id: "pl-old", name: "Cassette Wrapped 2026", songCount: 0, duration: 0)])
-        let stats = try makeStats()
-        let prefs = makePrefs()
-        let service = makeService(mock: mock, stats: stats, prefs: prefs)
-        prefs.setPlaylistId("pl-old", year: 2026, serverId: "srv")
         await stats.recordPlayback(makeEvent(trackId: "t1", timestamp: wDate(year: 2026, month: 3, day: 1)))
 
         _ = await service.runYearlyPlaylistSyncIfNeeded(serverId: "srv", calendar: wrappedCal, currentDate: testNow)
 
-        let renames = await mock.renameCalls
-        #expect(renames.map(\.id) == ["pl-old"])
-        #expect(await mock.playlists.map(\.name) == ["Moozig Wrapped 2026"])
-    }
-
-    // Past years are only seen by the Wrapped list: it renames them and reports the new name.
-    @Test func fetchYearlyPlaylists_renamesPastYearsAndFindsBothNames() async throws {
-        let mock = MockPlaylistSyncClient()
-        await mock.seedPlaylists([
-            Playlist(id: "pl-2025", name: "Cassette Wrapped 2025", songCount: 0, duration: 0),
-            Playlist(id: "pl-2026", name: "Moozig Wrapped 2026", songCount: 0, duration: 0),
-        ])
-        let service = makeService(mock: mock, stats: try makeStats(), prefs: makePrefs())
-
-        let yearly = await service.fetchYearlyPlaylists(serverId: "srv", calendar: wrappedCal, currentDate: testNow)
-
-        #expect(yearly.map(\.id) == ["pl-2026", "pl-2025"])
-        #expect(yearly.map(\.name) == ["Moozig Wrapped 2026", "Moozig Wrapped 2025"])
-        let renames = await mock.renameCalls
-        #expect(renames.map(\.id) == ["pl-2025"])
+        #expect(await mock.playlists.map(\.name) == ["Cassette Wrapped 2026", "Moozig Wrapped 2026"])
+        #expect(await !mock.createPlaylistCalls.contains { $0.playlistId == "pl-old" })
     }
 }
 

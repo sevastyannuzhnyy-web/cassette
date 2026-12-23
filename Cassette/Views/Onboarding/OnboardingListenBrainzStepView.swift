@@ -226,14 +226,14 @@ private struct MergingCirclesHero: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(Color.purple.opacity(0.07))
+                .fill(CassetteColors.accent.opacity(0.07))
                 .frame(width: 220, height: 220)
                 .blur(radius: 50)
 
             Circle()
                 .fill(
                     LinearGradient(
-                        colors: [Color.purple.opacity(0.55), Color.purple.opacity(0.25)],
+                        colors: [CassetteColors.accent.opacity(0.55), CassetteColors.accent.opacity(0.25)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -245,7 +245,7 @@ private struct MergingCirclesHero: View {
             Circle()
                 .fill(
                     LinearGradient(
-                        colors: [Color.indigo.opacity(0.55), Color.indigo.opacity(0.25)],
+                        colors: [Color.primary.opacity(0.55), Color.primary.opacity(0.25)],
                         startPoint: .topTrailing,
                         endPoint: .bottomLeading
                     )

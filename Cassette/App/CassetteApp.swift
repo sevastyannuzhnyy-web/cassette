@@ -36,6 +36,9 @@ struct CassetteApp: App {
 
     init() {
         #if os(iOS)
+        // Поле поиска плейлиста лежит поверх обложки: на прозрачном стекле подсказку не прочесть.
+        UISearchTextField.appearance(whenContainedInInstancesOf: [UINavigationBar.self]).backgroundColor =
+            UIColor.systemGray5.withAlphaComponent(0.85)
         // Marks each process start in the opt-in audio-session log, so a relaunch between two events is visible.
         AudioSessionLog.log("[APP] process start \(AudioSessionLog.environmentSummary())")
         // Play on the widget can start the process with no window: then nobody builds the player but this.
