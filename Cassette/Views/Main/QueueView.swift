@@ -23,19 +23,21 @@ struct QueueView: View {
                 Text("Queue")
                     .font(.headline)
                 Spacer()
-                Button {
-                    Task {
-                        guard let state = container?.playerState else { return }
-                        await container?.playerService.setContinuesWithWave(!state.continuesWithWave)
+                if container?.playerState.isWaveAvailable != false {
+                    Button {
+                        Task {
+                            guard let state = container?.playerState else { return }
+                            await container?.playerService.setContinuesWithWave(!state.continuesWithWave)
+                        }
+                    } label: {
+                        Image(systemName: "waveform")
+                            .foregroundStyle(container?.playerState.continuesWithWave == true ? playingAccent : .secondary)
                     }
-                } label: {
-                    Image(systemName: "waveform")
-                        .foregroundStyle(container?.playerState.continuesWithWave == true ? playingAccent : .secondary)
+                    .buttonStyle(.plain)
+                    .help(Text(verbatim: "Потом волна"))
+                    .accessibilityLabel(Text(verbatim: "Потом волна"))
+                    .accessibilityValue(container?.playerState.continuesWithWave == true ? "Enabled" : "Disabled")
                 }
-                .buttonStyle(.plain)
-                .help(Text(verbatim: "Потом волна"))
-                .accessibilityLabel(Text(verbatim: "Потом волна"))
-                .accessibilityValue(container?.playerState.continuesWithWave == true ? "Enabled" : "Disabled")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -209,18 +211,20 @@ struct QueueView: View {
             .buttonStyle(.borderless)
             .accessibilityLabel("Repeat: \(playerState.repeatMode == .one ? "одна песня" : playerState.repeatMode == .off ? "выключен" : "всё")")
 
-            Button {
-                HapticFeedback.light.trigger()
-                Task { await container?.playerService.setContinuesWithWave(!playerState.continuesWithWave) }
-            } label: {
-                Image(systemName: "waveform")
-                    .font(.title3)
-                    .foregroundStyle(playerState.continuesWithWave ? playingAccent : Color.secondary)
-                    .frame(width: 44, height: 44)
+            if playerState.isWaveAvailable {
+                Button {
+                    HapticFeedback.light.trigger()
+                    Task { await container?.playerService.setContinuesWithWave(!playerState.continuesWithWave) }
+                } label: {
+                    Image(systemName: "waveform")
+                        .font(.title3)
+                        .foregroundStyle(playerState.continuesWithWave ? playingAccent : Color.secondary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(verbatim: "Потом волна"))
+                .accessibilityValue(playerState.continuesWithWave ? "Enabled" : "Disabled")
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(Text(verbatim: "Потом волна"))
-            .accessibilityValue(playerState.continuesWithWave ? "Enabled" : "Disabled")
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, CassetteSpacing.m)
@@ -405,7 +409,7 @@ struct InlineQueueList: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if playerState.continuesWithWave, playerState.repeatMode == .off, !playerState.isLiveStream {
+        if playerState.waveGoesNext, playerState.repeatMode == .off, !playerState.isLiveStream {
             EmptyStateView(systemImage: "waveform", title: "Дальше волна")
         } else {
             EmptyStateView(systemImage: "list.bullet", title: "Nothing up next")

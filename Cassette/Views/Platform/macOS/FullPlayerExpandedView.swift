@@ -599,7 +599,7 @@ struct FullPlayerExpandedView: View {
                 Text(selectedPanel == .lyrics ? "Lyrics" : "Up Next")
                     .font(.system(size: 14, weight: .semibold))
                 Spacer()
-                if selectedPanel == .queue, let ps = playerState {
+                if selectedPanel == .queue, let ps = playerState, ps.isWaveAvailable {
                     let continuesWithWave = ps.continuesWithWave
                     Button {
                         Task { await container?.playerService.setContinuesWithWave(!continuesWithWave) }

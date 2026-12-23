@@ -1,3 +1,5 @@
+// В App Store поиска по чужим каталогам нет: сборка с MOOZIG_STORE его не содержит.
+#if !MOOZIG_STORE
 import Foundation
 import OSLog
 import SwiftSonic
@@ -85,7 +87,7 @@ final class SongFetchModel {
         } catch {
             guard q == query, !(error is CancellationError) else { return }
             switch error as? WaveClientError {
-            case .notConfigured, .server(status: 404): search = .idle   // на сервере нет сервиса
+            case .notConfigured, .absent, .server(status: 404): search = .idle   // на сервере нет сервиса
             default: search = .failed
             }
         }
@@ -209,3 +211,4 @@ final class SongFetchModel {
         }
     }
 }
+#endif

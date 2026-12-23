@@ -31,9 +31,9 @@ struct RootViewMacOS: View {
         CassetteRailLayout.windowInset + rail.width + CassetteRailLayout.contentGap
     }
 
-    /// На Волне своя сцена и свои кнопки: полосы плеера там нет.
+    /// На Волне своя сцена и свои кнопки: полосы плеера там нет. Без волны на сервере нет и сцены.
     private var isOnWave: Bool {
-        searchQuery.isEmpty && selection == .section(.wave)
+        searchQuery.isEmpty && selection == .section(.wave) && container?.waveModel.isAbsent != true
     }
 
     private var railToggleTop: CGFloat {

@@ -687,9 +687,11 @@ struct FullPlayerView: View {
                       value: playerState.repeatMode == .one ? "одна песня" : playerState.repeatMode == .off ? "выключен" : "всё") {
                 Task { await container?.playerService.setRepeatMode(playerState.repeatMode.next) }
             }
-            queuePill(systemImage: "waveform", isActive: playerState.continuesWithWave, label: "Потом волна",
-                      value: playerState.continuesWithWave ? "включено" : "выключено") {
-                Task { await container?.playerService.setContinuesWithWave(!playerState.continuesWithWave) }
+            if playerState.isWaveAvailable {
+                queuePill(systemImage: "waveform", isActive: playerState.continuesWithWave, label: "Потом волна",
+                          value: playerState.continuesWithWave ? "включено" : "выключено") {
+                    Task { await container?.playerService.setContinuesWithWave(!playerState.continuesWithWave) }
+                }
             }
         }
     }

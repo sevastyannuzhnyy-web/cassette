@@ -103,6 +103,7 @@
 				Shared/SharedNowPlayingState.swift,
 				Shared/SharedPicks.swift,
 				Shared/SharedStorage.swift,
+				Shared/ToggleWaveIntent.swift,
 				Shared/WidgetKind.swift,
 			);
 			target = DBBC62D42FB3B9A600010D3F /* fr.mathieu-dubart.CassetteWidgetsExtension */;

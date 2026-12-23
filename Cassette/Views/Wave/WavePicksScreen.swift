@@ -3,6 +3,7 @@ import SwiftUI
 #if os(iOS)
 /// iPhone, вкладка «Волна»: «Что включить?». Любимое вперемешку с другим, разных вайбов, под время
 /// суток; тап по треку включает его, и волна идёт от него. «Скажи словами» и «Точнее» открывают лист курса.
+/// На сервере нет волны: подборка из медиатеки, без курса и вайбов.
 struct WavePicksScreen: View {
     @Environment(\.appContainer) private var container
 
@@ -42,11 +43,20 @@ private struct WavePicksWired: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                steerRow.id(Self.topRowID)
-                vibeRow
+                if !model.isAbsent {
+                    steerRow.id(Self.topRowID)
+                    vibeRow
+                } else if model.picksFallback != .library {
+                    fallbackNotice
+                        .listRowSeparator(.hidden)
+                        .id(Self.topRowID)
+                }
                 content
             }
-            .onChange(of: model.picksRevision) { proxy.scrollTo(Self.topRowID, anchor: .top) }
+            .onChange(of: model.picksRevision) {
+                let hasTopRow = !model.isAbsent || model.picksFallback != .library
+                proxy.scrollTo(hasTopRow ? Self.topRowID : model.picks.first?.id, anchor: .top)
+            }
         }
         .listStyle(.plain)
         .navigationTitle(Text(verbatim: "Что включить?"))
@@ -75,6 +85,14 @@ private struct WavePicksWired: View {
             if model.picks.isEmpty || model.picksFallback != nil { await reload(isAutoRetry: true) }
             await prepared
             await vibes
+        }
+        // Проверка при запуске узнала, что волны нет, или волна на сервере появилась.
+        .onChange(of: model.isAbsent) {
+            Task {
+                async let prepared: Void = model.prepare()
+                await reload(isAutoRetry: true)
+                await prepared
+            }
         }
         // Новый пароль сохранён: подборка, не загрузившаяся со старым, грузится заново.
         .onChange(of: container.serverState.credentialsRevision) { Task { await reload(isAutoRetry: true) } }
@@ -122,19 +140,25 @@ private struct WavePicksWired: View {
             }
             .disabled(model.picksFallback != nil)
             .opacity(model.picksFallback == nil ? 1 : 0.5)
-            if let notice = fallbackText(WaveDevicePicksText.notice) {
-                HStack(spacing: 6) {
-                    Image(systemName: model.picksFallback == .authFailed ? "key" : "wifi.slash")
-                        .accessibilityHidden(true)
-                    Text(verbatim: notice)
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            }
+            fallbackNotice
         }
         .buttonStyle(.plain)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: CassetteSpacing.xs, leading: 16, bottom: CassetteSpacing.s, trailing: 16))
+    }
+
+    /// «Без сети», «Без сервера»: почему подборка из телефона.
+    @ViewBuilder
+    private var fallbackNotice: some View {
+        if let notice = fallbackText(WaveDevicePicksText.notice) {
+            HStack(spacing: 6) {
+                Image(systemName: model.picksFallback == .authFailed ? "key" : "wifi.slash")
+                    .accessibilityHidden(true)
+                Text(verbatim: notice)
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
     }
 
     /// В строке подпись не переносится: иначе ViewThatFits принимает строку за влезшую,
@@ -214,7 +238,9 @@ private struct WavePicksWired: View {
             case .failed(let message):
                 stateRow(message, showsShuffle: true)
             case .ready:
-                if model.picksFallback != nil {
+                if model.picksFallback == .library {
+                    stateRow("Медиатека пустая", showsShuffle: false)
+                } else if model.picksFallback != nil {
                     emptyDeviceRow
                 } else {
                     stateRow("Подборка пустая", showsShuffle: false)
@@ -333,8 +359,10 @@ private struct WavePicksWired: View {
         }
         .buttonStyle(.plain)
         // Подпись на самой кнопке: обёртка `accessibilityElement` давала второй элемент с другим текстом.
-        .accessibilityLabel(Text(verbatim: "\(WavePicksText.clean(pick.track.title)), \(pick.track.artist), \(pick.reason)"))
-        .accessibilityHint(Text(verbatim: isPlaying ? "Играет" : isCurrent ? "На паузе, включить" : "Включить, волна пойдёт от этого трека"))
+        .accessibilityLabel(Text(verbatim: [WavePicksText.clean(pick.track.title), pick.track.artist, pick.reason]
+            .filter { !$0.isEmpty }.joined(separator: ", ")))
+        .accessibilityHint(Text(verbatim: isPlaying ? "Играет" : isCurrent ? "На паузе, включить"
+            : model.isAbsent ? "Включить" : "Включить, волна пойдёт от этого трека"))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         // Долгое нажатие: пункты трека, как в остальных списках; «Слушать» включает волну от него, как тап.
         .contextMenu {

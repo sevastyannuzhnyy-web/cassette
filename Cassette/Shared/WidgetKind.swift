@@ -10,4 +10,5 @@ nonisolated enum WidgetKind {
     static let nowPlaying = "NowPlayingWidget"
     static let pinned = "PinnedWidget"
     static let picks = "PicksWidget"
+    static let waveControl = "WaveControl"
 }

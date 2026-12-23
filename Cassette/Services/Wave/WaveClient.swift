@@ -51,6 +51,8 @@ nonisolated enum WaveClientError: Error, Equatable {
     case unreachable
     /// Ответ не разобрать.
     case invalidResponse
+    /// Сервер отвечает, а сервиса на нём нет: 404, страница вместо JSON или редирект прочь.
+    case absent
 
     /// Имя без связанных значений: текст 400 от сервера в лог не нужен.
     var caseName: String {
@@ -61,6 +63,7 @@ nonisolated enum WaveClientError: Error, Equatable {
         case .server(let status): "server(\(status))"
         case .unreachable: "unreachable"
         case .invalidResponse: "invalidResponse"
+        case .absent: "absent"
         }
     }
 }
@@ -125,6 +128,20 @@ nonisolated struct WaveEndpoint: Sendable, Equatable {
 
 protocol WaveTransport: Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+extension HTTPURLResponse {
+    /// Успешный ответ того же сервера, но не сервиса на `apiPath`: Navidrome без волны уводит незнакомый
+    /// путь на свою страницу. Чужой хост (вход в Wi-Fi, Cloudflare Access) об этом ничего не говорит.
+    nonisolated func isForeign(to request: URLRequest, apiPath: String, body: Data) -> Bool {
+        guard (200..<300).contains(statusCode), url?.host() == request.url?.host() else { return false }
+        return url?.path().contains(apiPath) != true || mimeType == "text/html"
+            || body.first { !$0.isASCIISpace } == UInt8(ascii: "<")
+    }
+}
+
+private extension UInt8 {
+    nonisolated var isASCIISpace: Bool { self == 0x20 || (0x09...0x0D).contains(self) }
 }
 
 /// Таймаут запроса задаёт сам `URLRequest` (30 с, /ask 45 с). Без URLCache: ETag карты ведёт клиент.
@@ -340,6 +357,10 @@ final class WaveClient {
         } catch {
             Logger.wave.error("Wave /\(path, privacy: .public) unreachable: \(WaveLog.describe(error), privacy: .public)")
             throw WaveClientError.unreachable
+        }
+        if http.statusCode == 404 || http.isForeign(to: request, apiPath: WaveEndpoint.apiPath, body: data) {
+            Logger.wave.notice("Wave /\(path, privacy: .public) absent, status \(http.statusCode)")
+            throw WaveClientError.absent
         }
         switch http.statusCode {
         case 200..<300, 304:

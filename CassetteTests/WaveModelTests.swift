@@ -14,6 +14,8 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     weak var observer: WaveModel?
     var playCalls: [[String]] = []
     var playError: Error?
+    /// Пока ставилась очередь, включили эту: как PlayerService, обогнанный play возвращается без ошибки.
+    var overtakenBy: [DisplayableSong]?
     /// «Дальше» без сети: плеер не смог переключить.
     var skipError: Error?
     var wavePlayingCalls: [Bool] = []
@@ -23,6 +25,11 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     func play(tracks: [DisplayableSong], startIndex: Int) async throws {
         if let playError { throw playError }
         playCalls.append(tracks.map(\.id))
+        if let other = overtakenBy {
+            overtakenBy = nil
+            state.queue = other
+            return move(to: 0)
+        }
         state.queue = tracks
         state.currentRadio = nil
         move(to: startIndex)
@@ -116,7 +123,9 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws {}
     func setContinuesWithWave(_ enabled: Bool) async {}
     func setVolume(_ volume: Float) async {}
-    func togglePlayPause() async {}
+    func togglePlayPause() async {
+        state.playbackState = state.playbackState == .playing ? .paused : .playing
+    }
     func saveCurrentPosition() async {}
     func replayGainSettingsDidChange() async {}
     func crossfadeSettingsDidChange() async {}
@@ -369,6 +378,34 @@ struct WaveModelTests {
         #expect(h.model.map == WaveAPIFixtures.map)
         #expect(h.model.current?.id == "t1")
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("пока волна вставала в плеер, включили другую песню: волна не её, ошибки и тоста нет",
+          arguments: ["start", "pick", "vibe"], [false, true])
+    func overtakenStartIsNotWave(entry: String, wasPlaying: Bool) async throws {
+        let h = makeHarness()
+        await h.model.loadPicks()
+        await h.model.loadVibes()
+        if wasPlaying {
+            await h.model.play(pick: h.model.picks[1])
+            await settle(h)
+            if entry == "start" { return }   // играющую волну «Включить» не перезапускает
+        }
+        h.player.overtakenBy = [WaveAPIFixtures.track("album1").displayableSong]
+        switch entry {
+        case "pick": await h.model.play(pick: h.model.picks[0])
+        case "vibe": await h.model.play(vibe: try #require(h.model.vibes.first))
+        default: await h.model.start()
+        }
+        await settle(h)
+
+        #expect(!h.model.isPlayingWave)
+        #expect(h.player.wavePlayingCalls.last == false)
+        #expect(h.player.state.queue.map(\.id) == ["album1"])
+        #expect(h.toast.current == nil)
+        #expect(h.model.phase == .ready || h.model.phase == .idle)
+        #expect(!h.server.events.contains("started:album1"))
+        #expect(!h.server.events.contains("seed:t20"))
     }
 
     @Test("старт волны снимает повтор: со «одной песней» волна стояла бы на первой")

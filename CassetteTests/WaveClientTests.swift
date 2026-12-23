@@ -12,6 +12,8 @@ nonisolated final class WaveStubTransport: WaveTransport, @unchecked Sendable {
         var status = 200
         var body = Data()
         var headers: [String: String] = [:]
+        /// Куда увёл редирект; nil — ответил сам запрошенный адрес.
+        var url: URL?
     }
 
     private let lock = NSLock()
@@ -34,7 +36,7 @@ nonisolated final class WaveStubTransport: WaveTransport, @unchecked Sendable {
             return self.handler
         }
         let reply = try await handler(request)
-        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)!
+        let response = HTTPURLResponse(url: reply.url ?? request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)!
         return (reply.body, response)
     }
 }
@@ -275,6 +277,14 @@ struct WaveClientTests {
             (.init(status: 400, body: Data(#"{"error": "dir: up | down"}"#.utf8)), .badRequest("dir: up | down")),
             (.init(status: 503, body: Data(#"{"error": "down"}"#.utf8)), .server(status: 503)),
             (.init(status: 200, body: Data("not json".utf8)), .invalidResponse),
+            // Сервиса на сервере нет: 404, страница вместо JSON, редирект на страницу Navidrome.
+            (.init(status: 404), .absent),
+            (.init(status: 200, body: Data("\n<!doctype html>".utf8)), .absent),
+            (.init(status: 200, body: Data("app".utf8), headers: ["Content-Type": "text/html; charset=utf-8"]), .absent),
+            (.init(status: 200, body: Data("{}".utf8), url: URL(string: "https://wave.test:8443/app/")!), .absent),
+            // Чужая страница входа (Wi-Fi, Cloudflare Access) и упавший прокси о волне не говорят.
+            (.init(status: 200, body: Data("<html>".utf8), url: URL(string: "https://login.test/")!), .invalidResponse),
+            (.init(status: 502, body: Data("<html>".utf8), headers: ["Content-Type": "text/html"]), .server(status: 502)),
         ]
         for (reply, expected) in cases {
             let client = makeClient(WaveStubTransport { _ in reply })

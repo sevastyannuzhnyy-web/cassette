@@ -312,18 +312,20 @@ private struct WaveQueueModes: View {
         .padding(.horizontal, CassetteSpacing.l)
         .padding(.vertical, CassetteSpacing.s)
 
-        // С повтором очередь не кончается, волне идти не после чего.
-        Toggle(isOn: Binding(get: { player.continuesWithWave }, set: { isOn in
-            Task { await service?.setContinuesWithWave(isOn) }
-        })) {
-            Label { Text(verbatim: "Потом волна") } icon: { Image(systemName: "waveform") }
-                .font(.cassetteCellTitle)
-                .foregroundStyle(WaveColors.label)
+        if player.isWaveAvailable {
+            // С повтором очередь не кончается, волне идти не после чего.
+            Toggle(isOn: Binding(get: { player.continuesWithWave }, set: { isOn in
+                Task { await service?.setContinuesWithWave(isOn) }
+            })) {
+                Label { Text(verbatim: "Потом волна") } icon: { Image(systemName: "waveform") }
+                    .font(.cassetteCellTitle)
+                    .foregroundStyle(WaveColors.label)
+            }
+            .tint(CassetteColors.accent)
+            .disabled(player.repeatMode != .off)
+            .padding(.horizontal, CassetteSpacing.l)
+            .padding(.vertical, CassetteSpacing.s)
         }
-        .tint(CassetteColors.accent)
-        .disabled(player.repeatMode != .off)
-        .padding(.horizontal, CassetteSpacing.l)
-        .padding(.vertical, CassetteSpacing.s)
     }
 
     private var repeatValue: String {
