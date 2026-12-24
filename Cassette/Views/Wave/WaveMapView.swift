@@ -6,7 +6,8 @@ struct WaveMapMetrics {
     let tileSpacing: CGFloat
     let nowTile: CGFloat
     let zoneRadius: CGFloat
-    let ring: CGFloat
+    /// Точка курса без белого кольца.
+    let dot: CGFloat
     let insets: WaveMapInsets
     let chipHeight: CGFloat
     let chipInset: CGFloat
@@ -20,14 +21,17 @@ struct WaveMapMetrics {
     /// iPhone: кнопки направлений вне поля карты (сверху и снизу), обложки ими не закрыты.
     var chipsOutside = false
 
+    /// Дальше этого от точки курса обложки не сдвигаются.
+    var partReach: CGFloat { zoneRadius * 1.5 }
+
     static let mac = WaveMapMetrics(
-        tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 112, ring: 28,
+        tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 112, dot: 36,
         insets: WaveMapInsets(top: 70, leading: 40, bottom: 70, trailing: 40),
         chipHeight: 36, chipInset: CassetteSpacing.m, corner: 24, tileCorner: CassetteCornerRadius.s,
         maxTiles: 110, chipWidthVertical: 142, chipWidthHorizontal: 146, showsTooltip: true
     )
     static let phone = WaveMapMetrics(
-        tile: 24, tileSpacing: 3, nowTile: 40, zoneRadius: 52, ring: 20,
+        tile: 24, tileSpacing: 3, nowTile: 40, zoneRadius: 52, dot: 28,
         insets: WaveMapInsets(top: 18, leading: 18, bottom: 18, trailing: 18),
         chipHeight: 28, chipInset: CassetteSpacing.s, corner: 22, tileCorner: CassetteCornerRadius.xs,
         maxTiles: 90, chipWidthVertical: 114, chipWidthHorizontal: 124, showsTooltip: false,
@@ -45,14 +49,14 @@ struct WaveMapView: View {
     let accent: Color
     /// Трек, названный в тексте под картой, на который навели: его обложка подсвечивается.
     var highlightTrackId: String?
-    /// Тяга точки: экран показывает, что рядом.
+    /// Точку курса тянут по карте или ползунком: она едет за пальцем без анимации.
     @Binding var isDragging: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.waveRenderHints) private var hints
 
-    @State private var dragFrom: WavePoint?
-    @State private var dragOffset: CGSize = .zero
+    /// От пальца до точки курса; nil — карту не держат.
+    @State private var dragOffset: CGSize?
     @State private var dragMoved = false
     @State private var lastDraft: WavePoint?
     @State private var hover: WaveTile?
@@ -94,7 +98,7 @@ struct WaveMapView: View {
         let tileById: [String: WaveTile]
         let course: CGPoint?
         let committedCourse: CGPoint?
-        let now: CGPoint?
+        let now: WaveTile?
         let route: [CGPoint]
         let trail: [CGPoint]
         let aheadAlbums: Set<String>
@@ -120,20 +124,34 @@ struct WaveMapView: View {
         if let current { priority.append(current.albumId) }
         priority += ahead.map(\.albumId) + answerAlbums + stepAlbums[recent...].reversed().compactMap { $0 }
         let chips = chipRects(size: size)
+        let course = data.shownCourse.map { geometry.point($0) }
+        func parted(_ tile: WaveTile, half: CGFloat) -> WaveTile {
+            guard let course else { return tile }
+            return WaveMapLayout.part(tile, from: course, dot: metrics.dot, half: half, reach: metrics.partReach, avoid: chips, in: size)
+        }
         // Приоритетные обложки (текущий, «дальше», ответ) кладутся и под кнопки: их выводит из-под кнопок clear.
-        let tiles = WaveMapLayout.visibleTiles(
+        let placed = WaveMapLayout.visibleTiles(
             albums: albums, geometry: geometry,
             tileSize: metrics.tile, spacing: metrics.tileSpacing, maxCount: metrics.maxTiles,
             priority: priority, focus: data.course, avoid: chips
         ).map { tile in
-            tile.moved(to: WaveMapLayout.clear(tile.center, half: metrics.tile / 2, of: chips, in: size))
+            var tile = tile
+            tile.center = WaveMapLayout.clear(tile.center, half: metrics.tile / 2, of: chips, in: size)
+            return tile
         }
+        let tiles = placed.map { parted($0, half: metrics.tile / 2) }
         let byId = Dictionary(tiles.map { ($0.albumId, $0) }, uniquingKeysWith: { a, _ in a })
         func place(_ t: WaveTrack) -> CGPoint { byId[t.albumId]?.center ?? geometry.point(x: t.x, y: t.y) }
 
         // Плитка текущего крупнее обычной и в обводке: её тоже держит в поле и вне кнопок.
         let nowHalf = metrics.nowTile / 2 + 2.5
-        let now = current.map { WaveMapLayout.clear(place($0), half: nowHalf, of: chips, in: size) }
+        let now = current.map { track in
+            let home = byId[track.albumId]?.home ?? geometry.point(x: track.x, y: track.y)
+            var tile = parted(WaveTile(albumId: track.albumId, coverArt: track.coverId, album: track.album, artist: track.artist,
+                                       center: WaveMapLayout.clear(home, half: nowHalf, of: chips, in: size)), half: nowHalf)
+            tile.scale = 1
+            return tile
+        }
         var reactions: [String: WaveStep.Reaction] = [:]
         var played: Set<String> = []
         var trail: [CGPoint] = []
@@ -149,16 +167,16 @@ struct WaveMapView: View {
                 trail.append(tile?.center ?? p)
             }
         }
-        if let now { trail.append(now) }
+        if let now { trail.append(now.center) }
         if let current, data.isCurrentLiked { reactions[current.albumId] = .liked }
 
         let highlightAlbum = highlightTrackId.flatMap { data.track($0)?.albumId }
         return MapScene(
             geometry: geometry, tiles: tiles, tileById: byId,
-            course: data.shownCourse.map { geometry.point($0) },
+            course: course,
             committedCourse: data.course.map { geometry.point($0) },
             now: now,
-            route: now.map { [$0] + ahead.map(place) } ?? [],
+            route: now.map { [$0.center] + ahead.map(place) } ?? [],
             trail: Array(trail.suffix(WaveMapLayout.trailLength + 1)),
             aheadAlbums: Set(ahead.map(\.albumId)),
             reactions: reactions, playedAlbums: played,
@@ -198,13 +216,13 @@ struct WaveMapView: View {
             tiles(s, offline: offline)
             dragGhost(s)
             nowMark(s, offline: offline)
-            if let c = s.course { courseRing.position(c).opacity(offline ? 0.35 : 1) }
-            if let hover, metrics.showsTooltip, !isDragging { tooltip(hover, size: size) }
+            if let c = s.course { courseDot.position(c).opacity(offline ? 0.35 : 1) }
+            if let tile = hover.flatMap({ s.tileById[$0.albumId] }), metrics.showsTooltip, !isDragging { tooltip(tile, size: size) }
             if data.map == nil { emptyHint }
             if !metrics.chipsOutside { chips }
         }
         .frame(width: size.width, height: size.height)
-        .animation(isDragging ? nil : WaveMotion.pick(WaveMotion.move, reduceMotion: reduceMotion), value: data.shownCourse)
+        .animation(isDragging || reduceMotion ? nil : WaveMotion.move, value: data.shownCourse)
         .animation(WaveMotion.pick(WaveMotion.nowMove, reduceMotion: reduceMotion), value: data.current?.id)
         .contentShape(Rectangle())
         .gesture(dragGesture(s), including: data.canSteer ? .all : .subviews)
@@ -230,14 +248,9 @@ struct WaveMapView: View {
 
     private func lines(_ s: MapScene) -> some View {
         ZStack {
-            Canvas { ctx, _ in
-                for seg in WaveMapLayout.trailSegments(s.trail) {
-                    var path = Path()
-                    path.move(to: seg.from)
-                    path.addLine(to: seg.to)
-                    ctx.stroke(path, with: .color(WaveColors.label.opacity(seg.opacity)),
-                               style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                }
+            ForEach(Array(WaveMapLayout.trailSegments(s.trail).enumerated()), id: \.offset) { _, seg in
+                WaveRoutePath(points: [seg.from, seg.to])
+                    .stroke(WaveColors.label.opacity(seg.opacity), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
             WaveRoutePath(points: s.route)
                 .trim(from: 0, to: hints.isStatic ? 1 : routeProgress)
@@ -251,7 +264,7 @@ struct WaveMapView: View {
         let radius = metrics.zoneRadius + metrics.tile * 0.2
         let currentAlbum = data.current?.albumId
         return ForEach(s.tiles) { tile in
-            let distance = s.course.map { hypot(tile.center.x - $0.x, tile.center.y - $0.y) } ?? .infinity
+            let distance = s.course.map { hypot(tile.home.x - $0.x, tile.home.y - $0.y) } ?? .infinity
             let lit = distance <= radius
             let ahead = s.aheadAlbums.contains(tile.albumId)
             let highlighted = s.highlightAlbum == tile.albumId || hover?.albumId == tile.albumId
@@ -274,10 +287,12 @@ struct WaveMapView: View {
                 }
                 .opacity(tile.albumId == currentAlbum ? 0 : look.opacity)
                 .scaleEffect(highlighted ? 1.08 : 1)
-                .position(tile.center)
-                .zIndex(highlighted ? 3 : ahead ? 2 : lit ? 1 : 0)
                 .animation(.easeOut(duration: 0.28).delay(reduceMotion || isDragging ? 0 : WaveMapLayout.litDelay(distance: distance, radius: metrics.zoneRadius)), value: lit)
                 .animation(.easeOut(duration: 0.16), value: highlighted)
+                // Место и размер вне анимации зажигания: под пальцем обложки расступаются сразу.
+                .scaleEffect(tile.scale)
+                .position(tile.center)
+                .zIndex(highlighted ? 3 : ahead ? 2 : lit ? 1 : 0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -314,13 +329,13 @@ struct WaveMapView: View {
             .font(.system(size: size * 0.55, weight: .bold))
             .foregroundStyle(reaction == .liked ? WaveColors.onLabel : WaveColors.label)
             .frame(width: size, height: size)
-            .background(Circle().fill(reaction == .liked ? accent : Color(white: 0.23)))
+            .background(Circle().fill(reaction == .liked ? WaveColors.label : Color(white: 0.23)))
             .shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
     }
 
     @ViewBuilder
     private func nowMark(_ s: MapScene, offline: Bool) -> some View {
-        if let current = data.current, let p = s.now {
+        if let current = data.current, let now = s.now {
             ZStack {
                 WaveCover(id: current.coverId, size: metrics.nowTile, cornerRadius: metrics.tileCorner + 3)
                     .id(current.coverId)
@@ -329,7 +344,7 @@ struct WaveMapView: View {
             .saturation(offline ? 0.15 : 1)
             .brightness(offline ? -0.3 : 0)
             .overlay(RoundedRectangle(cornerRadius: metrics.tileCorner + 3)
-                .strokeBorder(offline ? WaveColors.label.opacity(0.45) : accent, lineWidth: 2.5)
+                .strokeBorder(WaveColors.label.opacity(offline ? 0.45 : 1), lineWidth: 2.5)
                 .padding(-2.5))
             .shadow(color: .black.opacity(0.75), radius: 13, y: 12)
             .overlay(alignment: .topTrailing) {
@@ -340,37 +355,31 @@ struct WaveMapView: View {
                         .transition(.scale(scale: 0.6).combined(with: .opacity).animation(WaveMotion.enter))
                 }
             }
-            .position(p)
+            .position(now.center)
             .zIndex(5)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
     }
 
-    private var courseRing: some View {
+    private var courseDot: some View {
         Circle()
-            .strokeBorder(WaveColors.label, lineWidth: 2.5)
-            .background(Circle().fill(Color.black.opacity(0.15)))
-            .overlay(Circle().fill(WaveColors.label).frame(width: metrics.ring * 0.25, height: metrics.ring * 0.25))
-            .frame(width: metrics.ring, height: metrics.ring)
-            .shadow(color: .black.opacity(0.55), radius: 5, y: 2)
+            .fill(accent)
+            .frame(width: metrics.dot, height: metrics.dot)
+            .background(Circle().fill(.white).padding(-3))
+            .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
             .zIndex(6)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
-    /// Во время тяги: пунктирное кольцо там, откуда потянули, и линия к точке.
+    /// Во время тяги: пунктир от принятого курса к точке.
     @ViewBuilder
     private func dragGhost(_ s: MapScene) -> some View {
-        if isDragging, let from = dragFrom, let c = s.course {
-            let g = s.geometry.point(from)
-            Path { p in p.move(to: g); p.addLine(to: c) }
-                .stroke(WaveColors.label.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 5]))
-                .allowsHitTesting(false)
-            Circle()
-                .strokeBorder(WaveColors.label.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                .frame(width: metrics.ring, height: metrics.ring)
-                .position(g)
+        if isDragging, let from = s.committedCourse, let c = s.course {
+            WaveRoutePath(points: [from, c])
+                .stroke(WaveColors.label.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 6]))
+                .zIndex(4)
                 .allowsHitTesting(false)
         }
     }
@@ -450,7 +459,7 @@ struct WaveMapView: View {
         return Button {
             actions.nudge(dir)
         } label: {
-            HStack(spacing: metrics.tile > 30 ? 7 : 4) {
+            HStack(spacing: metrics.chipHeight > 30 ? 7 : 4) {
                 if !trailingIcon { Image(systemName: symbol) }
                 Text(verbatim: title)
                 if trailingIcon { Image(systemName: symbol) }
@@ -461,7 +470,7 @@ struct WaveMapView: View {
             .foregroundStyle(WaveColors.label)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, metrics.tile > 30 ? 14 : 10)
+            .padding(.horizontal, metrics.chipHeight > 30 ? 14 : 10)
             .frame(height: metrics.chipHeight)
             .contentShape(Capsule())
             .waveGlassCapsule()
@@ -503,8 +512,7 @@ struct WaveMapView: View {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
                 guard let course = s.committedCourse ?? s.course else { return }
-                if dragFrom == nil {
-                    dragFrom = data.course
+                if dragOffset == nil {
                     let fromRing = hypot(value.startLocation.x - course.x, value.startLocation.y - course.y) <= metrics.zoneRadius * 0.6
                     dragOffset = fromRing ? CGSize(width: course.x - value.startLocation.x, height: course.y - value.startLocation.y) : .zero
                     dragMoved = false
@@ -513,14 +521,15 @@ struct WaveMapView: View {
                 if !dragMoved, hypot(value.translation.width, value.translation.height) < 4 { return }
                 dragMoved = true
                 if !isDragging { isDragging = true }
-                let p = CGPoint(x: value.location.x + dragOffset.width, y: value.location.y + dragOffset.height)
+                let offset = dragOffset ?? .zero
+                let p = CGPoint(x: value.location.x + offset.width, y: value.location.y + offset.height)
                 let draft = pulled(s.geometry.course(at: p))
                 lastDraft = draft
                 actions.setDraft(draft)
             }
             .onEnded { value in
                 defer {
-                    dragFrom = nil
+                    dragOffset = nil
                     dragMoved = false
                     lastDraft = nil
                     isDragging = false
@@ -528,9 +537,17 @@ struct WaveMapView: View {
                 if dragMoved {
                     if let draft = lastDraft { actions.setCourse(draft) }
                 } else {
-                    actions.setCourse(pulled(s.geometry.course(at: value.location)))
+                    actions.setCourse(pulled(s.geometry.course(at: tapTarget(value.location, s))))
                 }
             }
+    }
+
+    private func tapTarget(_ p: CGPoint, _ s: MapScene) -> CGPoint {
+        // Играющая обложка крупнее и лежит поверх остальных.
+        if let now = s.now, WaveMapLayout.tile(at: p, in: [now], tileSize: metrics.nowTile) != nil {
+            return WaveMapLayout.target(ofTap: p, in: [now], tileSize: metrics.nowTile)
+        }
+        return WaveMapLayout.target(ofTap: p, in: s.tiles, tileSize: metrics.tile)
     }
 
     private func pulled(_ p: WavePoint) -> WavePoint {
@@ -540,7 +557,13 @@ struct WaveMapView: View {
 
 /// «Дальше»: скруглённая ломаная через центры следующих обложек (углы срезаны через середины).
 struct WaveRoutePath: Shape {
-    let points: [CGPoint]
+    var points: [CGPoint]
+
+    /// Линия едет вместе с обложками, когда они расступаются.
+    var animatableData: WavePathPoints {
+        get { WavePathPoints(points: points) }
+        set { points = newValue.points }
+    }
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -552,5 +575,30 @@ struct WaveRoutePath: Shape {
         }
         path.addLine(to: points[points.count - 1])
         return path
+    }
+}
+
+/// Точки линии для анимации. Число точек сменилось: линия встаёт на новые сразу, а не летит из угла.
+nonisolated struct WavePathPoints: VectorArithmetic {
+    var points: [CGPoint]
+
+    static var zero: WavePathPoints { WavePathPoints(points: []) }
+
+    static func + (a: WavePathPoints, b: WavePathPoints) -> WavePathPoints {
+        guard a.points.count == b.points.count else { return a.points.isEmpty ? b : a }
+        return WavePathPoints(points: zip(a.points, b.points).map { CGPoint(x: $0.x + $1.x, y: $0.y + $1.y) })
+    }
+
+    static func - (a: WavePathPoints, b: WavePathPoints) -> WavePathPoints {
+        guard a.points.count == b.points.count else { return .zero }
+        return WavePathPoints(points: zip(a.points, b.points).map { CGPoint(x: $0.x - $1.x, y: $0.y - $1.y) })
+    }
+
+    mutating func scale(by rhs: Double) {
+        points = points.map { CGPoint(x: $0.x * rhs, y: $0.y * rhs) }
+    }
+
+    var magnitudeSquared: Double {
+        points.reduce(0) { $0 + Double($1.x * $1.x + $1.y * $1.y) }
     }
 }

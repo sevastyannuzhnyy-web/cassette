@@ -68,11 +68,13 @@ nonisolated struct WaveTile: Hashable, Sendable, Identifiable {
     let coverArt: String
     let album: String
     let artist: String
-    let center: CGPoint
+    var center: CGPoint
+    /// Насколько обложку отодвинула точка курса (`WaveMapLayout.part`) и во сколько раз ужала.
+    var shift: CGSize = .zero
+    var scale: CGFloat = 1
 
-    func moved(to point: CGPoint) -> WaveTile {
-        WaveTile(albumId: albumId, coverArt: coverArt, album: album, artist: artist, center: point)
-    }
+    /// Место без сдвига: по нему считается, рядом ли обложка с курсом и куда ведёт тап по ней.
+    var home: CGPoint { CGPoint(x: center.x - shift.width, y: center.y - shift.height) }
 }
 
 nonisolated enum WaveMapLayout {
@@ -164,10 +166,64 @@ nonisolated enum WaveMapLayout {
         return winners
     }
 
-    /// Обложка под курсором (для подсказки «Альбом — Исполнитель»).
+    /// Обложка там, где её видно (подсказка «Альбом — Исполнитель», тап).
     static func tile(at p: CGPoint, in tiles: [WaveTile], tileSize: CGFloat) -> WaveTile? {
-        let half = tileSize / 2
-        return tiles.last { abs($0.center.x - p.x) <= half && abs($0.center.y - p.y) <= half }
+        tiles.last {
+            let half = tileSize / 2 * $0.scale
+            return abs($0.center.x - p.x) <= half && abs($0.center.y - p.y) <= half
+        }
+    }
+
+    // MARK: Место под точку курса
+
+    /// Просвет между точкой курса (с белым кольцом) и ближней обложкой.
+    static let partGap: CGFloat = 5
+
+    /// Ближе этого к точке курса обложка со стороной `2 * half` не подходит.
+    static func partRadius(dot: CGFloat, half: CGFloat) -> CGFloat { dot / 2 + half + partGap }
+
+    /// Обложка отходит от точки курса `course` (диаметр `dot`), чтобы точку было видно целиком: чем ближе,
+    /// тем дальше сдвиг, за `reach` сдвига нет. У края поля и под кнопками `avoid` она уходит вбок.
+    static func part(_ tile: WaveTile, from course: CGPoint, dot: CGFloat, half: CGFloat, reach: CGFloat,
+                     avoid: [CGRect] = [], in size: CGSize) -> WaveTile {
+        let dx = tile.center.x - course.x, dy = tile.center.y - course.y
+        let d = hypot(dx, dy)
+        let nearest = partRadius(dot: dot, half: half)
+        guard d < reach, nearest < reach else { return tile }
+        let radius = nearest + d * (reach - nearest) / reach
+        // Обложка ровно под точкой уходит вверх.
+        let direction = d > 0.01 ? CGSize(width: dx / d, height: dy / d) : CGSize(width: 0, height: -1)
+        let place = placeOnCircle(center: course, radius: radius, direction: direction, half: half, in: size)
+        let cleared = clear(place, half: half, of: avoid, in: size)
+        var parted = tile
+        parted.center = hypot(cleared.x - course.x, cleared.y - course.y) >= nearest ? cleared : place
+        parted.shift = CGSize(width: parted.center.x - tile.center.x, height: parted.center.y - tile.center.y)
+        parted.scale = 0.74 + 0.26 * d / reach
+        return parted
+    }
+
+    /// Точка окружности в сторону `direction`; если там край поля, ближайшая к ней точка окружности внутри поля.
+    private static func placeOnCircle(center: CGPoint, radius: CGFloat, direction: CGSize, half: CGFloat, in size: CGSize) -> CGPoint {
+        let x = half...max(half, size.width - half), y = half...max(half, size.height - half)
+        let straight = CGPoint(x: center.x + direction.width * radius, y: center.y + direction.height * radius)
+        if x.contains(straight.x), y.contains(straight.y) { return straight }
+        var options: [CGPoint] = []
+        for edge in [x.lowerBound, x.upperBound] where abs(edge - center.x) <= radius {
+            let h = (radius * radius - (edge - center.x) * (edge - center.x)).squareRoot()
+            options += [center.y - h, center.y + h].filter(y.contains).map { CGPoint(x: edge, y: $0) }
+        }
+        for edge in [y.lowerBound, y.upperBound] where abs(edge - center.y) <= radius {
+            let w = (radius * radius - (edge - center.y) * (edge - center.y)).squareRoot()
+            options += [center.x - w, center.x + w].filter(x.contains).map { CGPoint(x: $0, y: edge) }
+        }
+        return options.min { hypot($0.x - straight.x, $0.y - straight.y) < hypot($1.x - straight.x, $1.y - straight.y) }
+            ?? CGPoint(x: min(max(straight.x, x.lowerBound), x.upperBound), y: min(max(straight.y, y.lowerBound), y.upperBound))
+    }
+
+    /// Куда ведёт тап: по отодвинутой обложке к её настоящему месту, мимо обложек в саму точку.
+    static func target(ofTap p: CGPoint, in tiles: [WaveTile], tileSize: CGFloat) -> CGPoint {
+        guard let hit = tile(at: p, in: tiles, tileSize: tileSize) else { return p }
+        return CGPoint(x: p.x - hit.shift.width, y: p.y - hit.shift.height)
     }
 
     // MARK: Курс
@@ -194,6 +250,12 @@ nonisolated enum WaveMapLayout {
         guard d > cloudReach else { return p }
         let k = cloudReach / d
         return WavePoint(x: n.x + (p.x - n.x) * k, y: n.y + (p.y - n.y) * k)
+    }
+
+    /// Ход ползунка «Только моё · Незнакомое»: сервер зажимает курс в облако. nil — карты нет или ехать некуда.
+    static func courseRange(_ bounds: WaveBounds?) -> ClosedRange<Double>? {
+        guard let bounds, bounds.maxX - bounds.minX > 1e-6 else { return nil }
+        return bounds.minX...bounds.maxX
     }
 
     /// Кнопка направления жива, только если сдвиг на шаг (с зажатием в облако) заметен.

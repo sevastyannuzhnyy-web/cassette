@@ -1,6 +1,7 @@
 import Testing
 import CoreGraphics
 import Foundation
+import SwiftUI
 @testable import Cassette
 
 /// Логика карты и текстов экрана «Волна»: геометрия, отбор обложек, курс, след, тексты.
@@ -131,6 +132,122 @@ import Foundation
         ]
         #expect(WaveMapLayout.tile(at: CGPoint(x: 115, y: 90), in: tiles, tileSize: 40)?.albumId == "a")
         #expect(WaveMapLayout.tile(at: CGPoint(x: 150, y: 100), in: tiles, tileSize: 40) == nil)
+    }
+
+    // MARK: Место под точку курса
+
+    private let phoneField = CGSize(width: 350, height: 350)
+    /// Середина поля, край и угол: у края обложке некуда отойти по прямой.
+    private let courses = [CGPoint(x: 175, y: 175), CGPoint(x: 18, y: 160), CGPoint(x: 332, y: 332), CGPoint(x: 18, y: 18)]
+
+    private func tile(_ x: CGFloat, _ y: CGFloat) -> WaveTile {
+        WaveTile(albumId: "t", coverArt: "t", album: "", artist: "", center: CGPoint(x: x, y: y))
+    }
+
+    private func part(_ tile: WaveTile, from course: CGPoint, avoid: [CGRect] = []) -> WaveTile {
+        WaveMapLayout.part(tile, from: course, dot: 28, half: 12, reach: 78, avoid: avoid, in: phoneField)
+    }
+
+    private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+    @Test("Обложка ровно под точкой курса отходит, точку видно целиком")
+    func tileUnderTheDotMovesAway() {
+        let clear = WaveMapLayout.partRadius(dot: 28, half: 12)
+        #expect(clear == 31)
+        for course in courses {
+            let parted = part(tile(course.x, course.y), from: course)
+            #expect(parted.center.x.isFinite && parted.center.y.isFinite)
+            #expect(distance(parted.center, course) >= clear - 0.001)
+            #expect(parted.scale == 0.74)
+            #expect(part(tile(course.x, course.y), from: course) == parted)
+        }
+    }
+
+    @Test("За радиусом расступания обложка стоит на месте")
+    func farTileStays() {
+        let course = CGPoint(x: 175, y: 175)
+        let far = tile(175 + 100, 175)
+        #expect(part(far, from: course) == far)
+        #expect(part(far, from: course).home == far.center)
+    }
+
+    @Test("Обложки расступаются по порядку: ближняя остаётся ближней, все в поле и не на точке")
+    func partingKeepsOrderAndField() {
+        for course in courses {
+            var last: (before: CGFloat, after: CGFloat) = (-1, 0)
+            var tiles: [WaveTile] = []
+            for x in stride(from: CGFloat(12), through: 338, by: 6.5) {
+                for y in stride(from: CGFloat(12), through: 338, by: 6.5) { tiles.append(tile(x, y)) }
+            }
+            for t in tiles.sorted(by: { distance($0.center, course) < distance($1.center, course) }) {
+                let parted = part(t, from: course)
+                let before = distance(t.center, course), after = distance(parted.center, course)
+                #expect(after >= 31 - 0.001 && after >= before - 0.001)
+                #expect(after >= last.after - 0.001, "порядок сбился на \(before) от \(course)")
+                #expect(parted.center.x >= 12 - 0.001 && parted.center.x <= 338.001)
+                #expect(parted.center.y >= 12 - 0.001 && parted.center.y <= 338.001)
+                #expect(distance(parted.home, t.center) < 0.001)
+                last = (before, after)
+            }
+        }
+    }
+
+    @Test("Кнопка направления рядом с точкой не загоняет обложку обратно на точку")
+    func partingNearChipKeepsTheDotClear() {
+        let chip = CGRect(x: 104, y: 16, width: 142, height: 36)
+        let course = CGPoint(x: 175, y: 70)
+        for x in stride(from: CGFloat(110), through: 240, by: 5) {
+            let parted = part(tile(x, 68), from: course, avoid: [chip])
+            #expect(distance(parted.center, course) >= 31 - 0.001)
+        }
+    }
+
+    @Test("Тап по отодвинутой обложке ведёт к её настоящему месту, мимо обложек в саму точку")
+    func tapOnPartedTileLeadsHome() {
+        let course = CGPoint(x: 175, y: 175)
+        let parted = part(tile(185, 175), from: course)
+        #expect(parted.center.x > 205)
+        let target = WaveMapLayout.target(ofTap: parted.center, in: [parted], tileSize: 24)
+        #expect(distance(target, CGPoint(x: 185, y: 175)) < 0.001)
+        // На прежнем месте обложки её уже не видно.
+        #expect(WaveMapLayout.tile(at: CGPoint(x: 185, y: 175), in: [parted], tileSize: 24) == nil)
+        #expect(WaveMapLayout.target(ofTap: CGPoint(x: 185, y: 175), in: [parted], tileSize: 24) == CGPoint(x: 185, y: 175))
+        // Обложка ужата: за её видимым краем тап уже мимо.
+        let edge = CGPoint(x: parted.center.x + 11, y: parted.center.y)
+        #expect(WaveMapLayout.tile(at: edge, in: [parted], tileSize: 24) == nil)
+    }
+
+    @Test("Линия другой длины встаёт сразу, той же едет за обложками")
+    func pathPointsInterpolateOnlyEqualLengths() {
+        let a = WavePathPoints(points: [CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0)])
+        let b = WavePathPoints(points: [CGPoint(x: 10, y: 0), CGPoint(x: 20, y: 0)])
+        var half = b - a
+        half.scale(by: 0.5)
+        #expect((a + half).points == [CGPoint(x: 5, y: 0), CGPoint(x: 15, y: 0)])
+        let short = WavePathPoints(points: [CGPoint(x: 3, y: 3)])
+        #expect(a + (short - a) == a)
+        #expect(short + (a - short) == short)
+    }
+
+    // MARK: Ползунок «Только моё · Незнакомое»
+
+    @Test("Ход ползунка курса: облако карты; без карты и с одной точкой хода нет")
+    func courseRangeFollowsBounds() {
+        #expect(WaveMapLayout.courseRange(WaveBounds(minX: 0.44, maxX: 0.9, minY: 0, maxY: 1)) == 0.44...0.9)
+        #expect(WaveMapLayout.courseRange(nil) == nil)
+        #expect(WaveMapLayout.courseRange(WaveBounds(minX: 0.5, maxX: 0.5, minY: 0, maxY: 1)) == nil)
+        #expect(WaveMapLayout.courseRange(WaveBounds(minX: 0.6, maxX: 0.5, minY: 0, maxY: 1)) == nil)
+    }
+
+    @Test("VoiceOver читает курс словами, без процентов")
+    func courseValueInWords() {
+        let full = 0.0...1.0
+        #expect(WaveTuneControls.courseValue(0, in: full) == "только моё")
+        #expect(WaveTuneControls.courseValue(0.3, in: full) == "больше моего")
+        #expect(WaveTuneControls.courseValue(0.55, in: full) == "как обычно")
+        #expect(WaveTuneControls.courseValue(0.75, in: full) == "больше незнакомого")
+        #expect(WaveTuneControls.courseValue(1, in: full) == "только незнакомое")
+        #expect(WaveTuneControls.courseValue(0.44, in: 0.44...0.9) == "только моё")
     }
 
     // MARK: Курс

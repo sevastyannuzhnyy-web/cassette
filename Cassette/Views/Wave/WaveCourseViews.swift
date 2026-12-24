@@ -16,6 +16,8 @@ struct WaveCourseSheet: View {
     @FocusState private var askFocused: Bool
     @State private var hoverRef: String?
     @State private var isDragging = false
+    /// Тянут ползунок курса. Текст под картой не меняется на «Рядом»: другая высота сдвинула бы ползунок под пальцем.
+    @State private var isSliding = false
 
     var body: some View {
         let suggesting = askFocused && askText.wrappedValue.isEmpty && data.canSteer && !data.isAsking
@@ -29,7 +31,8 @@ struct WaveCourseSheet: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         WaveMapView(data: data, actions: actions, metrics: .phone, accent: palette.accent,
-                                    highlightTrackId: hoverRef, isDragging: $isDragging)
+                                    highlightTrackId: hoverRef,
+                                    isDragging: Binding(get: { isDragging || isSliding }, set: { isDragging = $0 }))
                             .aspectRatio(1, contentMode: .fit)
                             // Под клавиатурой тап по карте только убирает её, а не поворачивает волну;
                             // свайп по ней прокручивает лист и тоже убирает клавиатуру.
@@ -81,7 +84,7 @@ struct WaveCourseSheet: View {
                         }
                         Group {
                             if let tune = data.tune {
-                                WaveTuneControls(tune: tune, enabled: data.canSteer, accent: palette.accent, onChange: actions.setTune)
+                                WaveTuneControls(data: data, tune: tune, accent: palette.accent, isSteering: $isSliding, actions: actions)
                                     .padding(.top, 18)
                             }
                             if !data.upNext.isEmpty {

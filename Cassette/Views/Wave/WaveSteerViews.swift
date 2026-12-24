@@ -457,41 +457,62 @@ struct WaveCapsuleButtonStyle: ButtonStyle {
     }
 }
 
-/// Ползунки «Похожие на эту ↔ Разные» и «Незнакомых песен». Пока тянешь, значение своё; на сервер уходит
-/// по отпусканию, а у VoiceOver и клавиш, где тяги нет, по каждому шагу.
+/// Ползунки «Только моё · Незнакомое» и «Похожие на эту ↔ Разные». Первый и точка на карте одно значение, курс x:
+/// тянешь ползунок, едет и точка. На сервер уходит по отпусканию, а у VoiceOver и клавиш, где тяги нет, по каждому шагу.
 struct WaveTuneControls: View {
+    let data: WaveScreenData
     let tune: WaveTune
-    let enabled: Bool
     let accent: Color
     /// Mac: два ползунка в строку.
     var horizontal = false
-    let onChange: (WaveTune) -> Void
+    /// Тянут ползунок курса: карта ведёт точку за ним без анимации.
+    @Binding var isSteering: Bool
+    let actions: WaveActions
 
-    @State private var draft: WaveTune?
-    @State private var dragging = false
-
-    private var shown: WaveTune { draft ?? tune }
+    @State private var courseDraft: WavePoint?
+    @State private var isDraggingCourse = false
+    @State private var flowDraft: Double?
+    @State private var isDraggingFlow = false
 
     var body: some View {
         let layout = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: CassetteSpacing.xl))
                                 : AnyLayout(VStackLayout(spacing: CassetteSpacing.m))
+        let range = WaveMapLayout.courseRange(data.map?.bounds)
+        let x = data.shownCourse?.x ?? 0.5
+        let flow = flowDraft ?? tune.flow
         layout {
-            row(leading: "Похожие на эту", trailing: "Разные", key: \.flow, label: "Похожие или разные песни",
-                spoken: Self.flowValue)
+            row(leading: "Только моё", trailing: "Незнакомое", label: "Моё или незнакомое",
+                spoken: Self.courseValue(x, in: range ?? 0...1), enabled: data.canSteer && range != nil,
+                value: Binding(get: { x }, set: slideCourse), in: range ?? 0...1) { editing in
+                isDraggingCourse = editing
+                isSteering = editing
+                if !editing, let draft = courseDraft {
+                    courseDraft = nil
+                    actions.setCourse(draft)
+                }
+            }
+            row(leading: "Похожие на эту", trailing: "Разные", label: "Похожие или разные песни",
+                spoken: Self.flowValue(flow), enabled: data.canSteer,
+                value: Binding(get: { flow }, set: { value in
+                    flowDraft = (value * 20).rounded() / 20   // шаг 5%: меньше лишних запросов
+                    if !isDraggingFlow { commitFlow() }
+                }), in: 0...1) { editing in
+                isDraggingFlow = editing
+                if !editing { commitFlow() }
+            }
         }
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
-        // Ответ сервера (или откат после ошибки) сменил ручки: ползунок встаёт на них.
-        .onChange(of: tune) { if !dragging { draft = nil } }
+        // Ответ сервера (или откат после ошибки) сменил ручку: ползунок встаёт на неё.
+        .onChange(of: tune) { if !isDraggingFlow { flowDraft = nil } }
     }
 
-    private func row(leading: String, trailing: String, key: WritableKeyPath<WaveTune, Double>, label: String,
-                     spoken: @escaping (Double) -> String) -> some View {
+    private func row(leading: String, trailing: String, label: String, spoken: String, enabled: Bool,
+                     value: Binding<Double>, in range: ClosedRange<Double>,
+                     onEditing: @escaping (Bool) -> Void) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: CassetteSpacing.s) {
                 Text(verbatim: leading)
                 Spacer(minLength: 0)
-                Text(verbatim: trailing).monospacedDigit()
+                Text(verbatim: trailing)
             }
             // В листе iPhone размер постоянный, как у «Дальше»: на крупном шрифте подписи съели бы карту.
             // Голосом ползунки читаются целиком, подписи для VoiceOver скрыты.
@@ -499,36 +520,45 @@ struct WaveTuneControls: View {
             .foregroundStyle(WaveColors.secondary)
             .lineLimit(1)
             .accessibilityHidden(true)
-            Slider(value: binding(key), in: 0...1) {
+            Slider(value: value, in: range) {
                 Text(verbatim: label)
-            } onEditingChanged: { editing in
-                dragging = editing
-                if !editing { commit() }
-            }
+            } onEditingChanged: { onEditing($0) }
             .tint(accent)
-            .accessibilityValue(Text(verbatim: spoken(shown[keyPath: key])))
+            .accessibilityValue(Text(verbatim: spoken))
         }
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
     }
 
-    private func binding(_ key: WritableKeyPath<WaveTune, Double>) -> Binding<Double> {
-        Binding(get: { shown[keyPath: key] }, set: { value in
-            var next = shown
-            next[keyPath: key] = (value * 20).rounded() / 20   // шаг 5%: ровные проценты и меньше лишних запросов
-            draft = next
-            if !dragging { commit() }
-        })
+    private func slideCourse(to x: Double) {
+        guard let course = courseDraft ?? data.shownCourse, x != course.x else { return }
+        let point = WavePoint(x: x, y: course.y)
+        guard isDraggingCourse else { return actions.setCourse(point) }
+        courseDraft = point
+        actions.setDraft(point)
     }
 
-    private func commit() {
-        guard let draft, draft != tune else { return }
-        onChange(draft)
+    private func commitFlow() {
+        guard let flowDraft, flowDraft != tune.flow else { return }
+        actions.setTune(WaveTune(flow: flowDraft))
     }
 
-    nonisolated static func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
+    /// Курс «как обычно» на сервере.
+    nonisolated private static let usualX = 0.55
+
+    /// Курс x словами: край хода, «как обычно» или в какую сторону от него.
+    nonisolated static func courseValue(_ x: Double, in range: ClosedRange<Double>) -> String {
+        let edge = (range.upperBound - range.lowerBound) * 0.05
+        if x <= range.lowerBound + edge { return "только моё" }
+        if x >= range.upperBound - edge { return "только незнакомое" }
+        if abs(x - usualX) <= 0.05 { return "как обычно" }
+        return x < usualX ? "больше моего" : "больше незнакомого"
+    }
 
     nonisolated static func flowValue(_ v: Double) -> String {
         if v <= 0.1 { return "похожие на эту" }
         if v >= 0.9 { return "разные" }
-        return "\(percent(v)) разных"
+        let percent = Int((v * 100).rounded())
+        return "\(percent)% разных"
     }
 }
