@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Flat list cell for an album — cover 56pt, name, then artist and year.
 /// Used in search results and any flat album list (not grids; see ArtistDetailView).
-struct AlbumRow: View {
+struct AlbumRow: PinnableRow {
     let albumId: String
     let name: String
     let artist: String?
@@ -16,6 +16,10 @@ struct AlbumRow: View {
 
     @Environment(ArtworkImageCache.self) private var artworkImageCache
     @State private var coverImage: PlatformImage?
+
+    var pinRef: PinRef {
+        PinRef(itemType: .album, itemId: albumId, displayName: name, displaySubtitle: artist ?? "", coverArtId: coverArtId)
+    }
 
     var body: some View {
         HStack(spacing: CassetteSpacing.m) {
@@ -48,7 +52,7 @@ struct AlbumRow: View {
             coverArtId: coverArtId,
             coverImage: coverImage,
             favoriteType: .album,
-            isListRow: true
+            dragsToRail: false
         )
     }
 

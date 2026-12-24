@@ -199,7 +199,7 @@ struct FavoritesView: View {
         if !albums.isEmpty {
             Section("Albums") {
                 ForEach(albums) { album in
-                    NavigationLink(value: HomeDestination.album(album)) {
+                    PinnableLink(value: HomeDestination.album(album)) {
                         AlbumRow(
                             albumId: album.id,
                             name: album.name,

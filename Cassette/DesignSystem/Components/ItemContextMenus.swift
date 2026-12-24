@@ -209,7 +209,7 @@ struct CollectionContextMenuModifier: ViewModifier {
     let favoriteType: FavoriteType?
     let onEdit: (() -> Void)?
     let onDelete: (() -> Void)?
-    let isListRow: Bool
+    let dragsToRail: Bool
 
     @Environment(\.appContainer) private var container
 
@@ -228,7 +228,7 @@ struct CollectionContextMenuModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .cassettePinDraggable(pinRef, isListRow: isListRow)
+            .cassettePinDraggable(dragsToRail ? pinRef : nil)
             .contextMenu {
                 if !songs.isEmpty {
                     Button {
@@ -556,22 +556,33 @@ struct PinDragPreview: View {
 
 // MARK: - View extensions
 
+/// Строка списка, которую можно утащить в рейку.
+protocol PinnableRow: View {
+    var pinRef: PinRef { get }
+}
+
+/// Ссылка со строкой альбома или плейлиста в `List`. На macOS `draggable` внутри метки съедает
+/// щелчок, поэтому тяга висит снаружи ссылки, а у самой строки `dragsToRail: false`.
+struct PinnableLink<Value: Hashable, Row: PinnableRow>: View {
+    let value: Value
+    @ViewBuilder let row: () -> Row
+
+    var body: some View {
+        NavigationLink(value: value, label: row)
+            .cassettePinDraggable(row().pinRef)
+    }
+}
+
 extension View {
     /// Обложку альбома или плейлиста можно утащить в рейку. На iOS ничего не делает:
     /// там закрепляют меню, а тяга спорила бы с долгим нажатием.
-    /// - Parameter isListRow: в `List` на macOS `draggable` съедает щелчок по `NavigationLink`,
-    ///   строку тянет сам список через `itemProvider`.
     @ViewBuilder
-    func cassettePinDraggable(_ ref: PinRef, isListRow: Bool = false) -> some View {
+    func cassettePinDraggable(_ ref: PinRef?) -> some View {
         #if os(macOS)
-        if isListRow {
-            itemProvider {
-                let provider = NSItemProvider()
-                provider.register(ref)
-                return provider
-            }
-        } else {
+        if let ref {
             draggable(ref) { PinDragPreview(ref: ref) }
+        } else {
+            self
         }
         #else
         self
@@ -593,7 +604,7 @@ extension View {
         favoriteType: FavoriteType? = nil,
         onEdit: (() -> Void)? = nil,
         onDelete: (() -> Void)? = nil,
-        isListRow: Bool = false
+        dragsToRail: Bool = true
     ) -> some View {
         modifier(CollectionContextMenuModifier(
             itemType: itemType,
@@ -606,7 +617,7 @@ extension View {
             favoriteType: favoriteType,
             onEdit: onEdit,
             onDelete: onDelete,
-            isListRow: isListRow
+            dragsToRail: dragsToRail
         ))
     }
 

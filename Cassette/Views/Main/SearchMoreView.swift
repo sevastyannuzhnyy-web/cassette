@@ -47,7 +47,7 @@ struct SearchMoreView: View {
             .onTapGesture { Task { await container?.waveModel.play(song: song) } }
         }
         ForEach(viewModel.albums) { album in
-            NavigationLink(value: album) {
+            PinnableLink(value: album) {
                 AlbumRow(
                     albumId: album.id,
                     name: album.name,

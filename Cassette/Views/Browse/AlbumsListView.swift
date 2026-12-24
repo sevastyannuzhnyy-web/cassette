@@ -99,7 +99,7 @@ struct AlbumsListView: View {
         let albums = sortedAlbums(vm)
         ScrollViewReader { proxy in
             List(albums) { album in
-                NavigationLink(value: HomeDestination.album(album)) {
+                PinnableLink(value: HomeDestination.album(album)) {
                     AlbumRow(
                         albumId: album.id,
                         name: album.name,
@@ -219,7 +219,7 @@ private struct OfflineAlbumsContent: View {
             List {
                 Section("Downloaded Albums") {
                     ForEach(displayAlbums) { display in
-                        NavigationLink(value: HomeDestination.downloadedAlbum(display)) {
+                        PinnableLink(value: HomeDestination.downloadedAlbum(display)) {
                             AlbumRow(
                                 albumId: display.albumId,
                                 name: display.name,

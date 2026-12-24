@@ -168,6 +168,7 @@ AlbumRow(
 ```
 
 Use in flat lists (search results, etc.). For grids, use `CoverArtView + cassetteCoverStyle` directly.
+In a `List`, wrap it in `PinnableLink(value:)` instead of `NavigationLink`: on macOS a drag attached inside the link's label swallows its clicks.
 
 ### `ArtistRow`
 

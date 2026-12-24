@@ -147,7 +147,7 @@ struct PlaylistListView: View {
     @ViewBuilder
     private func serverPlaylistRows(_ vm: PlaylistListViewModel) -> some View {
         ForEach(vm.visiblePlaylists) { playlist in
-            NavigationLink(value: HomeDestination.playlist(playlist)) {
+            PinnableLink(value: HomeDestination.playlist(playlist)) {
                 OnlinePlaylistRow(
                     playlist: playlist,
                     onActionCompleted: { Task { await vm.load() } }
@@ -252,7 +252,7 @@ struct PlaylistListView: View {
 
 // MARK: - Online playlist row
 
-struct OnlinePlaylistRow: View {
+struct OnlinePlaylistRow: PinnableRow {
     let playlist: Playlist
     var onActionCompleted: (() -> Void)? = nil
 
@@ -269,6 +269,10 @@ struct OnlinePlaylistRow: View {
         self.onActionCompleted = onActionCompleted
         let pid = playlist.id
         _downloadedMatches = Query(filter: #Predicate<DownloadedPlaylist> { $0.playlistId == pid })
+    }
+
+    var pinRef: PinRef {
+        PinRef(itemType: .playlist, itemId: playlist.id, displayName: playlist.name, displaySubtitle: String(localized: "Playlist"), coverArtId: playlist.coverArt)
     }
 
     var body: some View {
@@ -299,7 +303,7 @@ struct OnlinePlaylistRow: View {
             coverArtId: playlist.coverArt,
             coverImage: coverImage,
             onDelete: { showDeleteConfirm = true },
-            isListRow: true
+            dragsToRail: false
         )
         .deletePlaylistConfirmation(
             playlistName: playlist.name,
@@ -393,7 +397,7 @@ private struct OfflinePlaylistContent: View {
             List {
                 Section("Downloaded Playlists") {
                     ForEach(playlists) { playlist in
-                        NavigationLink(value: HomeDestination.playlistById(id: playlist.playlistId, name: playlist.name, coverArtId: playlist.coverArtId, hasZoomSource: false)) {
+                        PinnableLink(value: HomeDestination.playlistById(id: playlist.playlistId, name: playlist.name, coverArtId: playlist.coverArtId, hasZoomSource: false)) {
                             OfflinePlaylistRow(playlist: playlist)
                         }
                     }
@@ -405,11 +409,15 @@ private struct OfflinePlaylistContent: View {
     }
 }
 
-private struct OfflinePlaylistRow: View {
+private struct OfflinePlaylistRow: PinnableRow {
     let playlist: DownloadedPlaylist
 
     @Environment(ArtworkImageCache.self) private var artworkImageCache
     @State private var coverImage: PlatformImage?
+
+    var pinRef: PinRef {
+        PinRef(itemType: .playlist, itemId: playlist.playlistId, displayName: playlist.name, displaySubtitle: String(localized: "Playlist"), coverArtId: playlist.coverArtId)
+    }
 
     var body: some View {
         HStack(spacing: CassetteSpacing.m) {
@@ -432,7 +440,7 @@ private struct OfflinePlaylistRow: View {
             displaySubtitle: String(localized: "Playlist"),
             coverArtId: playlist.coverArtId,
             coverImage: coverImage,
-            isListRow: true
+            dragsToRail: false
         )
     }
 }

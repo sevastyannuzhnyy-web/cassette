@@ -373,7 +373,7 @@ struct SearchView: View {
             }
         case .album(let album):
             SearchResultsSection(nil, dimmed: refreshing, spinner: spinner) {
-                NavigationLink(value: album) { SearchAlbumRow(album: album) }
+                SearchAlbumLink(album: album)
             }
         case .song(let song):
             SearchSongResultsSection(
@@ -407,7 +407,7 @@ struct SearchView: View {
         if !albums.isEmpty {
             SearchResultsSection("Albums", dimmed: refreshing, spinner: spinner) {
                 ForEach(albums) { album in
-                    NavigationLink(value: album) { SearchAlbumRow(album: album) }
+                    SearchAlbumLink(album: album)
                 }
                 if let more { SearchMoreLink(target: more) }
             }
@@ -419,7 +419,7 @@ struct SearchView: View {
         if !playlists.isEmpty {
             SearchResultsSection("Playlists", dimmed: refreshing) {
                 ForEach(playlists) { playlist in
-                    NavigationLink(value: HomeDestination.playlist(playlist)) {
+                    PinnableLink(value: HomeDestination.playlist(playlist)) {
                         OnlinePlaylistRow(playlist: playlist, onActionCompleted: { vm.loadPlaylists() })
                     }
                 }
@@ -427,17 +427,19 @@ struct SearchView: View {
         }
     }
 
-    private struct SearchAlbumRow: View {
+    private struct SearchAlbumLink: View {
         let album: AlbumID3
 
         var body: some View {
-            AlbumRow(
-                albumId: album.id,
-                name: album.name,
-                artist: album.artist,
-                year: album.year,
-                coverArtId: album.coverArt
-            )
+            PinnableLink(value: album) {
+                AlbumRow(
+                    albumId: album.id,
+                    name: album.name,
+                    artist: album.artist,
+                    year: album.year,
+                    coverArtId: album.coverArt
+                )
+            }
         }
     }
 
@@ -538,7 +540,7 @@ struct SearchView: View {
                 if !albums.isEmpty {
                     SearchResultsSection("Albums") {
                         ForEach(albums) { album in
-                            NavigationLink(value: album) {
+                            PinnableLink(value: album) {
                                 AlbumRow(
                                     albumId: album.id,
                                     name: album.name,

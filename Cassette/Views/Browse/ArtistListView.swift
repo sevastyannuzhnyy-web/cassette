@@ -274,7 +274,7 @@ struct OfflineArtistAlbumsView: View {
     var body: some View {
         List {
             ForEach(artist.albums) { album in
-                NavigationLink(value: HomeDestination.offlineAlbum(album)) {
+                PinnableLink(value: HomeDestination.offlineAlbum(album)) {
                     AlbumRow(
                         albumId: album.albumId,
                         name: album.albumName,
