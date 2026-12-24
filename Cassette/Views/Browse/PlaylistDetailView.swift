@@ -65,6 +65,11 @@ struct PlaylistDetailView: View {
     @State private var songToAddToPlaylist: DisplayableSong?
     @State private var searchText = ""
     @State private var topInset: CGFloat = 0
+    @State private var headerScroll = DetailHeaderScroll()
+    /// «Слушать» was tapped and the player has not answered yet: a second tap must not start it over.
+    @State private var isStartingPlay = false
+    /// While searching or editing the big title is not on the screen at all, and the bar stays as it is.
+    private var isHeaderCollapsed: Bool { headerScroll.isCollapsed && !isEditing && !search.isActive }
     private var search: ListSearch { ListSearch(searchText) }
 
     @State private var coverRefreshID = UUID()
@@ -246,6 +251,7 @@ struct PlaylistDetailView: View {
                         .transition(.opacity)
                 } else {
                     playlistHeader(vm: viewModel)
+                        .detailHeaderHero()
                         .transition(.opacity)
                 }
             }
@@ -266,6 +272,7 @@ struct PlaylistDetailView: View {
                 NothingFoundRow().listRowBackground(bodyColor)
             }
         }
+        .detailHeaderTracking(headerScroll)
         .listStyle(.plain)
         #if os(iOS)
         // Edit mode ONLY while editing — nil otherwise. Forcing an editMode binding (even .inactive) in view
@@ -281,6 +288,7 @@ struct PlaylistDetailView: View {
         // Rows, separators and controls contrast the dark page, not the device appearance.
         .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
         .cassetteTopScrim(theme.isThemed)
+        .detailHeaderBackdrop(headerScroll, isCollapsed: isHeaderCollapsed, color: bodyColor)
         .miniPlayerBottomMargin(bleedsToBottom: true)
         .refreshable { await viewModel?.load() }
         .listSearch($searchText, prompt: "Найти в плейлисте")
@@ -489,7 +497,14 @@ struct PlaylistDetailView: View {
                 }
             }
         } else {
-            ToolbarItem(placement: .primaryAction) {
+            let songs = resolvedSongs(viewModel)
+            DetailHeaderToolbar(
+                isCollapsed: isHeaderCollapsed,
+                title: PlaylistDisplayName.of(viewModel?.name ?? initialName),
+                subtitle: viewModel == nil ? nil : Self.summary(of: songs),
+                theme: theme,
+                play: DetailHeaderPlay(source: .playlist(songIds: songs.map(\.id)), isDisabled: isPlayDisabled(songs), isStarting: isStartingPlay) { await play(songs) }
+            ) {
                 Button {
                     showAddMusic = true
                 } label: {
@@ -497,24 +512,66 @@ struct PlaylistDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Add Music")
-                .disabled(container?.serverState.isOnline != true || viewModel?.playlistDetail == nil)
+                .disabled(!canAddMusic)
             }
-            ToolbarItem(placement: .primaryAction) {
-                sortMenu
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    enterEdit()
-                } label: {
-                    navBarIcon("pencil")
+            if isHeaderCollapsed {
+                // Three buttons and «Слушать» would leave no room for the title.
+                ToolbarItem(placement: .primaryAction) { moreMenu }
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    sortMenu
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Edit")
-                // Reordering rewrites the playlist order on the server, so editing is only
-                // offered while the list is actually showing that order.
-                .disabled(container?.serverState.isOnline != true
-                          || viewModel?.playlistDetail == nil
-                          || viewModel?.canReorder == false)
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        enterEdit()
+                    } label: {
+                        navBarIcon("pencil")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Edit")
+                    .disabled(!canEdit)
+                }
+            }
+        }
+    }
+
+    private var canAddMusic: Bool {
+        container?.serverState.isOnline == true && viewModel?.playlistDetail != nil
+    }
+    /// Reordering rewrites the playlist order on the server, so editing is only offered while the list is
+    /// actually showing that order.
+    private var canEdit: Bool { canAddMusic && viewModel?.canReorder != false }
+
+    /// The bar's own buttons while «Слушать» and the title have their place.
+    private var moreMenu: some View {
+        Menu {
+            Button("Add Music", systemImage: "plus") { showAddMusic = true }
+                .disabled(!canAddMusic)
+            if let vm = viewModel, !resolvedSongs(vm).isEmpty {
+                Menu("Sort", systemImage: "arrow.up.arrow.down") { sortOptions(vm) }
+            }
+            Button("Edit", systemImage: "pencil") { enterEdit() }
+                .disabled(!canEdit)
+        } label: {
+            navBarIcon("ellipsis")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More options")
+    }
+
+    @ViewBuilder
+    private func sortOptions(_ vm: PlaylistDetailViewModel) -> some View {
+        Button {
+            vm.sort = nil
+        } label: {
+            Label("Playlist Order", systemImage: "list.number")
+        }
+        Divider()
+        ForEach(vm.availableSorts, id: \.self) { option in
+            Button {
+                vm.sort = option
+            } label: {
+                Label(option.label, systemImage: option.systemImage)
             }
         }
     }
@@ -525,19 +582,7 @@ struct PlaylistDetailView: View {
     private var sortMenu: some View {
         if let vm = viewModel, !resolvedSongs(vm).isEmpty {
             Menu {
-                Button {
-                    vm.sort = nil
-                } label: {
-                    Label("Playlist Order", systemImage: "list.number")
-                }
-                Divider()
-                ForEach(vm.availableSorts, id: \.self) { option in
-                    Button {
-                        vm.sort = option
-                    } label: {
-                        Label(option.label, systemImage: option.systemImage)
-                    }
-                }
+                sortOptions(vm)
             } label: {
                 navBarIcon(vm.sort == nil ? "arrow.up.arrow.down" : "arrow.up.arrow.down.circle.fill")
             }
@@ -862,6 +907,24 @@ struct PlaylistDetailView: View {
         }
     }
 
+    /// «12 песен · 52 мин», under the big title and under the one in the bar.
+    static func summary(of songs: [DisplayableSong]) -> String {
+        let count = String(localized: "\(songs.count) songs")
+        let length = songs.reduce(0) { $0 + $1.duration }
+        return length < 60 ? count : "\(count) · \(length.wrappedCompactLabel())"
+    }
+
+    /// «Слушать», the big one and the one in the bar.
+    private func play(_ songs: [DisplayableSong]) async {
+        guard !songs.isEmpty, !isStartingPlay else { return }
+        isStartingPlay = true
+        defer { isStartingPlay = false }
+        await container?.play(songs)
+    }
+    private func isPlayDisabled(_ songs: [DisplayableSong]) -> Bool {
+        songs.isEmpty || viewModel?.isDownloadingPlaylist == true
+    }
+
     @ViewBuilder
     private func playButtons(_ songs: [DisplayableSong]) -> some View {
         Button {
@@ -877,9 +940,7 @@ struct PlaylistDetailView: View {
         .opacity(viewModel == nil ? 0.4 : 1)
         .accessibilityLabel("Shuffle")
 
-        PlayButton(action: {
-            Task { await container?.play(songs) }
-        }, isDisabled: songs.isEmpty || viewModel?.isDownloadingPlaylist == true,
+        PlayButton(action: { Task { await play(songs) } }, isDisabled: isPlayDisabled(songs),
            accentColor: heroButtonVariant.background, labelColor: heroButtonVariant.foreground)
         .frame(maxWidth: 220)
     }
@@ -900,6 +961,7 @@ struct PlaylistDetailView: View {
                     .font(.cassetteDetailTitle)
                     .foregroundStyle(headerTextColor)
                     .multilineTextAlignment(.center)
+                    .detailHeaderTitle(headerScroll)
                     .padding(.bottom, CassetteSpacing.xs)
                 if vm == nil {
                     SkeletonTextLine(font: .callout.weight(.semibold), width: 140, barHeight: 18)
@@ -913,8 +975,7 @@ struct PlaylistDetailView: View {
                 if vm == nil {
                     SkeletonTextLine(font: .cassetteCaption, width: 100, barHeight: 14)
                 } else if vm != nil {
-                    let count = resolvedSongs(vm).count
-                    Text("\(count) songs")
+                    Text(verbatim: Self.summary(of: resolvedSongs(vm)))
                         .font(.cassetteCaption)
                         .foregroundStyle(theme.tertiaryContentColor)
                 }

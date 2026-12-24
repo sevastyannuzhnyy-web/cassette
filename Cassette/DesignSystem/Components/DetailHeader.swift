@@ -1,0 +1,281 @@
+// Cassette — Music client for Subsonic/OpenSubsonic servers
+// Copyright (C) 2026 Mathieu Dubart
+// Licensed under the Mozilla Public License 2.0.
+// See LICENSE file in the project root for full license information.
+
+import SwiftUI
+
+// The nav bar of the album, playlist and artist screens once their big title has scrolled under it:
+// the title moves into the bar and a round «Слушать» takes the place of the first button. iOS only,
+// the Mac has its own layout.
+
+// MARK: - Scroll
+
+/// Whether the big title has gone under the bar. The measurements are not observed, so scrolling
+/// redraws the screen only when the answer changes.
+@Observable
+@MainActor
+final class DetailHeaderScroll {
+    private(set) var isCollapsed = false
+
+    /// Bottom of the title inside the scrolled content; infinite until measured.
+    @ObservationIgnored var titleBottom: CGFloat = .infinity { didSet { update() } }
+    /// Bottom of the nav bar from the top of the scroll view.
+    @ObservationIgnored var barBottom: CGFloat = 0 { didSet { update() } }
+    @ObservationIgnored var offset: CGFloat = 0 { didSet { update() } }
+
+    /// How far the title comes back out before the bar lets go of it: a finger resting on the edge
+    /// must not make the bar blink.
+    nonisolated static let slack: CGFloat = 8
+
+    nonisolated static func isCollapsed(titleBottom: CGFloat, barBottom: CGFloat, offset: CGFloat, was: Bool) -> Bool {
+        let visible = titleBottom - offset - barBottom
+        return was ? visible <= slack : visible <= 0
+    }
+
+    private func update() {
+        let next = Self.isCollapsed(titleBottom: titleBottom, barBottom: barBottom, offset: offset, was: isCollapsed)
+        if next != isCollapsed { isCollapsed = next }
+    }
+}
+
+private nonisolated let detailHeaderSpace = "detailHeader"
+
+extension View {
+    /// On the big title.
+    func detailHeaderTitle(_ scroll: DetailHeaderScroll) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(detailHeaderSpace)).maxY } action: { scroll.titleBottom = $0 }
+    }
+
+    /// On the hero with that title, the first thing in the scrolled content.
+    func detailHeaderHero() -> some View {
+        coordinateSpace(.named(detailHeaderSpace))
+    }
+
+    /// On the ScrollView or List itself: around it a nested carousel could answer instead.
+    func detailHeaderTracking(_ scroll: DetailHeaderScroll) -> some View {
+        onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { _, offset in scroll.offset = offset }
+    }
+
+    /// The page colour behind the bar, so the rows do not show through the title. Put it OUTSIDE
+    /// `.ignoresSafeArea` of the scroll container: it measures the bar's inset.
+    @ViewBuilder
+    func detailHeaderBackdrop(_ scroll: DetailHeaderScroll, isCollapsed: Bool, color: Color) -> some View {
+        #if os(iOS)
+        onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { scroll.barBottom = $0 }
+            .overlay(alignment: .top) {
+                GeometryReader { proxy in
+                    let bar = proxy.safeAreaInsets.top, height = bar + CassetteSpacing.m
+                    LinearGradient(
+                        stops: [
+                            .init(color: color, location: 0),
+                            .init(color: color, location: bar / height),
+                            .init(color: color.opacity(0), location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: height)
+                    .ignoresSafeArea(.container, edges: .top)
+                }
+                .opacity(isCollapsed ? 1 : 0)
+                .animation(.easeInOut(duration: DetailHeaderMotion.title), value: isCollapsed)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        #else
+        self
+        #endif
+    }
+}
+
+private enum DetailHeaderMotion {
+    static let title: TimeInterval = 0.22
+    static let button: TimeInterval = 0.2
+}
+
+// MARK: - What plays
+
+/// Whose music the player is on. The queue does not remember where it came from, so this reads its songs.
+nonisolated enum DetailPlaySource: Equatable {
+    case album(id: String)
+    /// The whole list is in the queue, in any order, with songs added around it.
+    case playlist(songIds: [String])
+    /// Most of the queue is the artist's: a wave that passes by one of their songs is not.
+    case artist(id: String, albumIds: Set<String>)
+
+    func isOn(current: DisplayableSong, queue: [DisplayableSong]) -> Bool {
+        switch self {
+        case .album(let id):
+            return current.albumId == id
+        case .playlist(let songIds):
+            guard songIds.contains(current.id) else { return false }
+            return Set(songIds).isSubset(of: queue.map(\.id))
+        case .artist(let id, let albumIds):
+            // A guest's song on the artist's album is part of «all of the artist» too.
+            func isTheirs(_ song: DisplayableSong) -> Bool {
+                song.artistId == id || song.albumId.map(albumIds.contains) == true
+            }
+            return isTheirs(current) && queue.count(where: isTheirs) * 2 > queue.count
+        }
+    }
+}
+
+nonisolated enum DetailPlayStatus: Equatable {
+    /// Something else is on, or nothing: a tap starts this one over.
+    case stopped
+    case loading, playing, paused
+
+    @MainActor
+    static func of(_ source: DetailPlaySource, in player: PlayerState) -> DetailPlayStatus {
+        guard !player.isLiveStream, let current = player.currentTrack,
+              source.isOn(current: current, queue: player.queue) else { return .stopped }
+        switch player.playbackState {
+        case .playing: return .playing
+        case .loading: return .loading
+        // A restored song that cannot play offline has nothing to resume.
+        case .paused: return player.isPlaybackAvailable ? .paused : .stopped
+        case .idle, .error: return .stopped
+        }
+    }
+}
+
+/// «Слушать» of the screen, as its big button has it.
+struct DetailHeaderPlay {
+    let source: DetailPlaySource
+    let isDisabled: Bool
+    let isStarting: Bool
+    let start: () async -> Void
+}
+
+// MARK: - Bar
+
+/// The title and the first button of the bar. `resting` is what stands in that button's place while the
+/// big title is in sight.
+struct DetailHeaderToolbar<Resting: View>: ToolbarContent {
+    let isCollapsed: Bool
+    let title: String
+    let subtitle: String?
+    let theme: PlaylistTheme
+    let play: DetailHeaderPlay
+    @ViewBuilder let resting: Resting
+
+    var body: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItem(placement: .principal) {
+            DetailHeaderTitle(isCollapsed: isCollapsed, title: title, subtitle: subtitle, theme: theme)
+        }
+        let slot = ToolbarItem(placement: .primaryAction) {
+            DetailHeaderSlot(isCollapsed: isCollapsed, theme: theme, play: play) { resting }
+        }
+        // The white disc is its own surface, and an empty slot must not leave a drop of glass.
+        if #available(iOS 26.0, *) {
+            slot.sharedBackgroundVisibility(isCollapsed || Resting.self == EmptyView.self ? .hidden : .automatic)
+        } else {
+            slot
+        }
+        #else
+        ToolbarItem(placement: .primaryAction) { resting }
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct DetailHeaderTitle: View {
+    let isCollapsed: Bool
+    let title: String
+    let subtitle: String?
+    let theme: PlaylistTheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: title)
+                .font(.headline)
+                .foregroundStyle(theme.contentColor)
+            if let subtitle {
+                Text(verbatim: subtitle)
+                    .font(.cassetteCaption)
+                    .foregroundStyle(theme.secondaryContentColor)
+            }
+        }
+        .lineLimit(1)
+        // The bar keeps its height.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(isCollapsed ? 1 : 0)
+        .offset(y: isCollapsed || reduceMotion ? 0 : 8)
+        .animation(.easeInOut(duration: DetailHeaderMotion.title), value: isCollapsed)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHidden(!isCollapsed)
+    }
+}
+
+private struct DetailHeaderSlot<Resting: View>: View {
+    let isCollapsed: Bool
+    let theme: PlaylistTheme
+    let play: DetailHeaderPlay
+    @ViewBuilder let resting: Resting
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            resting
+                .opacity(isCollapsed ? 0 : 1)
+                .allowsHitTesting(!isCollapsed)
+                .accessibilityHidden(isCollapsed)
+            DetailHeaderPlayButton(theme: theme, play: play)
+                .scaleEffect(isCollapsed || reduceMotion ? 1 : 0.7)
+                .opacity(isCollapsed ? 1 : 0)
+                .allowsHitTesting(isCollapsed)
+                .accessibilityHidden(!isCollapsed)
+        }
+        .animation(.easeInOut(duration: DetailHeaderMotion.button), value: isCollapsed)
+    }
+}
+
+private struct DetailHeaderPlayButton: View {
+    let theme: PlaylistTheme
+    let play: DetailHeaderPlay
+    @Environment(\.appContainer) private var container
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let status = container.map { DetailPlayStatus.of(play.source, in: $0.playerState) } ?? .stopped
+        let isStarting = play.isStarting || status == .loading
+        // Waiting for sound: a spinner in the glyph's place; a tap still pauses.
+        let spins = isStarting || (status == .playing && container?.playerState.isBuffering == true)
+        let colors = CassetteColors.heroButtonVariant(on: theme.dominantColor, colorScheme: colorScheme)
+        Button {
+            HapticFeedback.medium.trigger()
+            Task { await tap(status) }
+        } label: {
+            Image(systemName: status == .playing ? "pause.fill" : "play.fill")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(colors.foreground)
+                .opacity(spins ? 0 : 1)
+                .overlay { if spins { ProgressView().tint(colors.foreground) } }
+                .frame(width: 44, height: 44)
+                .background(colors.background.opacity(play.isDisabled ? 0.4 : 1), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(play.isDisabled || isStarting)
+        .accessibilityLabel(status == .playing ? "Pause" : "Play")
+    }
+
+    private func tap(_ status: DetailPlayStatus) async {
+        // The origin tag only labels audio-session diagnostic lines.
+        await PlaybackCommandOrigin.$current.withValue(.ui) {
+            switch status {
+            case .playing: await container?.playerService.pause()
+            case .paused: await container?.playerService.resume()
+            case .stopped: await play.start()
+            case .loading: break
+            }
+        }
+    }
+}
+#endif

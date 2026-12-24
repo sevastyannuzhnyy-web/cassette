@@ -48,6 +48,11 @@ struct ArtistDetailView: View {
     /// The artist photo full-frame, grown out of the hero by the app's zoom transition.
     @State private var isCoverExpanded = false
     @Namespace private var coverZoom
+    @State private var headerScroll = DetailHeaderScroll()
+    /// Without the hero (no albums, an error) there is no big title to stand in for.
+    private var isHeaderCollapsed: Bool { headerScroll.isCollapsed && !albums.isEmpty }
+    private var albums: [AlbumID3] { viewModel?.artist?.album ?? [] }
+    private var isPlayDisabled: Bool { viewModel?.isPlayLoading == true || albums.isEmpty }
     /// Offset that bottom-aligns the COLLAPSED content to the cover's foot. Because it depends only on the
     /// collapsed height (frozen while expanded), the name stays put when the bio expands — the extra lines
     /// reveal downward from a fixed top instead of the whole block jumping. The hero itself has NO fixed
@@ -113,6 +118,7 @@ struct ArtistDetailView: View {
                     } else {
                         ScrollView {
                             artistHero(vm: vm)
+                                .detailHeaderHero()
                             VStack(alignment: .leading, spacing: CassetteSpacing.xl) {
                                 // Hidden offline: downloads carry no release year, so "Latest" would be
                                 // an arbitrary pick.
@@ -146,9 +152,11 @@ struct ArtistDetailView: View {
                             // Force the themed scheme so the shared cells contrast the tinted body.
                             .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
                         }
+                        .detailHeaderTracking(headerScroll)
                         .ignoresSafeArea(.container, edges: .top)
                         .cassetteHideTopScrollEdgeEffect()
                         .cassetteTopScrim(theme.isThemed)
+                        .detailHeaderBackdrop(headerScroll, isCollapsed: isHeaderCollapsed, color: bodyColor)
                         .miniPlayerBottomMargin()
                         .background(bodyColor.ignoresSafeArea())
                         .refreshable {
@@ -172,6 +180,20 @@ struct ArtistDetailView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayModeInline()
         #if os(iOS)
+        .toolbar {
+            DetailHeaderToolbar(
+                isCollapsed: isHeaderCollapsed,
+                title: artist.name,
+                subtitle: nil,
+                theme: theme,
+                play: DetailHeaderPlay(
+                    source: .artist(id: artist.id, albumIds: Set(albums.map(\.id))),
+                    isDisabled: albums.isEmpty,
+                    isStarting: viewModel?.isPlayLoading == true,
+                    start: playAll
+                )
+            ) { EmptyView() }
+        }
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbarColorScheme(theme.colorScheme, for: .navigationBar)
         #endif
@@ -270,6 +292,7 @@ struct ArtistDetailView: View {
                 .font(.system(.title, design: .rounded, weight: .semibold))
                 .foregroundStyle(headerTextColor)
                 .multilineTextAlignment(.center)
+                .detailHeaderTitle(headerScroll)
 
             // Biography sits between the name and the Play disc, over the cover — a 2-line skeleton while
             // it loads, then the justified bio fades in (or the area collapses if there is none).
@@ -337,7 +360,7 @@ struct ArtistDetailView: View {
                         .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
                 }
                 .buttonStyle(.plain)
-                .disabled(vm.isPlayLoading || albums.isEmpty)
+                .disabled(isPlayDisabled)
 
                 // Smaller favorite star.
                 Button {
@@ -669,7 +692,7 @@ struct ArtistDetailView: View {
     }
 
     private func playAll() async {
-        guard let c = container else { return }
+        guard let c = container, viewModel?.isPlayLoading != true else { return }
         viewModel?.isPlayLoading = true
         defer { viewModel?.isPlayLoading = false }
         // Offline the catalogue fetch can't run — shuffle what's on disk instead.

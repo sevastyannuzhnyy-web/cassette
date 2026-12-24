@@ -68,11 +68,37 @@ struct AlbumDetailView: View {
     /// The cover full-frame. Presented with the app's zoom transition, so it grows out of the
     /// hero rather than fading in over it.
     @State private var isCoverExpanded = false
+    @State private var headerScroll = DetailHeaderScroll()
+    /// «Слушать» was tapped and the player has not answered yet: a second tap must not start it over.
+    @State private var isStartingPlay = false
     @Namespace private var coverZoom
     @Query private var albumFavoriteMatches: [FavoriteRecord]
     @Query private var downloadedAlbumTracks: [DownloadedTrack]
 
     private var isAlbumFavorite: Bool { !albumFavoriteMatches.isEmpty }
+
+    private func toggleFavorite() {
+        HapticFeedback.light.trigger()
+        Task {
+            if isAlbumFavorite {
+                try? await container?.favoritesService.unstar(itemType: .album, itemId: albumId)
+            } else {
+                try? await container?.favoritesService.star(itemType: .album, itemId: albumId)
+            }
+        }
+    }
+
+    /// «Слушать», the big one and the one in the bar.
+    private func playAlbum() async {
+        let songs = displaySongs()
+        guard !songs.isEmpty, !isStartingPlay else { return }
+        isStartingPlay = true
+        defer { isStartingPlay = false }
+        await container?.play(songs)
+    }
+    private var isPlayDisabled: Bool {
+        displaySongs().isEmpty || (mode == .full && viewModel?.isDownloadingAlbum == true)
+    }
 
     private func removeDownload() async {
         guard mode == .downloadedOnly else {
@@ -178,6 +204,7 @@ struct AlbumDetailView: View {
                 let songs = displaySongs()
                 albumHeader(vm: viewModel, songs: songs)
                     .frame(maxWidth: .infinity)
+                    .detailHeaderHero()
 
                 if isLoadingSkeleton(songs) {
                     skeletonRows
@@ -221,6 +248,7 @@ struct AlbumDetailView: View {
                 }
             }
         }
+        .detailHeaderTracking(headerScroll)
         .refreshable { await viewModel?.load() }
         .miniPlayerBottomMargin(bleedsToBottom: true)
         // Extend the scroll content under the transparent nav bar so the cover reaches the screen top.
@@ -230,6 +258,7 @@ struct AlbumDetailView: View {
         // Rows, separators and controls contrast the dark page, not the device appearance.
         .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
         .cassetteTopScrim(theme.isThemed)
+        .detailHeaderBackdrop(headerScroll, isCollapsed: headerScroll.isCollapsed, color: bodyColor)
         .alert("Remove downloaded album?", isPresented: $showDeleteAlert) {
             Button("Remove", role: .destructive) { Task { await removeDownload() } }
             Button("Cancel", role: .cancel) { }
@@ -258,17 +287,14 @@ struct AlbumDetailView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayModeInline()
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    HapticFeedback.light.trigger()
-                    Task {
-                        if isAlbumFavorite {
-                            try? await container?.favoritesService.unstar(itemType: .album, itemId: albumId)
-                        } else {
-                            try? await container?.favoritesService.star(itemType: .album, itemId: albumId)
-                        }
-                    }
-                } label: {
+            DetailHeaderToolbar(
+                isCollapsed: headerScroll.isCollapsed,
+                title: displayTitle(viewModel),
+                subtitle: viewModel?.artistName,
+                theme: theme,
+                play: DetailHeaderPlay(source: .album(id: albumId), isDisabled: isPlayDisabled, isStarting: isStartingPlay, start: playAlbum)
+            ) {
+                Button(action: toggleFavorite) {
                     Image(systemName: isAlbumFavorite ? "star.fill" : "star")
                         .foregroundStyle(headerTextColor)
                         .animation(.snappy(duration: 0.25), value: isAlbumFavorite)
@@ -280,6 +306,17 @@ struct AlbumDetailView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    // The bar has given the star's place to «Слушать».
+                    if headerScroll.isCollapsed {
+                        Button(action: toggleFavorite) {
+                            Label {
+                                Text(verbatim: isAlbumFavorite ? "Убрать из любимого" : "В любимое")
+                            } icon: {
+                                Image(systemName: isAlbumFavorite ? "star.fill" : "star")
+                            }
+                        }
+                        .disabled(!isOnline)
+                    }
                     Button {
                         HapticFeedback.medium.trigger()
                         startInstantMix(from: .album(id: albumId), using: container)
@@ -439,6 +476,7 @@ struct AlbumDetailView: View {
                     .font(.system(.title, design: .rounded, weight: .semibold))
                     .foregroundStyle(headerTextColor)
                     .multilineTextAlignment(.center)
+                    .detailHeaderTitle(headerScroll)
                     .padding(.bottom, CassetteSpacing.xs)
                 if vm == nil {
                     SkeletonTextLine(font: .callout.weight(.semibold), width: 140, barHeight: 18)
@@ -499,12 +537,7 @@ struct AlbumDetailView: View {
                 .opacity(vm == nil ? 0.4 : 1)
                 .accessibilityLabel("Shuffle")
 
-                PlayButton(action: {
-                    Task {
-                        guard !songs.isEmpty else { return }
-                        await container?.play(songs)
-                    }
-                }, isDisabled: songs.isEmpty || (mode == .full && vm?.isDownloadingAlbum == true), accentColor: heroButtonVariant.background, labelColor: heroButtonVariant.foreground)
+                PlayButton(action: { Task { await playAlbum() } }, isDisabled: isPlayDisabled, accentColor: heroButtonVariant.background, labelColor: heroButtonVariant.foreground)
                 .frame(maxWidth: 220)
 
                 if mode == .downloadedOnly {
