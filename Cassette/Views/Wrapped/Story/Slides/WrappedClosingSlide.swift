@@ -5,73 +5,120 @@
 
 import SwiftUI
 
+/// Последний экран истории: карточка года целиком, под ней крестик и «Поделиться».
+/// Стоит над слоем жестов: тапы мимо кнопок проходят сквозь него и листают историю.
 struct WrappedClosingSlide: View {
-    let year: Int
-    let data: WrappedData
-    let palette: [Color]
+    let model: WrappedShareCardModel
+    let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
-        ZStack {
-            MeshGradientBackground(palette: palette, animated: !reduceMotion)
+    private static let controlHeight: CGFloat = 50
+    private static let errorHeight: CGFloat = 28
 
-            VStack(spacing: 0) {
-                Spacer()
-
-                VStack(spacing: CassetteSpacing.m) {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 56, weight: .medium))
-                        .foregroundStyle(.white)
-
-                    Text("Thanks for\nlistening.")
-                        .font(.system(size: 44, weight: .black, design: .rounded))
-                        .kerning(-1)
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-
-                    Text("Your \(year) Wrapped")
-                        .font(.system(size: 20, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.75))
-                }
-
-                Spacer(minLength: CassetteSpacing.xl)
-
-                HStack(spacing: CassetteSpacing.m) {
-                    statCard(value: data.totalSecondsListened.wrappedCompactLabel(), label: String(localized: "listened"))
-                    statCard(value: "\(data.totalTracksPlayed)", label: data.totalTracksPlayed.ruForm("прослушивание", "прослушивания", "прослушиваний"))
-                    statCard(value: "\(data.totalUniqueArtists)", label: data.totalUniqueArtists.ruForm("исполнитель", "исполнителя", "исполнителей"))
-                }
-                .padding(.horizontal, CassetteSpacing.xl)
-
-                Spacer(minLength: CassetteSpacing.l)
-
-                // Space reserved for the share button overlay rendered by WrappedStoryPlayerView
-                Spacer(minLength: CassetteSpacing.xxxxl)
-
-                Spacer()
-            }
-            .wrappedSlideEntrance()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private var isFailed: Bool {
+        if case .failed = model.phase { return true }
+        return false
     }
 
-    // MARK: - Stat card
-
-    private func statCard(value: String, label: String) -> some View {
-        VStack(spacing: CassetteSpacing.xs) {
-            Text(value)
-                .font(.system(size: 24, weight: .black, design: .rounded))
-                .kerning(-0.5)
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(label)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.7))
+    var body: some View {
+        GeometryReader { proxy in
+            let below = Self.controlHeight + CassetteSpacing.l * 2 + (isFailed ? Self.errorHeight : 0)
+            let scale = Self.cardScale(in: proxy.size, below: below)
+            VStack(spacing: 0) {
+                card(scale: scale)
+                Spacer(minLength: CassetteSpacing.l)
+                    .frame(maxHeight: 88)
+                if isFailed {
+                    Text(verbatim: "Не удалось собрать картинку")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(height: Self.errorHeight, alignment: .top)
+                }
+                controls
+                    .frame(width: WrappedShareCardView.size.width * max(scale, 0.8))
+            }
+            .padding(.top, CassetteSpacing.s)
+            .padding(.bottom, CassetteSpacing.l)
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .frame(idealWidth: 392, maxWidth: .infinity, idealHeight: 740, maxHeight: .infinity)
+        .background {
+            Color(hex: "#0C0C0D")
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+        .environment(\.colorScheme, .dark)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// Карточка целиком: по ширине с полями 16, по высоте над кнопками; на iPad и маке не больше 1,25.
+    static func cardScale(in size: CGSize, below: CGFloat) -> CGFloat {
+        let width = (size.width - CassetteSpacing.l * 2) / WrappedShareCardView.size.width
+        let height = (size.height - CassetteSpacing.s - below) / WrappedShareCardView.size.height
+        return max(0.1, min(width, height, 1.25))
+    }
+
+    private func card(scale: CGFloat) -> some View {
+        let size = WrappedShareCardView.size
+        return model.card
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: size.width * scale, height: size.height * scale, alignment: .topLeading)
+            .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.hero, style: .continuous))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.card.cover != nil)
+            .allowsHitTesting(false)
+    }
+
+    private var controls: some View {
+        HStack(spacing: CassetteSpacing.m) {
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white)
+                    .cassetteGlassButton(size: CassetteHitTarget.minimum)
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel(Text(verbatim: "Закрыть"))
+
+            shareButton
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var shareButton: some View {
+        switch model.phase {
+        case .preparing:
+            shareLabel("Готовим картинку") { ProgressView().controlSize(.small).tint(.black) }
+                .opacity(0.7)
+                .accessibilityElement(children: .combine)
+        case .ready(let image):
+            ShareLink(item: image, preview: SharePreview(Text(verbatim: image.title), image: image)) {
+                shareLabel("Поделиться") { Image(systemName: "square.and.arrow.up") }
+            }
+        case .failed:
+            Button {
+                Task { await model.prepare() }
+            } label: {
+                shareLabel("Повторить") { Image(systemName: "arrow.clockwise") }
+            }
+        }
+    }
+
+    private func shareLabel(_ title: String, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: CassetteSpacing.s) {
+            icon()
+            Text(verbatim: title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .font(.headline)
+        .foregroundStyle(.black)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, CassetteSpacing.m)
-        .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: CassetteCornerRadius.large, style: .continuous))
+        .frame(height: Self.controlHeight)
+        .background(.white, in: Capsule())
+        .contentShape(Capsule())
     }
 }

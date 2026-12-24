@@ -5,9 +5,6 @@
 
 import SwiftUI
 import OSLog
-#if os(iOS)
-import UIKit
-#endif
 
 /// Full-screen annual Wrapped story player.
 ///
@@ -17,12 +14,13 @@ import UIKit
 /// - Hold            → pause auto-advance; release → resume
 /// - Swipe down      → dismiss
 /// - X button        → dismiss
+/// - Last slide      → year card with its own close and share buttons
 ///
 /// Each slide auto-advances after `slideDuration` seconds.
 /// The segmented progress bar at the top reflects current position.
 ///
 /// ZStack z-order (bottom → top):
-///   slideContent → gestureLayer → overlayControls → closingShareOverlay (iOS)
+///   slideContent → gestureLayer → overlayControls, or WrappedClosingSlide on the last slide
 /// This ensures the X button and share button always sit above the gesture layer.
 struct WrappedStoryPlayerView: View {
     let year: Int
@@ -41,12 +39,7 @@ struct WrappedStoryPlayerView: View {
     @State private var timerTask: Task<Void, Never>? = nil
     @State private var longPressTask: Task<Void, Never>? = nil
     @State private var wrappedData: WrappedData? = nil
-
-    #if os(iOS)
-    @State private var renderedImage: UIImage? = nil
-    @State private var showShareSheet = false
-    @State private var isRendering = false
-    #endif
+    @State private var shareCard: WrappedShareCardModel? = nil
 
     private var palette: [Color] { WrappedYearPalette.colors(for: year) }
 
@@ -62,13 +55,15 @@ struct WrappedStoryPlayerView: View {
 
             gestureLayer
 
-            overlayControls
-
-            #if os(iOS)
-            if slides[currentIndex] == .closing, let data = wrappedData {
-                closingShareOverlay(data: data)
+            if slides[currentIndex] == .closing, let shareCard {
+                WrappedClosingSlide(model: shareCard) {
+                    Logger.wrappedStory.debug("[STORY] dismissed from the closing card")
+                    dismiss()
+                }
+                .transition(.opacity)
+            } else {
+                overlayControls
             }
-            #endif
         }
         #if os(iOS)
         .statusBarHidden(true)
@@ -76,23 +71,26 @@ struct WrappedStoryPlayerView: View {
         .persistentSystemOverlays(.hidden)
         .onAppear { startTimer() }
         .onDisappear { timerTask?.cancel() }
-        .task { await loadWrappedData() }
-        #if os(iOS)
-        .sheet(isPresented: $showShareSheet) {
-            if let image = renderedImage { ShareSheet(items: [image]) }
+        .task {
+            await loadWrappedData()
+            await shareCard?.prepare()
         }
-        .onChange(of: showShareSheet) { _, presented in isPaused = presented }
-        #endif
     }
 
     private func loadWrappedData() async {
         guard let container,
               let serverId = container.serverState.activeServer?.id.uuidString else { return }
-        wrappedData = await container.statsService.wrappedData(
+        let data = await container.statsService.wrappedData(
             for: .year(year),
             serverId: serverId,
             calendar: .current
         )
+        wrappedData = data
+        let covers = container.artworkImageCache
+        shareCard = WrappedShareCardModel(year: year, data: data, loadCover: {
+            guard let id = data.topAlbums.first?.albumId else { return nil }
+            return await covers.loadOrLocal(coverArtId: id, tier: .hero)
+        }, render: { await WrappedShareCardRenderer.png($0) })
     }
 
     // MARK: - Overlay (progress bar + close button)
@@ -214,11 +212,8 @@ struct WrappedStoryPlayerView: View {
                 loadingSlide
             }
         case .closing:
-            if let data = wrappedData {
-                WrappedClosingSlide(year: year, data: data, palette: palette)
-            } else {
-                loadingSlide
-            }
+            // The card itself sits above the gesture layer, see body.
+            if shareCard == nil { loadingSlide }
         }
     }
 
@@ -268,62 +263,4 @@ struct WrappedStoryPlayerView: View {
             }
         }
     }
-
-    // MARK: - Share (iOS only)
-
-    #if os(iOS)
-    private func closingShareOverlay(data: WrappedData) -> some View {
-        VStack {
-            Spacer()
-            Button {
-                guard !isRendering else { return }
-                Task { await renderAndShare(data: data) }
-            } label: {
-                HStack(spacing: CassetteSpacing.s) {
-                    if isRendering {
-                        ProgressView()
-                            .tint(.white)
-                            .scaleEffect(0.8)
-                    } else {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    Text(isRendering ? "Preparing…" : "Share your Wrapped")
-                }
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CassetteSpacing.m)
-                .background(Color.white.opacity(0.2), in: RoundedRectangle(cornerRadius: CassetteCornerRadius.large, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, CassetteSpacing.xl)
-            .padding(.bottom, CassetteSpacing.xl)
-        }
-    }
-
-    @MainActor
-    private func renderAndShare(data: WrappedData) async {
-        isRendering = true
-        let card = WrappedShareCardView(year: year, data: data, palette: palette)
-        let renderer = ImageRenderer(content: card)
-        renderer.scale = 3.0
-        renderedImage = renderer.uiImage
-        isRendering = false
-        if renderedImage != nil { showShareSheet = true }
-    }
-    #endif
 }
-
-// MARK: - UIActivityViewController wrapper
-
-#if os(iOS)
-private struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-#endif

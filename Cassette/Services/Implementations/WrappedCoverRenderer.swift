@@ -3,7 +3,9 @@
 // Licensed under the Mozilla Public License 2.0.
 // See LICENSE file in the project root for full license information.
 
+import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 enum WrappedCoverRenderer {
@@ -24,6 +26,26 @@ enum WrappedCoverRenderer {
               let bitmap = NSBitmapImageRep(data: tiff) else { return nil }
         return bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
         #endif
+    }
+}
+
+// MARK: - Share card
+
+enum WrappedShareCardRenderer {
+    /// PNG 1080×1920. Вид рисуется на главном потоке, сжатие уходит с него, чтобы история не дёргалась.
+    static func png(_ card: WrappedShareCardView) async -> Data? {
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        renderer.isOpaque = true
+        guard let image = renderer.cgImage else { return nil }
+        return await Task.detached { encode(image) }.value
+    }
+
+    nonisolated private static func encode(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, nil)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 }
 

@@ -3627,16 +3627,6 @@
         }
       }
     },
-    "Preparing…" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Готовлю…"
-          }
-        }
-      }
-    },
     "Prevent clipping" : {
       "localizations" : {
         "ru" : {
@@ -4131,16 +4121,6 @@
         }
       }
     },
-    "Share your Wrapped" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поделиться итогами"
-          }
-        }
-      }
-    },
     "Show" : {
       "localizations" : {
         "ru" : {
@@ -4558,16 +4538,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверить и обновить"
-          }
-        }
-      }
-    },
-    "Thanks for\nlistening." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Спасибо,\nчто слушаешь."
           }
         }
       }
@@ -5482,16 +5452,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Всё готово."
-          }
-        }
-      }
-    },
-    "Your %lld Wrapped" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Итоги %lld"
           }
         }
       }
