@@ -51,7 +51,7 @@ struct PlaylistGridCell: View {
 
             Text(PlaylistDisplayName.of(playlist.name))
                 .font(.cassetteCellTitle)
-                .cassetteTitleLines()
+                .cassetteTitleLines(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Text(verbatim: caption)

@@ -218,9 +218,9 @@ struct PlaylistListView: View {
     /// larger than album cells, and the count follows the window rather than a fixed table.
     private var gridColumns: [GridItem] {
         #if os(macOS)
-        [GridItem(.adaptive(minimum: 170, maximum: 240), spacing: 16)]
+        [GridItem(.adaptive(minimum: 170, maximum: 240), spacing: 16, alignment: .top)]
         #else
-        CassetteLayout.gridColumns(typeSize, GridItem(.adaptive(minimum: 110, maximum: 180), spacing: CassetteSpacing.l))
+        CassetteLayout.gridColumns(typeSize, GridItem(.adaptive(minimum: 110, maximum: 180), spacing: CassetteSpacing.l, alignment: .top))
         #endif
     }
 
