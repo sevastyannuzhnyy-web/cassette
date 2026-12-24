@@ -114,6 +114,21 @@ struct WrappedShareCardTests {
         guard case .ready = model.phase else { Issue.record("картинка не готова"); return }
     }
 
+    @Test func coverBelongsToTheArtistOnTheCard() {
+        #expect(WrappedShareCardView.coverAlbumId(data(hours: 1, artist: "Кино", albums: ["Yes", "Кино"])) == "al-Кино")
+        #expect(WrappedShareCardView.coverAlbumId(data(hours: 1, artist: "Кино", albums: ["Yes"])) == "al-Yes")
+        #expect(WrappedShareCardView.coverAlbumId(data(hours: 1, artist: "Кино")) == nil)
+    }
+
+    /// The closure is the player's own: a stub that ignores the card does not see a broken one.
+    @Test func realRendererGetsTheCard() async throws {
+        let model = WrappedShareCardModel(year: 2026, data: data(hours: 1.5, artist: "Кино"), loadCover: { nil },
+                                          render: { await WrappedShareCardRenderer.png($0) })
+        await model.prepare()
+        guard case .ready(let image) = model.phase else { Issue.record("картинка не готова"); return }
+        #expect(try Pixels(png: image.png).width == 1080)
+    }
+
     @Test func failureIsShownAndRetryRecovers() async throws {
         var result: Data?
         var coverLoads = 0
@@ -149,14 +164,19 @@ struct WrappedShareCardTests {
         #endif
     }
 
-    private func data(hours: Double, artist: String?) -> WrappedData {
+    private func data(hours: Double, artist: String?, albums: [String] = []) -> WrappedData {
         let artists = artist.map {
             [TopArtistEntry(rank: 1, artistId: "a", name: $0, totalSecondsListened: 1, playCount: 1, uniqueTracks: 1)]
         } ?? []
         return WrappedData(
             period: .year(2026), serverId: "srv", generatedAt: Date(timeIntervalSince1970: 0),
             totalSecondsListened: hours * 3600, totalTracksPlayed: 1, totalUniqueTracks: 1, totalUniqueArtists: 1,
-            totalUniqueAlbums: 1, topTracks: [], topAlbums: [], topArtists: artists, dominantGenre: nil, streakDays: 0,
+            totalUniqueAlbums: 1, topTracks: [],
+            topAlbums: albums.enumerated().map {
+                TopAlbumEntry(rank: $0 + 1, albumId: "al-\($1)", title: "", artistName: $1, totalSecondsListened: 1,
+                              playCount: 1, uniqueTracks: 1)
+            },
+            topArtists: artists, dominantGenre: nil, streakDays: 0,
             firstTrackOfPeriod: nil, lastTrackOfPeriod: nil
         )
     }

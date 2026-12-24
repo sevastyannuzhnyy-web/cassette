@@ -13,7 +13,7 @@ struct WrappedStatHero: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let palette = WrappedYearPalette.colors(for: data.period.calendarYear)
+        let palette = WrappedYearPalette.colors
 
         MeshGradientBackground(palette: palette, animated: !reduceMotion)
             .frame(minHeight: 340)

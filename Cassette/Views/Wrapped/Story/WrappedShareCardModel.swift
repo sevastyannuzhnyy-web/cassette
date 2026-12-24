@@ -37,13 +37,15 @@ final class WrappedShareCardModel {
 
     @ObservationIgnored private var isPreparing = false
     @ObservationIgnored private let loadCover: () async -> PlatformImage?
-    @ObservationIgnored private let render: (WrappedShareCardView) async -> Data?
+    /// `@MainActor` spelled out: Swift 6.2 passes a broken argument to a stored async closure that only infers it,
+    /// and the card crashed the app.
+    @ObservationIgnored private let render: @MainActor (WrappedShareCardView) async -> Data?
 
     init(
         year: Int,
         data: WrappedData,
         loadCover: @escaping () async -> PlatformImage?,
-        render: @escaping (WrappedShareCardView) async -> Data?
+        render: @escaping @MainActor (WrappedShareCardView) async -> Data?
     ) {
         card = WrappedShareCardView(year: year, data: data)
         self.loadCover = loadCover

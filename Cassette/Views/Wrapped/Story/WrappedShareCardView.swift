@@ -59,6 +59,12 @@ struct WrappedShareCardView: View {
         return name.isEmpty ? nil : name
     }
 
+    /// Альбом исполнителя года, чьё имя стоит под обложкой; чужой альбом года читался бы как его.
+    static func coverAlbumId(_ data: WrappedData) -> String? {
+        let name = data.topArtists.first?.name
+        return (data.topAlbums.first { $0.artistName == name } ?? data.topAlbums.first)?.albumId
+    }
+
     private var spokenText: String {
         let hours = "\(total.value) \(caption)"
         return artistName.map { "\(hours). Исполнитель года \($0)" } ?? hours

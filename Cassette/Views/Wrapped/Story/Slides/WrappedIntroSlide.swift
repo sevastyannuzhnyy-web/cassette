@@ -24,7 +24,7 @@ struct WrappedIntroSlide: View {
                         .tracking(4)
                         .foregroundStyle(.white.opacity(0.7))
 
-                    Text("\(year)")
+                    Text(String(year))
                         .font(.system(size: 120, weight: .black, design: .rounded))
                         .kerning(-3)
                         .foregroundStyle(.white)

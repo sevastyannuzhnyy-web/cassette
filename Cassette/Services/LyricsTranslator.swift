@@ -11,9 +11,9 @@ import Translation
 struct LyricsTranslator {
     static let target = Locale.Language(identifier: "ru")
 
-    var status: (_ source: Locale.Language) async -> LanguageAvailability.Status
+    var status: @MainActor (_ source: Locale.Language) async -> LanguageAvailability.Status
     /// nil — системный `TranslationSession`: его выдаёт только вью через `.translationTask`.
-    var translate: (([String]) async throws -> [String])?
+    var translate: (@MainActor ([String]) async throws -> [String])?
 
     static let system = LyricsTranslator(status: { source in
         #if targetEnvironment(simulator)

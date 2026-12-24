@@ -151,7 +151,7 @@ private var previewBackground: Color {
 }
 
 #Preview {
-    let palette = WrappedYearPalette.colors(for: 2026)
+    let palette = WrappedYearPalette.colors
     ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: CassetteSpacing.l) {
             WrappedAwardMedal(icon: .sf("clock.fill"),    value: "45",  palette: palette, isFocused: true)

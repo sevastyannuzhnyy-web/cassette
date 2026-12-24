@@ -54,7 +54,8 @@ nonisolated struct WrappedPreferences: Sendable {
     }
 
     private static func lastMonthKey(_ serverId: String) -> String {
-        "cassette.wrapped.lastUpdatedMonth.\(serverId)"
+        // v2: обложка сменила цвет, а год заливается раз в месяц: новая метка перезальёт его один раз.
+        "cassette.wrapped.lastUpdatedMonth.v2.\(serverId)"
     }
 
     private static func playlistIdKey(_ year: Int, _ serverId: String) -> String {

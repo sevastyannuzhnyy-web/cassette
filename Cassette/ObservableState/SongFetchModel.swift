@@ -36,9 +36,9 @@ final class SongFetchModel {
     private let client: SongFetchClient
     private let isOnline: () -> Bool
     /// `inLibrary`: песня была в библиотеке до тапа (волна её знает); свежескачанная играет одна.
-    private let play: (DisplayableSong, _ inLibrary: Bool) async -> Void
+    private let play: @MainActor (DisplayableSong, _ inLibrary: Bool) async -> Void
     /// Песня докачалась, пока человек слушает своё.
-    private let arrived: (DisplayableSong) async -> Void
+    private let arrived: @MainActor (DisplayableSong) async -> Void
     private let showError: (String) -> Void
     private let debounce: Duration
     private let pollInterval: Duration
@@ -50,8 +50,8 @@ final class SongFetchModel {
     private var lastTap: String?
 
     init(client: SongFetchClient, isOnline: @escaping () -> Bool,
-         play: @escaping (DisplayableSong, _ inLibrary: Bool) async -> Void,
-         arrived: @escaping (DisplayableSong) async -> Void,
+         play: @escaping @MainActor (DisplayableSong, _ inLibrary: Bool) async -> Void,
+         arrived: @escaping @MainActor (DisplayableSong) async -> Void,
          showError: @escaping (String) -> Void,
          debounce: Duration = searchDebounce, pollInterval: Duration = pollInterval) {
         self.client = client

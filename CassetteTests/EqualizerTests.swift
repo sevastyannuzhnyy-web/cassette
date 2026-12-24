@@ -402,6 +402,8 @@ struct AudioOutputTests {
         #expect(key(.bluetoothA2DP, "AA:BB:CC:00:00:01-tacl") != key(.bluetoothA2DP, "AA:BB:CC:00:00:02-tacl"))
         #expect(key(.bluetoothA2DP, "AA:BB:CC:00:00:01-tacl") == key(.bluetoothHFP, "AA:BB:CC:00:00:01-tsco"))
         #expect(key(.airPlay, "дом-1") != key(.airPlay, "дом-2"))
+        // Переименовали: настройка едет следом.
+        #expect(AudioOutput(kind: .bluetooth, name: "AirPods", id: "AA").key == AudioOutput(kind: .bluetooth, name: "Мои", id: "AA").key)
         #expect(key(.builtInSpeaker, "Speaker") == key(.builtInSpeaker, "Динамик"))
     }
 

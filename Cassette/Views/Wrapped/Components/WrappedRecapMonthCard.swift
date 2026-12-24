@@ -51,7 +51,7 @@ struct WrappedRecapMonthCard: View {
         NavigationLink {
             WrappedView(initialPeriod: period)
         } label: {
-            MeshGradientBackground(palette: WrappedYearPalette.colors(for: year), animated: !reduceMotion)
+            MeshGradientBackground(palette: WrappedYearPalette.colors, animated: !reduceMotion)
                 .frame(width: 140, height: 160)
                 .overlay { cardOverlay }
                 .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.large, style: .continuous))

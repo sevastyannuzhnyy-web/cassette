@@ -89,7 +89,7 @@ struct WrappedYearlyListView: View {
                 .foregroundStyle(Color.cassetteAccent.opacity(0.5))
             Text("No Wrapped playlists yet.")
                 .font(.cassetteCellTitle)
-            Text("Your Wrapped \(currentYear) will be available on December 28.")
+            Text("Your Wrapped \(String(currentYear)) will be available on December 28.")
                 .font(.cassetteCaption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

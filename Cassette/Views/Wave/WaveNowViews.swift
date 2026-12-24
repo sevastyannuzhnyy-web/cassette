@@ -309,7 +309,7 @@ struct WaveTransportControls: View {
             .contentShape(Circle())
         }
         .buttonStyle(WavePressStyle())
-        .disabled(!enabled || isBuffering)
+        .disabled(!enabled || data.isLoading)
         // Играть нечего (очередь пуста, сервер не ответил): гаснет, как остальные кнопки ряда.
         .opacity(enabled || isBuffering ? 1 : 0.35)
         .accessibilityLabel(Text(verbatim: isPlaying ? "Пауза" : "Играть"))

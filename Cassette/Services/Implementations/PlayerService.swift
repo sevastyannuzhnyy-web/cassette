@@ -897,14 +897,7 @@ actor PlayerService: PlayerServiceProtocol {
     /// blocking path costs 36 s of silence — 12.8 s for the seed query, then 23 s for the fan-out —
     /// and the fan-out calls slow each other down by ~70% while they run.
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws {
-        // `??` cannot host an async right-hand side (autoclosures are not concurrency-aware).
-        let resolved: DisplayableSong?
-        if let seedTrack {
-            resolved = seedTrack
-        } else {
-            resolved = await libraryService.starterTrack(for: seed)
-        }
-        guard let starter = resolved else {
+        guard let starter = seedTrack else {
             try await buildThenPlayInstantMix(from: seed)
             return
         }
@@ -965,7 +958,12 @@ actor PlayerService: PlayerServiceProtocol {
         // End-to-end latency, which is what the user waits through: the whole mix is built before a
         // single note plays. Split into build vs start so the two are attributable separately.
         let tStart = Date()
+        let head = await MainActor.run { state.queue.first?.id }
         let tracks = try await libraryService.instantMix(from: seed, count: 100)
+        guard await MainActor.run(body: { state.queue.first?.id == head }) else {
+            Logger.player.info("[INSTANT-MIX] built mix discarded — other music was put on during the build")
+            return
+        }
         let buildMs = Int(Date().timeIntervalSince(tStart) * 1000)
         guard !tracks.isEmpty else {
             Logger.player.info("Instant Mix returned empty — no similarity data for seed")
@@ -1234,8 +1232,11 @@ actor PlayerService: PlayerServiceProtocol {
     }
 
     func togglePlayPause() async {
-        let isPlaying = await MainActor.run { state.playbackState == .playing }
-        if isPlaying || isAwaitingWave { await pause() } else { await resume() }
+        let playback = await MainActor.run { state.playbackState }
+        if playback == .playing || isAwaitingWave { return await pause() }
+        // The next song's address is being looked up: a resume here would bring the previous one back.
+        guard playback != .loading else { return }
+        await resume()
     }
 
     /// Diagnostics only (AudioSessionLog): who asked, the engine state now, and again about 500 ms later, which

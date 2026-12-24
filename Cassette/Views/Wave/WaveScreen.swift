@@ -44,8 +44,15 @@ struct WaveWiring {
     var actions: WaveActions {
         let model = model, player = container.playerService, toasts = toasts
         let startsOnSteer = startsOnSteer
-        let kick: @MainActor @Sendable () async -> Void = { @MainActor in
-            if startsOnSteer, !model.isPlayingWave { await model.start(afterTurn: true) }
+        let playerState = container.playerState
+        /// Поворот, который включает волну: только принятый сервером и если за это время не включили другое.
+        let steer: @MainActor @Sendable (_ turn: @MainActor () async -> Bool) async -> Bool = { @MainActor turn in
+            let head = playerState.queue.first?.id
+            guard await turn() else { return false }
+            if startsOnSteer, !model.isPlayingWave, playerState.queue.first?.id == head {
+                await model.start(afterTurn: true)
+            }
+            return true
         }
         return WaveActions(
             start: { Task { await model.start() } },
@@ -60,28 +67,26 @@ struct WaveWiring {
             // Подпись курса меняется в момент нажатия (pendingCourse), хаптика тут же.
             nudge: { dir in
                 HapticFeedback.light.trigger()
-                Task { await model.nudge(dir); await kick() }
+                Task { await steer { await model.nudge(dir) } }
             },
             setCourse: { p in
                 // Точка остаётся там, куда её поставили, пока сервер не ответит новым курсом.
                 model.draftCourse = (p.x, p.y)
                 Task {
-                    await model.setCourse(x: p.x, y: p.y)
-                    if let d = model.draftCourse, d.x == p.x, d.y == p.y { model.draftCourse = nil }
-                    await kick()
+                    await steer {
+                        let isAccepted = await model.setCourse(x: p.x, y: p.y)
+                        if let d = model.draftCourse, d.x == p.x, d.y == p.y { model.draftCourse = nil }
+                        return isAccepted
+                    }
                 }
             },
             setDraft: { p in model.draftCourse = p.map { ($0.x, $0.y) } },
             reset: {
                 HapticFeedback.light.trigger()
-                Task { await model.reset(); await kick() }
+                Task { await steer { await model.reset() } }
             },
-            setTune: { tune in Task { await model.setTune(tune); await kick() } },
-            ask: { text in
-                guard await model.ask(text) else { return false }
-                await kick()
-                return true
-            },
+            setTune: { tune in Task { await steer { await model.setTune(tune) } } },
+            ask: { text in await steer { await model.ask(text) } },
             askDraft: Binding(get: { model.askDraft }, set: { model.askDraft = $0 }),
             // Тост только после ответа: ошибку звезды или сервера модель показывает сама.
             toggleLike: {

@@ -41,7 +41,7 @@ struct WrappedStoryPlayerView: View {
     @State private var wrappedData: WrappedData? = nil
     @State private var shareCard: WrappedShareCardModel? = nil
 
-    private var palette: [Color] { WrappedYearPalette.colors(for: year) }
+    private var palette: [Color] { WrappedYearPalette.colors }
 
     var body: some View {
         ZStack {
@@ -67,6 +67,9 @@ struct WrappedStoryPlayerView: View {
         }
         #if os(iOS)
         .statusBarHidden(true)
+        #else
+        // A sheet takes the size of its content, and the slides are laid out for a phone.
+        .frame(width: 392, height: 740)
         #endif
         .persistentSystemOverlays(.hidden)
         .onAppear { startTimer() }
@@ -88,7 +91,7 @@ struct WrappedStoryPlayerView: View {
         wrappedData = data
         let covers = container.artworkImageCache
         shareCard = WrappedShareCardModel(year: year, data: data, loadCover: {
-            guard let id = data.topAlbums.first?.albumId else { return nil }
+            guard let id = WrappedShareCardView.coverAlbumId(data) else { return nil }
             return await covers.loadOrLocal(coverArtId: id, tier: .hero)
         }, render: { await WrappedShareCardRenderer.png($0) })
     }

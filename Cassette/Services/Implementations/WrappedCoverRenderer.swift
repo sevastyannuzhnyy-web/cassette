@@ -54,7 +54,7 @@ enum WrappedShareCardRenderer {
 private struct WrappedCoverImage: View {
     let year: Int
 
-    private var palette: [Color] { WrappedYearPalette.colors(for: year) }
+    private var palette: [Color] { WrappedYearPalette.colors }
 
     // Diagonal sweep matching MeshGradientBackground.distributedColors:
     // c0 top-left → c1 center → c2 bottom-right

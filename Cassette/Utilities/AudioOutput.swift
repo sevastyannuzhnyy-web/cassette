@@ -19,10 +19,10 @@ nonisolated struct AudioOutput: Equatable, Sendable {
 
     let kind: Kind
     let name: String
-    /// Tells two devices of one name apart; empty for what the phone has only one of.
+    /// The device itself, whatever it is called; empty for what the phone has only one of.
     var id = ""
 
-    var key: String { "\(kind.rawValue)|\(name)|\(id)" }
+    var key: String { "\(kind.rawValue)|\(id.isEmpty ? name : id)" }
 
     var systemImage: String {
         switch kind {

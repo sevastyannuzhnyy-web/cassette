@@ -549,6 +549,36 @@ struct PlayerListenerTests {
         await rig.player.stop()
     }
 
+    @Test("микс альбома собрался, когда уже включили другое: музыка остаётся")
+    func lateMixDoesNotReplaceNewMusic() async throws {
+        let library = CoverTestLibraryService()
+        let gate = WaveGate()
+        let mix = [song("m1")]
+        library.mix = { await gate.pass(); return mix }
+        let rig = try makeRig(library: library)
+        let start = Task { try await rig.player.playInstantMix(from: .album(id: "al"), startingWith: nil) }
+        await gate.arrived()
+        try await rig.player.play(tracks: [song("x")], startIndex: 0)
+        gate.open()
+        try await start.value
+        #expect(rig.state.queue.map(\.id) == ["x"])
+        await rig.player.stop()
+    }
+
+    @Test("«Пауза», пока ищется адрес следующей песни: прежняя не возвращается")
+    func toggleWhileTheNextSongIsLookedUp() async throws {
+        let rig = try makeRig(held: ["b"])
+        let skip = Task { try await rig.player.skipToNext() }
+        await rig.resolver.gate.arrived()
+        #expect(rig.state.playbackState == .loading)
+        await rig.player.togglePlayPause()
+        #expect(rig.state.playbackState == .loading)
+        rig.resolver.gate.open()
+        try await skip.value
+        #expect(rig.state.currentTrack?.id == "b")
+        await rig.player.stop()
+    }
+
     @Test("микс ещё собирается, песня кончилась: волна его не выбрасывает, он встаёт в очередь")
     func mixBeingBuiltComesBeforeTheWave() async throws {
         let library = CoverTestLibraryService()

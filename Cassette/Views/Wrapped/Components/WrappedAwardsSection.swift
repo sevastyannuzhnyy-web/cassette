@@ -24,7 +24,7 @@ struct WrappedAwardsSection: View {
     }
 
     private var palette: [Color] {
-        WrappedYearPalette.colors(for: data.period.calendarYear)
+        WrappedYearPalette.colors
     }
 
     var body: some View {

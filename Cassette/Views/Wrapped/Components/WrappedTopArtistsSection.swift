@@ -51,8 +51,9 @@ struct WrappedTopArtistsSection: View {
         return Button {
             Task {
                 guard let library = container?.libraryService else { return }
-                let id = artist.hasServerId ? artist.artistId : try? await library.search(artist.name).artist?.first?.id
+                let id = artist.hasServerId ? artist.artistId : await library.findArtist(byName: artist.name)?.id
                 if let id { artistToNavigate = try? await library.artist(id: id) }
+                if artistToNavigate == nil { container?.toastService.showError("Не удалось открыть исполнителя") }
             }
         } label: {
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {

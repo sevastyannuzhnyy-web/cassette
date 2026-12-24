@@ -15,6 +15,7 @@ struct WrappedView: View {
     @State private var wrappedPlaylistId: String?
     @State private var appeared = false
     @State private var loadFailed = false
+    @State private var hasLastYear = false
     #if DEBUG
     @AppStorage("debug.wrappedFakeDataActive") private var overrideWithFakeData = false
     @AppStorage("debug.wrappedFakeDataJSON") private var persistedFakeDataJSON = ""
@@ -31,6 +32,7 @@ struct WrappedView: View {
         let month = calendar.component(.month, from: now)
         var periods: [WrappedPeriod] = (1...month).map { .month(year: year, month: $0) }
         periods.append(.year(year))
+        if hasLastYear { periods.append(.year(year - 1)) }
         return periods
     }
 
@@ -89,6 +91,12 @@ struct WrappedView: View {
         .navigationTitle("")
         .task(id: selectedPeriod) {
             await loadData()
+        }
+        .task {
+            guard let container, let serverId = container.serverState.activeServer?.id.uuidString else { return }
+            let lastYear = WrappedPeriod.year(Calendar.current.component(.year, from: Date()) - 1)
+            hasLastYear = await container.statsService
+                .wrappedData(for: lastYear, serverId: serverId, calendar: .current).totalTracksPlayed > 0
         }
         .background {
             if let serverId = container?.serverState.activeServer?.id.uuidString {

@@ -20,12 +20,22 @@ struct RootViewMacOS: View {
     /// Поверх подборки раздела «Волна» открыт полный экран волны.
     @State private var isShowingWave = false
     @State private var navigationPath = NavigationPath()
+    /// Откуда полный экран волны открыли полосой плеера: «Назад» возвращает туда, с поиском и страницами.
+    @State private var placeBeforeWave: Place?
     @State private var rail = RailModel()
     /// Высота полосы тулбара: кнопка раскрытия рейки встаёт не выше неё, там клики забирает окно.
     @State private var toolbarHeight: CGFloat = 0
 
     var body: some View {
         railHandlers(navigationHandlers(commandHandlers(mainContent)))
+    }
+
+    private struct Place {
+        let selection: SidebarDestination?
+        let openedPin: PinRef?
+        let searchQuery: String
+        let navigationPath: NavigationPath
+        let isShowingWave: Bool
     }
 
     /// Контент начинается справа от рейки через тот же зазор и едет вместе с ней.
@@ -99,7 +109,10 @@ struct RootViewMacOS: View {
         .searchFocused($isSearchFocused)
         .onChange(of: selection) { _, selection in
             if isShowingFullPlayer { withAnimation { isShowingFullPlayer = false } }
-            if selection != .section(.wave) { isShowingWave = false }
+            if selection != .section(.wave) {
+                isShowingWave = false
+                placeBeforeWave = nil
+            }
         }
     }
 
@@ -160,6 +173,7 @@ struct RootViewMacOS: View {
         if case .pinned(let id) = destination {
             openedPin = pinnedItems.first { $0.id == id }.flatMap(Self.ref)
         }
+        placeBeforeWave = nil
         searchQuery = ""
         navigationPath = NavigationPath()
         withAnimation { isShowingWave = false }
@@ -170,11 +184,25 @@ struct RootViewMacOS: View {
     private func openNowPlaying() {
         switch WaveCapsuleTarget(container) {
         case .wave:
+            let place = Place(selection: selection, openedPin: openedPin, searchQuery: searchQuery,
+                              navigationPath: navigationPath, isShowingWave: isShowingWave)
             select(.section(.wave))
+            placeBeforeWave = place
             withAnimation { isShowingWave = true }
         case .player:
             withAnimation { isShowingFullPlayer = true }
         }
+    }
+
+    private func closeWave() {
+        let place = placeBeforeWave
+        placeBeforeWave = nil
+        withAnimation { isShowingWave = place?.isShowingWave ?? false }
+        guard let place else { return }
+        openedPin = place.openedPin
+        selection = place.selection
+        searchQuery = place.searchQuery
+        navigationPath = place.navigationPath
     }
 
     private static func ref(_ item: PinnedItem) -> PinRef? {
@@ -379,9 +407,7 @@ struct RootViewMacOS: View {
     private func sectionView(for section: SidebarSection) -> some View {
         switch section {
         case .wave:
-            WaveHome(isShowingWave: isWaveOpen, takesEscape: !isSearchFocused && !isShowingFullPlayer) {
-                withAnimation { isShowingWave = false }
-            }
+            WaveHome(isShowingWave: isWaveOpen, takesEscape: !isSearchFocused && !isShowingFullPlayer, onBack: closeWave)
         case .home:          HomeView()
         case .radio:         RadioListView()
         case .freshReleases: FreshReleasesSidebarView()

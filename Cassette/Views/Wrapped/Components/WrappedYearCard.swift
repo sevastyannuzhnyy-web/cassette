@@ -13,11 +13,12 @@ struct WrappedYearCard: View {
     let playlistId: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isShowingStory = false
 
     private var yearString: String { String(year) }
 
     var body: some View {
-        Group {
+        VStack(spacing: CassetteSpacing.m) {
             if let pid = playlistId {
                 NavigationLink {
                     #if os(macOS)
@@ -43,11 +44,25 @@ struct WrappedYearCard: View {
                     .grayscale(0.5)
                     .opacity(0.7)
             }
+            if WrappedStoryAvailability.isStoryAvailable(forYear: year) {
+                Button { isShowingStory = true } label: {
+                    Label("Смотреть и поделиться", systemImage: "play.fill")
+                        #if os(iOS)
+                        .frame(maxWidth: .infinity)
+                        #endif
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+            }
+        }
+        .cassetteFullScreenCover(isPresented: $isShowingStory) {
+            WrappedStoryPlayerView(year: year)
         }
     }
 
     private var cardContent: some View {
-        let palette = WrappedYearPalette.colors(for: year)
+        let palette = WrappedYearPalette.colors
         return MeshGradientBackground(palette: palette, animated: !reduceMotion)
             .frame(maxWidth: .infinity)
             .frame(height: 380)

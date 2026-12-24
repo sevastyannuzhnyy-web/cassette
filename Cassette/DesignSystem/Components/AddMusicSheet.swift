@@ -82,14 +82,14 @@ struct AddMusicSheet: View {
     let playlistName: String
     /// Commit handler: receives the ordered new-song selection. Returns when the server replace is done;
     /// `false` keeps the sheet open with the selection, so a failed add can be tried again.
-    let onCommit: ([DisplayableSong]) async -> Bool
+    let onCommit: @MainActor ([DisplayableSong]) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var selection: AddMusicSelection
     @State private var searchText = ""
     @State private var isSaving = false
 
-    init(playlistName: String, existingTrackIds: [String], onCommit: @escaping ([DisplayableSong]) async -> Bool) {
+    init(playlistName: String, existingTrackIds: [String], onCommit: @escaping @MainActor ([DisplayableSong]) async -> Bool) {
         self.playlistName = playlistName
         self.onCommit = onCommit
         _selection = State(initialValue: AddMusicSelection(existingIds: existingTrackIds))

@@ -39,7 +39,12 @@ extension InstantMixSeed {
 func runInstantMix(from seed: InstantMixSeed, using container: AppContainer?, startingWith seedTrack: DisplayableSong? = nil) async {
     guard let container else { return }
     var starter = seedTrack
-    if starter == nil { starter = await container.libraryService.starterTrack(for: seed) }
+    if starter == nil {
+        let head = container.playerState.queue.first?.id
+        starter = await container.libraryService.starterTrack(for: seed)
+        // Other music was put on while the first song was looked up: the late answer must not replace it.
+        guard container.playerState.queue.first?.id == head else { return }
+    }
     if let starter {
         switch await container.waveModel.playWave(from: starter) {
         case .handled: return

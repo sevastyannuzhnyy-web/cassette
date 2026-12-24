@@ -38,9 +38,11 @@ private struct MiniPlayerBottomMargin: ViewModifier {
 }
 
 extension View {
-    /// The margin, and the same number told to the collapsing header: it counts where the list ends.
+    /// A collapsing header counts where the list ends, so it is told the margin and gets it as safe area:
+    /// `contentMargins` is content height in a List but an inset in a ScrollView.
     func bottomScrollMargin(_ margin: CGFloat, header: DetailHeaderScroll?) -> some View {
-        contentMargins(.bottom, margin, for: .scrollContent)
+        contentMargins(.bottom, header == nil ? margin : 0, for: .scrollContent)
+            .safeAreaPadding(.bottom, header == nil ? 0 : margin)
             .onChange(of: margin, initial: true) { header?.bottomMargin = margin }
     }
 }

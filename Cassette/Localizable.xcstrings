@@ -5456,12 +5456,12 @@
         }
       }
     },
-    "Your Wrapped %lld will be available on December 28." : {
+    "Your Wrapped %@ will be available on December 28." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Итоги %lld появятся 28 декабря."
+            "value" : "Итоги %@ появятся 28 декабря."
           }
         }
       }

@@ -468,30 +468,36 @@ final class WaveModel {
     }
 
     /// Чипы «Энергичнее / Спокойнее / Только моё / Незнакомое» и стрелки ↑↓ на iOS.
-    func nudge(_ dir: WaveNudge) async {
+    /// True у всех поворотов курса: сервер его принял.
+    @discardableResult
+    func nudge(_ dir: WaveNudge) async -> Bool {
         // Та же стрелка ещё раз, пока ждём ответ, не уводит курс на второй шаг.
-        guard pendingCourse?.nudge != dir else { return }
-        await steer(PendingCourse(label: Self.label(dir), nudge: dir)) { try await $0.nudge(dir) }
+        guard pendingCourse?.nudge != dir else { return false }
+        return await steer(PendingCourse(label: Self.label(dir), nudge: dir)) { try await $0.nudge(dir) }
     }
 
     /// Отпускание точки на карте или ползунка «Только моё · Незнакомое», клик по карте.
-    func setCourse(x: Double, y: Double) async {
+    @discardableResult
+    func setCourse(x: Double, y: Double) async -> Bool {
         let before = state?.course
         let seq = actionSeq + 1
-        if await perform({ try await $0.setCourse(x: x, y: y) }), actionSeq == seq,
+        let isAccepted = await perform { try await $0.setCourse(x: x, y: y) }
+        if isAccepted, actionSeq == seq,
            let before, let course = state?.course,
            Self.isTurn(from: before, to: course) {
             offerCourseNow(since: before)
         }
         // Черновик держится до ответа, чтобы точка не прыгала назад; новый драг за это время не трогаем.
         if let draft = draftCourse, draft.x == x, draft.y == y { draftCourse = nil }
+        return isAccepted
     }
 
     /// «Как обычно».
-    func reset() async {
+    @discardableResult
+    func reset() async -> Bool {
         let pending = PendingCourse(label: Self.resetLabel, nudge: nil)
-        guard pendingCourse != pending else { return }
-        await steer(pending) { try await $0.reset() }
+        guard pendingCourse != pending else { return false }
+        return await steer(pending) { try await $0.reset() }
     }
 
     /// Сдвиг курса, после которого волна уже другая и предлагается «Включить сейчас»: два шага стрелки.
@@ -506,19 +512,23 @@ final class WaveModel {
     private(set) var pendingTune: WaveTune?
 
     /// Ползунок «Похожие на эту ↔ Разные»: очередь после играющего собирается заново.
-    func setTune(_ tune: WaveTune) async {
-        guard tune != (pendingTune ?? state?.tune) else { return }
+    @discardableResult
+    func setTune(_ tune: WaveTune) async -> Bool {
+        guard tune != (pendingTune ?? state?.tune) else { return false }
         pendingTune = tune
-        await perform { try await $0.tune(tune) }
+        let isAccepted = await perform { try await $0.tune(tune) }
         if pendingTune == tune { pendingTune = nil }
+        return isAccepted
     }
 
     /// Поворот курса с подписью сразу: держится до ответа (и до правки хвоста), новый поворот её сменяет.
+    @discardableResult
     private func steer(_ pending: PendingCourse, alone: Bool = false,
-                       _ request: (WaveClient) async throws -> WaveState) async {
+                       _ request: @MainActor (WaveClient) async throws -> WaveState) async -> Bool {
         pendingCourse = pending
-        await perform(alone: alone, request)
+        let isAccepted = await perform(alone: alone, request)
         if pendingCourse == pending { pendingCourse = nil }
+        return isAccepted
     }
 
     /// Поле «Скажи словами». True, если сервер принял вопрос: тогда поле можно очистить,
@@ -1446,7 +1456,7 @@ final class WaveModel {
     /// True, если сервер ответил (даже если ответ уже перекрыт более новым действием).
     /// `alone`: волны ещё нет и сервер не ответил, тогда песня доигрывает одна, без экрана ошибки.
     @discardableResult
-    private func perform(alone: Bool = false, _ request: (WaveClient) async throws -> WaveState) async -> Bool {
+    private func perform(alone: Bool = false, _ request: @MainActor (WaveClient) async throws -> WaveState) async -> Bool {
         guard let client else { return false }
         actionSeq += 1
         let ticket = Ticket(epoch: epoch, action: actionSeq, event: eventSeq, isAction: true)

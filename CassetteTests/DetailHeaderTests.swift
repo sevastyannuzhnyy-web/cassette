@@ -74,9 +74,13 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
     @Test("Album: the song on is from it")
     func albumSource() {
         let source = DetailPlaySource.album(id: "al")
-        #expect(source.isOn(current: song("1", album: "al"), queue: []))
-        #expect(!source.isOn(current: song("1", album: "other"), queue: []))
-        #expect(!source.isOn(current: song("1"), queue: []))
+        let own = song("1", album: "al"), other = song("2", album: "other")
+        #expect(source.isOn(current: own, queue: [own]))
+        #expect(source.isOn(current: own, queue: [own, own, other]))
+        #expect(!source.isOn(current: other, queue: [own, own, other]))
+        // A playlist passes by one of its songs.
+        #expect(!source.isOn(current: own, queue: [own, other, other]))
+        #expect(!source.isOn(current: song("1"), queue: [song("1")]))
     }
 
     @Test("Playlist: the whole list is in the queue, shuffled or with songs added")
@@ -105,11 +109,13 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
         let source = DetailPlaySource.album(id: "al")
         #expect(DetailPlayStatus.of(source, in: player) == .stopped)
         player.currentTrack = song("1", album: "al")
+        player.queue = [song("1", album: "al")]
         player.isPlaybackAvailable = true
         for (state, expected) in [(PlaybackState.playing, DetailPlayStatus.playing), (.paused, .paused), (.loading, .loading), (.idle, .stopped)] {
             player.playbackState = state
             #expect(DetailPlayStatus.of(source, in: player) == expected)
             #expect(DetailPlayStatus.of(.album(id: "other"), in: player) == .stopped)
+            #expect(DetailPlayStatus.of(source, in: player, isWave: true) == .stopped)
         }
         player.playbackState = .paused
         player.isPlaybackAvailable = false

@@ -17,7 +17,7 @@ struct LyricsTransportBar: View {
     let togglePlay: () -> Void
     let skip: () -> Void
     /// Возвращается, когда плеер уже на новом месте.
-    let seek: (TimeInterval) async -> Void
+    let seek: @MainActor (TimeInterval) async -> Void
 
     private var isEnabled: Bool { player.hasNowPlaying && player.isPlaybackAvailable }
 
@@ -47,16 +47,15 @@ struct LyricsTransportBar: View {
 
     private var playButton: some View {
         let isPlaying = player.playbackState == .playing
-        let isLoading = player.playbackState == .loading
         // Ждём звук: тот же индикатор, но тап ставит на паузу, как в большом плеере.
-        let isWaiting = isLoading || player.isBuffering
+        let isWaiting = player.playbackState == .loading || player.isBuffering
         return Button(action: togglePlay) {
             glyph(isPlaying ? "pause.fill" : "play.fill")
                 .opacity(isWaiting ? 0 : 1)
                 .overlay { if isWaiting { ProgressView().tint(WaveColors.label) } }
         }
         .buttonStyle(WaveRoundButtonStyle())
-        .disabled(!isEnabled || isLoading)
+        .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.35)
         .accessibilityLabel(Text(verbatim: isPlaying ? "Пауза" : "Слушать"))
         .accessibilityValue(Text(verbatim: isWaiting ? "Загружается" : ""))
@@ -83,7 +82,7 @@ struct LyricsTransportBar: View {
 private struct LyricsScrubRow: View {
     let player: PlayerState
     let isEnabled: Bool
-    let seek: (TimeInterval) async -> Void
+    let seek: @MainActor (TimeInterval) async -> Void
 
     @State private var scrubber = LyricsScrubber()
 
@@ -183,7 +182,7 @@ final class LyricsScrubber {
     }
 
     /// Место выбирали в другой песне: перемотки нет.
-    func release(in player: PlayerState, seek: (TimeInterval) async -> Void) async {
+    func release(in player: PlayerState, seek: @MainActor (TimeInterval) async -> Void) async {
         turn += 1
         let mine = turn
         guard let target = scrub, target.songId == player.currentTrack?.id else {

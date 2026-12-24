@@ -62,14 +62,13 @@ struct WavePicksFeed {
         isCurrent(pick) && container.playerState.playbackState == .playing
     }
 
-    /// Текущий на паузе: тап снимает с паузы, волна не перезапускается.
+    /// Тап по текущему ставит на паузу и снимает с неё, волна не перезапускается.
     func start(_ pick: WavePick) {
-        guard !isPlaying(pick) else { return }
-        let resumes = isCurrent(pick)
+        let isCurrent = isCurrent(pick)
         HapticFeedback.light.trigger()
         Task {
-            if resumes {
-                await container.playerService.resume()
+            if isCurrent {
+                await container.playerService.togglePlayPause()
             } else if model.picksFallback != nil {
                 await model.playFromDevice(pick)
             } else {
@@ -355,7 +354,7 @@ struct WavePickRow: View {
         // Подпись на самой кнопке: обёртка `accessibilityElement` давала второй элемент с другим текстом.
         .accessibilityLabel(Text(verbatim: [WavePicksText.clean(pick.track.title), pick.track.artist, pick.reason]
             .filter { !$0.isEmpty }.joined(separator: ", ")))
-        .accessibilityHint(Text(verbatim: isPlaying ? "Играет" : isCurrent ? "На паузе, включить"
+        .accessibilityHint(Text(verbatim: isPlaying ? "Играет, поставить на паузу" : isCurrent ? "На паузе, включить"
             : model.isAbsent ? "Включить" : "Включить, волна пойдёт от этого трека"))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         // Пункты трека, как в остальных списках; «Слушать» включает волну от него, как тап.

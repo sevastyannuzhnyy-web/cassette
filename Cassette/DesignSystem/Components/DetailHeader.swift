@@ -25,9 +25,10 @@ final class DetailHeaderScroll {
     /// Bottom of the nav bar from the top of the scroll view.
     @ObservationIgnored var barBottom: CGFloat = 0 { didSet { update() } }
     @ObservationIgnored var offset: CGFloat = 0 { didSet { update() } }
-    /// The list's height over the scroll view's, and what the bottom bars cover. Neither has `room` in
-    /// it: measured with it, the room would feed its own measure and the layout would never settle.
-    @ObservationIgnored var overflow: CGFloat = 0 { didSet { update() } }
+    /// The rows, the whole scroll view with what the bars cover, and the bottom bars alone. None has
+    /// `room` in it: measured with it, the room would feed its own measure and never settle.
+    @ObservationIgnored var contentHeight: CGFloat = 0 { didSet { update() } }
+    @ObservationIgnored var viewHeight: CGFloat = 0 { didSet { update() } }
     @ObservationIgnored var bottomInset: CGFloat = 0 { didSet { update() } }
     /// What `miniPlayerBottomMargin` adds under the rows.
     @ObservationIgnored var bottomMargin: CGFloat = 0 { didSet { update() } }
@@ -52,7 +53,8 @@ final class DetailHeaderScroll {
         guard !title.isNull else { return }
         let next = Self.isCollapsed(titleBottom: title.maxY, barBottom: barBottom, offset: offset, was: isCollapsed)
         if next != isCollapsed { isCollapsed = next }
-        let room = Self.room(title: title.minY...title.maxY, barBottom: barBottom, end: overflow + bottomInset + bottomMargin)
+        let end = contentHeight + bottomInset + bottomMargin - viewHeight
+        let room = Self.room(title: title.minY...title.maxY, barBottom: barBottom, end: end)
         if room != self.room { self.room = room }
     }
 }
@@ -74,9 +76,7 @@ extension View {
     func detailHeaderTracking(_ scroll: DetailHeaderScroll) -> some View {
         onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { _, offset in scroll.offset = offset }
             #if os(iOS)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height - $0.bounds.height } action: { _, overflow in
-                scroll.overflow = overflow
-            }
+            .onScrollGeometryChange(for: CGFloat.self, of: \.contentSize.height) { _, height in scroll.contentHeight = height }
             .safeAreaPadding(.bottom, scroll.room)
             #endif
     }
@@ -88,6 +88,9 @@ extension View {
         #if os(iOS)
         onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { scroll.barBottom = $0 }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { scroll.bottomInset = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: {
+                scroll.viewHeight = $0
+            }
             .overlay(alignment: .top) {
                 GeometryReader { proxy in
                     let bar = proxy.safeAreaInsets.top, height = bar + CassetteSpacing.m
@@ -123,6 +126,7 @@ private enum DetailHeaderMotion {
 
 /// Whose music the player is on. The queue does not remember where it came from, so this reads its songs.
 nonisolated enum DetailPlaySource: Equatable {
+    /// Most of the queue is the album: a playlist that passes by one of its songs is not.
     case album(id: String)
     /// The whole list is in the queue, in any order, with songs added around it.
     case playlist(songIds: [String])
@@ -132,7 +136,7 @@ nonisolated enum DetailPlaySource: Equatable {
     func isOn(current: DisplayableSong, queue: [DisplayableSong]) -> Bool {
         switch self {
         case .album(let id):
-            return current.albumId == id
+            return current.albumId == id && queue.count(where: { $0.albumId == id }) * 2 > queue.count
         case .playlist(let songIds):
             guard songIds.contains(current.id) else { return false }
             return Set(songIds).isSubset(of: queue.map(\.id))
@@ -151,9 +155,10 @@ nonisolated enum DetailPlayStatus: Equatable {
     case stopped
     case loading, playing, paused
 
+    /// `isWave`: the wave is on. It may play this very song, but «Слушать» here is about the album.
     @MainActor
-    static func of(_ source: DetailPlaySource, in player: PlayerState) -> DetailPlayStatus {
-        guard !player.isLiveStream, let current = player.currentTrack,
+    static func of(_ source: DetailPlaySource, in player: PlayerState, isWave: Bool = false) -> DetailPlayStatus {
+        guard !isWave, !player.isLiveStream, let current = player.currentTrack,
               source.isOn(current: current, queue: player.queue) else { return .stopped }
         switch player.playbackState {
         case .playing: return .playing
@@ -274,7 +279,7 @@ private struct DetailHeaderPlayButton: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let status = container.map { DetailPlayStatus.of(play.source, in: $0.playerState) } ?? .stopped
+        let status = container.map { DetailPlayStatus.of(play.source, in: $0.playerState, isWave: $0.waveModel.isPlayingWave) } ?? .stopped
         let isStarting = play.isStarting || status == .loading
         let isBlocked = status.isBlocked(startDisabled: play.isDisabled)
         // Waiting for sound: a spinner in the glyph's place; a tap still pauses.

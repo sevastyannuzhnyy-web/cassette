@@ -16,7 +16,7 @@ struct WrappedCurrentYearCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showStoryPlayer = false
 
-    private var palette: [Color] { WrappedYearPalette.colors(for: year) }
+    private var palette: [Color] { WrappedYearPalette.colors }
     private var isUnlocked: Bool { WrappedStoryAvailability.isStoryAvailable(forYear: year) }
 
     var body: some View {

@@ -217,6 +217,7 @@ final class WaveServerStub {
     private var log: [String] = []
     private var gates: [String: WaveGate] = [:]
     private var failure: WaveStubTransport.Reply?
+    private var failsOnce = false
     private var isOffline = false
     /// Песни, которых волна ещё не знает: /seed отвечает 400.
     var unknownSeeds: Set<String> = []
@@ -246,7 +247,8 @@ final class WaveServerStub {
         return gate
     }
     func setOffline(_ offline: Bool) { lock.withLock { isOffline = offline } }
-    func setFailure(_ reply: WaveStubTransport.Reply?) { lock.withLock { failure = reply } }
+    /// `once`: упал один запрос, следующий пройдёт.
+    func setFailure(_ reply: WaveStubTransport.Reply?, once: Bool = false) { lock.withLock { failure = reply; failsOnce = once } }
 
     func handle(_ request: URLRequest) async throws -> WaveStubTransport.Reply {
         let path = request.url!.lastPathComponent
@@ -254,7 +256,10 @@ final class WaveServerStub {
         let body = WaveAPIFixtures.bodyJSON(request)
         return try lock.withLock {
             if isOffline { throw URLError(.notConnectedToInternet) }
-            if let failure { return failure }
+            if let failure {
+                if failsOnce { self.failure = nil }
+                return failure
+            }
             switch path {
             case "map": return WaveAPIFixtures.ok(WaveAPIFixtures.map)
             case "picks":
@@ -396,6 +401,24 @@ struct WaveModelTests {
         #expect(!h.player.playCalls.joined().contains(queue[0]))
         #expect(h.server.events == ["started:\(queue[1])"])
         #expect(!h.player.upcomingIds.isEmpty && !h.player.upcomingIds.contains(queue[0]))
+    }
+
+    @Test("поворот на «Что включить?» включает волну, только если сервер его принял и за это время не включили другое",
+          arguments: ["принят", "отказ", "включили другое"])
+    func turnStartsTheWaveOnlyWhenAccepted(answer: String) async throws {
+        let h = makeHarness()
+        let container = try AppContainer(inMemory: true)
+        let actions = WaveWiring(container: container, model: h.model, toasts: nil, startsOnSteer: true).actions
+        let gate = h.server.gate("ask")
+        let turn = Task { await actions.ask("пободрее") }
+        await gate.arrived()
+        if answer == "отказ" { h.server.setFailure(.init(status: 500), once: true) }
+        if answer == "включили другое" { container.playerState.queue = [WaveAPIFixtures.track("album1").displayableSong] }
+        gate.open()
+
+        #expect(await turn.value == (answer != "отказ"))
+        // После отказа волна старого курса не включается, хотя сервер уже снова отвечает.
+        #expect(h.model.isPlayingWave == (answer == "принят"))
     }
 
     @Test("пока волна вставала в плеер, включили другую песню: волна не её, ошибки и тоста нет",
