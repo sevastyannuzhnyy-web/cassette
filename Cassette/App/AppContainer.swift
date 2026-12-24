@@ -187,22 +187,23 @@ final class AppContainer {
     /// Awaited by CassetteApp's `.task` before the UI appears, ensuring
     /// PlayerService→NowPlayingService and PlayerService→WidgetSyncService
     /// wiring is complete before any user interaction is possible.
-    func setup() async {
+    /// - Parameter outputs: The audio outputs the equalizer follows; a test passes its own.
+    func setup(outputs: AsyncStream<AudioOutput> = AudioOutput.updates()) async {
         await _player.setNowPlayingService(nowPlayingService)
         await nowPlayingService.setFavoritesService(favoritesService)
         await _player.setWidgetSyncService(widgetSyncService)
         await _player.setReplayGainService(replayGainService)
         await _player.crossfadeSettingsDidChange()
-        startEqualizer()
+        startEqualizer(outputs: outputs)
         await _player.setWaveAfterQueue { [weak waveModel] song in
             await waveModel?.continueAfterQueue(from: song) ?? .unavailable
         }
     }
 
     /// The equalizer follows the audio output and the settings screen for as long as the app runs.
-    private func startEqualizer() {
+    private func startEqualizer(outputs: AsyncStream<AudioOutput>) {
         Task { [equalizerSettings] in
-            for await output in AudioOutput.updates() { equalizerSettings.output = output }
+            for await output in outputs { equalizerSettings.output = output }
         }
         Task { [equalizerSettings, replayGainService] in
             for await config in equalizerSettings.changes { await replayGainService.apply(equalizer: config) }

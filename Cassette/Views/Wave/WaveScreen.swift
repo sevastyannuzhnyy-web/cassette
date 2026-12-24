@@ -263,7 +263,7 @@ private struct WaveWideLayout: View {
                               coverSize: cover, textWidth: column, compact: false, why: nil)
                     .frame(width: column)
                     .frame(maxHeight: .infinity)
-                steer
+                steer(narrow: width - column < Self.narrowSteer)
             }
             .padding(padding)
         }
@@ -278,11 +278,14 @@ private struct WaveWideLayout: View {
         }
     }
 
-    private var steer: some View {
+    /// iPad стоя: в такой колонке плашки по бокам карты закрывают точку курса, а подписи двух ползунков в ряд режутся.
+    private static let narrowSteer: CGFloat = 440
+
+    private func steer(narrow: Bool) -> some View {
         let suggesting = askFocused && askText.wrappedValue.isEmpty && data.canSteer && !data.isAsking
         let say = WaveSay.make(data, isDragging: isDragging, suggesting: suggesting)
         return VStack(spacing: 0) {
-            WaveMapView(data: data, actions: actions, metrics: .mac, accent: accent,
+            WaveMapView(data: data, actions: actions, metrics: narrow ? .side : .mac, accent: accent,
                         highlightTrackId: hoverRef, isDragging: $isDragging)
                 .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
@@ -302,7 +305,7 @@ private struct WaveWideLayout: View {
                          blocked: WaveCourseText.blocked(data), onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, CassetteSpacing.l)
             if let tune = data.tune {
-                WaveTuneControls(data: data, tune: tune, accent: accent, horizontal: true,
+                WaveTuneControls(data: data, tune: tune, accent: accent, horizontal: !narrow,
                                  isSteering: $isDragging, actions: actions)
                     .padding(.top, CassetteSpacing.l)
             }
@@ -351,6 +354,10 @@ struct WaveNowColumn: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
+                    #if os(iOS)
+                    // iPad стоя: высоты больше, чем нужно обложке, лишнее делится поровну над ней и под названием.
+                    Spacer(minLength: 0)
+                    #endif
                     WaveHeroCover(coverId: data.current?.coverId, size: coverSize,
                                   cornerRadius: WaveMetrics.macCoverRadius, dim: dim)
                         .frame(maxWidth: .infinity)

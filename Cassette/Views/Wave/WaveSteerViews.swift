@@ -175,17 +175,22 @@ struct WaveSayView: View {
                 .fixedSize()
                 Spacer(minLength: CassetteSpacing.s)
                 if say.showsReset, let course = say.course, !course.isEmpty {
-                    Text(verbatim: "Курс · \(course)")
-                        .font(.cassetteWaveLabel)
-                        .foregroundStyle(WaveColors.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: "Курс · \(course)")
+                        Text(verbatim: course)
+                    }
+                    .font(.cassetteWaveLabel)
+                    .foregroundStyle(WaveColors.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 }
                 if say.showsReset {
                     Button(action: actions.reset) {
                         Label { Text(verbatim: "Как обычно") } icon: { Image(systemName: "arrow.counterclockwise") }
                             .font(.cassetteWaveLabel)
                             .foregroundStyle(WaveColors.label)
+                            .lineLimit(1)
+                            .fixedSize()
                             .padding(.horizontal, 10)
                             .frame(height: WaveMetrics.chipHeight)
                             .contentShape(Capsule())

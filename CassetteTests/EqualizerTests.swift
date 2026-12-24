@@ -244,7 +244,8 @@ struct EqualizerNodeTests {
     @Test("правка в настройках доходит до узла приложения", .timeLimit(.minutes(1)))
     func settingsReachTheNode() async throws {
         let container = try AppContainer(inMemory: true)
-        await container.setup()
+        // Настоящий выход приходит когда успеет, и правка осталась бы у прежнего.
+        await container.setup(outputs: AsyncStream { $0.finish() })
         let settings = container.equalizerSettings
         let before = settings.current
         defer {

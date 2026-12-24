@@ -82,7 +82,7 @@ struct WavePicksSayLine: View {
         if say.opensWhole {
             Button { isShowingWhole = true } label: { text(say).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .popover(isPresented: $isShowingWhole, arrowEdge: .bottom) {
+                .popover(isPresented: $isShowingWhole, arrowEdge: .opensBelow) {
                     Text(verbatim: say.text)
                         .font(Self.font)
                         .fixedSize(horizontal: false, vertical: true)

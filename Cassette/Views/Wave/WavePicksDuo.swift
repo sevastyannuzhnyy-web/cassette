@@ -153,7 +153,7 @@ struct WavePicksDuo: View {
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityHint(Text(verbatim: feed.fallbackText(WaveDevicePicksText.steer) ?? "Ручки волны"))
-        .popover(isPresented: $isTuning, arrowEdge: .bottom) {
+        .popover(isPresented: $isTuning, arrowEdge: .opensBelow) {
             if let tune = data.tune {
                 WaveTuneControls(data: data, tune: tune, accent: WaveRoomPalette.neutral.accent,
                                  isSteering: $isDragging, actions: actions)
@@ -165,6 +165,15 @@ struct WavePicksDuo: View {
             }
         }
     }
+}
+
+extension Edge {
+    /// Поповер под кнопкой: Mac называет край кнопки, iPad край самого поповера.
+    #if os(macOS)
+    static let opensBelow = Edge.bottom
+    #else
+    static let opensBelow = Edge.top
+    #endif
 }
 
 extension WaveMapMetrics {
