@@ -109,7 +109,8 @@ struct WaveVibeShelf: View {
     var body: some View {
         let size = min(tile * scale, 150)
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: spacing) {
+            // Не Lazy: та берёт высоту первой карточки и режет вторую строку имени у соседней.
+            HStack(alignment: .top, spacing: spacing) {
                 ForEach(model.vibes) { vibe in
                     WaveVibeCard(vibe: vibe, size: size, isCurrent: model.isPlayingWave && model.currentVibeId == vibe.id,
                                  isPending: model.pendingVibeId == vibe.id) {

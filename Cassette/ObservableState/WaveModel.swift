@@ -1842,7 +1842,7 @@ extension WaveTrack {
     nonisolated init(song: DisplayableSong) {
         self.init(id: song.id, title: song.title, artist: song.artist ?? "", album: song.albumName ?? "",
                   albumId: song.albumId ?? "", coverArt: song.coverArtId ?? song.albumId ?? song.id, duration: Int(song.duration),
-                  x: 0, y: 0, energySource: .audiomuse, isNew: false, why: "")
+                  x: 0, y: 0, energySource: .audiomuse, isNew: false, why: "", artistId: song.artistId, songGenre: song.genre)
     }
 
     /// Трек волны как песня плеера; поля, которых нет в API, пустые.
@@ -1853,8 +1853,8 @@ extension WaveTrack {
             artist: artist,
             albumId: albumId,
             albumName: album,
-            artistId: nil,
-            genre: nil,
+            artistId: artistId,
+            genre: songGenre,
             duration: TimeInterval(duration),
             trackNumber: nil,
             isDownloaded: false,

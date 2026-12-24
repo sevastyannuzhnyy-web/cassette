@@ -613,6 +613,12 @@ struct WaveModelTests {
         #expect(song.albumName == "Album")
         #expect(song.coverArtId == "al-x")
         #expect(song.duration == 123)
+        #expect(song.artistId == nil && song.genre == nil)
+
+        var known = WaveAPIFixtures.track("x")
+        known.artistId = "ar1"
+        known.songGenre = "Rock"
+        #expect(known.displayableSong.artistId == "ar1" && known.displayableSong.genre == "Rock")
     }
 
     @Test("track change near the end is finished, earlier is skipped; tail follows the server")

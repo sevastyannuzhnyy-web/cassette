@@ -19,6 +19,7 @@ import SwiftUI
 private struct MiniPlayerBottomMargin: ViewModifier {
     @Environment(\.appContainer) private var container
     let bleedsToBottom: Bool
+    let header: DetailHeaderScroll?
 
     private var isMiniPlayerVisible: Bool {
         container?.playerState.currentTrack != nil || container?.playerState.isLiveStream == true
@@ -26,19 +27,21 @@ private struct MiniPlayerBottomMargin: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            if bleedsToBottom {
-                content
-                    .contentMargins(.bottom, isMiniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin : 0, for: .scrollContent)
-            } else {
-                // The system accessory already reserves scroll safe area; a margin would over-space.
-                content
-            }
+        if #available(iOS 26.0, *), !bleedsToBottom {
+            // The system accessory already reserves scroll safe area; a margin would over-space.
+            content
         } else {
             // iOS 18: the safeAreaInset host reserves no scroll space, so reserve it here for every view.
-            content
-                .contentMargins(.bottom, isMiniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin : 0, for: .scrollContent)
+            content.bottomScrollMargin(isMiniPlayerVisible ? CassetteSpacing.miniPlayerBottomMargin : 0, header: header)
         }
+    }
+}
+
+extension View {
+    /// The margin, and the same number told to the collapsing header: it counts where the list ends.
+    func bottomScrollMargin(_ margin: CGFloat, header: DetailHeaderScroll?) -> some View {
+        contentMargins(.bottom, margin, for: .scrollContent)
+            .onChange(of: margin, initial: true) { header?.bottomMargin = margin }
     }
 }
 #endif
@@ -49,10 +52,11 @@ extension View {
     /// - Parameter bleedsToBottom: pass `true` for edge-to-edge detail views whose content scrolls under
     ///   the mini player on iOS 26 too (e.g. album / playlist detail). Plain lists leave it `false` — they
     ///   only need the margin on iOS 18.
+    /// - Parameter header: the collapsing header of the same screen, if it has one.
     @ViewBuilder
-    func miniPlayerBottomMargin(bleedsToBottom: Bool = false) -> some View {
+    func miniPlayerBottomMargin(bleedsToBottom: Bool = false, header: DetailHeaderScroll? = nil) -> some View {
         #if os(iOS)
-        modifier(MiniPlayerBottomMargin(bleedsToBottom: bleedsToBottom))
+        modifier(MiniPlayerBottomMargin(bleedsToBottom: bleedsToBottom, header: header))
         #else
         self
         #endif

@@ -157,7 +157,7 @@ struct ArtistDetailView: View {
                         .cassetteHideTopScrollEdgeEffect()
                         .cassetteTopScrim(theme.isThemed)
                         .detailHeaderBackdrop(headerScroll, isCollapsed: isHeaderCollapsed, color: bodyColor)
-                        .miniPlayerBottomMargin()
+                        .miniPlayerBottomMargin(header: headerScroll)
                         .background(bodyColor.ignoresSafeArea())
                         .refreshable {
                             await vm.load()

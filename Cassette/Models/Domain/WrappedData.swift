@@ -121,13 +121,18 @@ nonisolated struct TopAlbumEntry: Sendable, Identifiable, Codable {
 
 nonisolated struct TopArtistEntry: Sendable, Identifiable, Codable {
     let rank: Int
+    /// Имя вместо id, если сервер id ни разу не прислал.
     let artistId: String
+    /// Песня исполнителя без id: её обложка вместо его портрета.
+    var songId: String? = nil
     let name: String
     let totalSecondsListened: TimeInterval
     let playCount: Int
     let uniqueTracks: Int
 
     var id: String { artistId }
+    var hasServerId: Bool { songId == nil }
+    var coverArtId: String { songId ?? artistId }
 }
 
 // MARK: - WrappedData

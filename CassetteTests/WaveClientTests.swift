@@ -180,7 +180,7 @@ struct WaveClientTests {
         let body = Data(#"""
         {"picks": [{"id": "p1", "title": "T", "artist": "A", "album": "B", "albumId": "al", "coverArt": null,
           "duration": 180, "x": 0.1, "y": 0.9, "energySource": "audiomuse", "isNew": false, "why": "",
-          "reason": "Любимое", "loved": true}], "energy": 0.5}
+          "artistId": "ar1", "songGenre": "Rock", "reason": "Любимое", "loved": true}], "energy": 0.5}
         """#.utf8)
         let transport = WaveStubTransport { _ in .init(status: 200, body: body) }
         let picks = try await makeClient(transport).picks(hour: 7)
@@ -193,6 +193,7 @@ struct WaveClientTests {
         #expect(picks.count == 1)
         #expect(picks[0].id == "p1")
         #expect(picks[0].track.y == 0.9)
+        #expect(picks[0].track.artistId == "ar1" && picks[0].track.songGenre == "Rock")
         #expect(picks[0].reason == "Любимое")
         #expect(picks[0].loved)
     }

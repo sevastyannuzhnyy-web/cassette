@@ -50,19 +50,21 @@ struct WrappedTopArtistsSection: View {
         let cardWidth: CGFloat = isFirst ? 240 : 200
         return Button {
             Task {
-                artistToNavigate = try? await container?.libraryService.artist(id: artist.artistId)
+                guard let library = container?.libraryService else { return }
+                let id = artist.hasServerId ? artist.artistId : try? await library.search(artist.name).artist?.first?.id
+                if let id { artistToNavigate = try? await library.artist(id: id) }
             }
         } label: {
             VStack(alignment: .leading, spacing: CassetteSpacing.xs) {
                 ZStack(alignment: .topLeading) {
                     CoverArtCard(
-                        id: artist.artistId,
+                        id: artist.coverArtId,
                         size: cardWidth,
                         tier: .hero,
                         cornerRadius: CassetteCornerRadius.large,
-                        initialImage: coverImages[artist.artistId]
+                        initialImage: coverImages[artist.coverArtId]
                     )
-                    dominantColors[artist.artistId, default: .clear]
+                    dominantColors[artist.coverArtId, default: .clear]
                         .opacity(0.15)
                         .frame(width: cardWidth, height: cardWidth)
                         .clipShape(RoundedRectangle(cornerRadius: CassetteCornerRadius.large, style: .continuous))
@@ -119,11 +121,11 @@ struct WrappedTopArtistsSection: View {
         var images: [String: PlatformImage] = [:]
         await withTaskGroup(of: (String, Color).self) { group in
             for artist in topArtists {
-                let artistId = artist.artistId
+                let coverArtId = artist.coverArtId
                 group.addTask { @MainActor [artworkImageCache, dominantColorExtractor] in
-                    let image = await artworkImageCache.load(coverArtId: artistId)
-                    let color = dominantColorExtractor.dominantColor(for: artistId, image: image)
-                    return (artistId, color)
+                    let image = await artworkImageCache.load(coverArtId: coverArtId)
+                    let color = dominantColorExtractor.dominantColor(for: coverArtId, image: image)
+                    return (coverArtId, color)
                 }
             }
             for await (id, color) in group {
@@ -131,8 +133,8 @@ struct WrappedTopArtistsSection: View {
             }
         }
         for artist in topArtists {
-            if let image = artworkImageCache.cached(for: artist.artistId) {
-                images[artist.artistId] = image
+            if let image = artworkImageCache.cached(for: artist.coverArtId) {
+                images[artist.coverArtId] = image
             }
         }
         dominantColors = colors

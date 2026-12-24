@@ -289,7 +289,7 @@ struct PlaylistDetailView: View {
         .environment(\.colorScheme, theme.colorScheme ?? colorScheme)
         .cassetteTopScrim(theme.isThemed)
         .detailHeaderBackdrop(headerScroll, isCollapsed: isHeaderCollapsed, color: bodyColor)
-        .miniPlayerBottomMargin(bleedsToBottom: true)
+        .miniPlayerBottomMargin(bleedsToBottom: true, header: headerScroll)
         .refreshable { await viewModel?.load() }
         .listSearch($searchText, prompt: "Найти в плейлисте")
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }

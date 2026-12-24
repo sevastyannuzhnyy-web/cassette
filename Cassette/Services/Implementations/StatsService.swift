@@ -220,12 +220,12 @@ actor StatsService {
 
         let totalSecondsListened = events.reduce(0.0) { $0 + effectiveDuration(for: $1) }
         let totalUniqueTracks = Set(events.map(\.trackId)).count
-        let totalUniqueArtists = Set(events.compactMap(\.artistId)).count
         let totalUniqueAlbums = Set(events.compactMap(\.albumId)).count
 
         let topTracks = buildTopTracks(from: events)
         let topAlbums = buildTopAlbums(from: events)
-        let topArtists = buildTopArtists(from: events)
+        let artists = artistGroups(from: events)
+        let topArtists = buildTopArtists(from: artists)
         let dominantGenre = buildDominantGenre(from: events)
         let streak = buildStreak(from: events, periodRange: periodRange, calendar: calendar)
         let (first, last) = buildFirstLast(from: events)
@@ -237,7 +237,7 @@ actor StatsService {
             totalSecondsListened: totalSecondsListened,
             totalTracksPlayed: events.count,
             totalUniqueTracks: totalUniqueTracks,
-            totalUniqueArtists: totalUniqueArtists,
+            totalUniqueArtists: artists.count,
             totalUniqueAlbums: totalUniqueAlbums,
             topTracks: topTracks,
             topAlbums: topAlbums,
@@ -313,20 +313,29 @@ actor StatsService {
         }
     }
 
-    private func buildTopArtists(from events: [PlaybackEvent]) -> [TopArtistEntry] {
-        var groups: [String: (duration: TimeInterval, count: Int, tracks: Set<String>, name: String)] = [:]
+    private typealias ArtistGroup = (duration: TimeInterval, count: Int, tracks: Set<String>, name: String, songId: String?)
+
+    /// Песни волны долго писались без id исполнителя: их добирает имя, и они сливаются с песнями, где id есть.
+    private func artistGroups(from events: [PlaybackEvent]) -> [String: ArtistGroup] {
+        let idByName = Dictionary(events.compactMap { e in e.artistId.map { (e.artistName, $0) } }, uniquingKeysWith: { first, _ in first })
+        var groups: [String: ArtistGroup] = [:]
         for e in events {
-            guard let artistId = e.artistId else { continue }
+            let serverId = e.artistId ?? idByName[e.artistName]
+            guard let key = serverId ?? (e.artistName.isEmpty ? nil : e.artistName) else { continue }
             let d = effectiveDuration(for: e)
-            if var g = groups[artistId] {
+            if var g = groups[key] {
                 g.duration += d
                 g.count += 1
                 g.tracks.insert(e.trackId)
-                groups[artistId] = g
+                groups[key] = g
             } else {
-                groups[artistId] = (d, 1, [e.trackId], e.artistName)
+                groups[key] = (d, 1, [e.trackId], e.artistName, serverId == nil ? e.trackId : nil)
             }
         }
+        return groups
+    }
+
+    private func buildTopArtists(from groups: [String: ArtistGroup]) -> [TopArtistEntry] {
         // Primary: totalSecondsListened; tiebreaker: playCount.
         let sorted = groups.sorted {
             if $0.value.duration != $1.value.duration { return $0.value.duration > $1.value.duration }
@@ -337,6 +346,7 @@ actor StatsService {
             TopArtistEntry(
                 rank: idx + 1,
                 artistId: pair.key,
+                songId: pair.value.songId,
                 name: pair.value.name,
                 totalSecondsListened: pair.value.duration,
                 playCount: pair.value.count,

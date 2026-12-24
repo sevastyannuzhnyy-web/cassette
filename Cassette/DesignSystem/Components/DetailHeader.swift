@@ -29,6 +29,8 @@ final class DetailHeaderScroll {
     /// it: measured with it, the room would feed its own measure and the layout would never settle.
     @ObservationIgnored var overflow: CGFloat = 0 { didSet { update() } }
     @ObservationIgnored var bottomInset: CGFloat = 0 { didSet { update() } }
+    /// What `miniPlayerBottomMargin` adds under the rows.
+    @ObservationIgnored var bottomMargin: CGFloat = 0 { didSet { update() } }
 
     /// How far the title comes back out before the bar lets go of it: a finger resting on the edge
     /// must not make the bar blink.
@@ -50,7 +52,7 @@ final class DetailHeaderScroll {
         guard !title.isNull else { return }
         let next = Self.isCollapsed(titleBottom: title.maxY, barBottom: barBottom, offset: offset, was: isCollapsed)
         if next != isCollapsed { isCollapsed = next }
-        let room = Self.room(title: title.minY...title.maxY, barBottom: barBottom, end: overflow + bottomInset)
+        let room = Self.room(title: title.minY...title.maxY, barBottom: barBottom, end: overflow + bottomInset + bottomMargin)
         if room != self.room { self.room = room }
     }
 }

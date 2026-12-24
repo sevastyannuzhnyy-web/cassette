@@ -572,10 +572,12 @@ struct QueueReorderDropDelegate: DropDelegate {
 #if os(macOS)
 extension ScrollViewProxy {
     /// The queue opens on what plays. Centred, not at the top: the list misjudges heights it has not
-    /// laid out yet, and a pinned header would cover the song.
+    /// laid out yet, and a pinned header would cover the song. For the same reason it scrolls again once
+    /// the rows around the song have real heights.
     func scrollToCurrent(after played: [PlayerState.PlayedSong]) {
         guard !played.isEmpty else { return }
         scrollTo("current", anchor: .center)
+        Task { @MainActor in scrollTo("current", anchor: .center) }
     }
 }
 #endif

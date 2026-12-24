@@ -250,7 +250,7 @@ struct AlbumDetailView: View {
         }
         .detailHeaderTracking(headerScroll)
         .refreshable { await viewModel?.load() }
-        .miniPlayerBottomMargin(bleedsToBottom: true)
+        .miniPlayerBottomMargin(bleedsToBottom: true, header: headerScroll)
         // Extend the scroll content under the transparent nav bar so the cover reaches the screen top.
         .ignoresSafeArea(.container, edges: .top)
         // No soft blur under the nav bar (the cover scrolls under it; the system effect would flicker).

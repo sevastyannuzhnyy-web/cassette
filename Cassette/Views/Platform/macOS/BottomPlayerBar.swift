@@ -373,6 +373,7 @@ struct BottomPlayerBar: View {
             .controlSize(.small)
             .tint(.secondary)
             .frame(minWidth: 80)
+            .accessibilityLabel("Volume")
 
             Image(systemName: "speaker.wave.3.fill")
                 .font(.system(size: 11))
@@ -395,11 +396,14 @@ struct BottomPlayerBar: View {
             // Swap between icons and volume slider; volume button stays anchored on the right.
             ZStack {
                 secondaryIconsGroup
+                    .frame(minWidth: 120, maxWidth: .infinity)
                     .opacity(showVolumeSlider ? 0 : 1)
                     .allowsHitTesting(!showVolumeSlider)
-                volumeSliderPanel
-                    .opacity(showVolumeSlider ? 1 : 0)
-                    .allowsHitTesting(showVolumeSlider)
+                    .accessibilityHidden(showVolumeSlider)
+                // Только пока открыт: прозрачный системный ползунок мака остаётся в дереве доступности поверх значков.
+                if showVolumeSlider {
+                    volumeSliderPanel.transition(.opacity)
+                }
             }
             .animation(.easeInOut(duration: 0.2), value: showVolumeSlider)
 

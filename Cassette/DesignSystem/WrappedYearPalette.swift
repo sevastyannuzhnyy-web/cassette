@@ -23,11 +23,11 @@ nonisolated enum WrappedYearPalette {
                 Color(red: 0.925, green: 0.251, blue: 0.478), // #EC407A hot pink
                 Color(red: 0.157, green: 0.208, blue: 0.576), // #283593 deep indigo
             ]
-        case 2: // 2026 — Cassette identity (Electric Violet rebrand)
+        case 2: // 2026 — киноварь Moozig, как у карточки «Поделиться»
             return [
-                Color(red: 0.424, green: 0.278, blue: 0.961), // #6C47F5 Electric Violet
-                Color(red: 0.247, green: 0.122, blue: 0.686), // #3F1FAF deep violet
-                Color(red: 0.624, green: 0.525, blue: 0.980), // #9F86FA violet v300
+                Color(red: 0.839, green: 0.227, blue: 0.047), // #D63A0C киноварь
+                Color(red: 0.478, green: 0.106, blue: 0.016), // #7A1B04 тёмная
+                Color(red: 0.886, green: 0.314, blue: 0.118), // #E2501E светлая
             ]
         case 3: // 2027 — oceanic
             return [
@@ -61,9 +61,9 @@ nonisolated enum WrappedYearPalette {
             ]
         default:
             return [
-                Color(red: 0.424, green: 0.278, blue: 0.961),
-                Color(red: 0.247, green: 0.122, blue: 0.686),
-                Color(red: 0.624, green: 0.525, blue: 0.980),
+                Color(red: 0.839, green: 0.227, blue: 0.047),
+                Color(red: 0.478, green: 0.106, blue: 0.016),
+                Color(red: 0.886, green: 0.314, blue: 0.118),
             ]
         }
     }

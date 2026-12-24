@@ -150,9 +150,9 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
         }
     }
 
-    @Test("A list too short to hide its title scrolls to the collapsed bar", arguments: [false, true])
-    func shortListReachesTheBar(isList: Bool) throws {
-        try show(rows: 9, isList: isList) { window, list, scroll in
+    @Test("A list too short to hide its title scrolls to the collapsed bar", arguments: [false, true], [0, 80] as [CGFloat])
+    func shortListReachesTheBar(isList: Bool, margin: CGFloat) throws {
+        try show(rows: margin == 0 ? 9 : 7, isList: isList, margin: margin) { window, list, scroll in
             var end: CGFloat { list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height }
             // A lazy stack knows its height only after its last rows were on screen.
             for _ in 0..<3 {
@@ -163,18 +163,18 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
             #expect(abs(end - (scroll.title.maxY - scroll.barBottom)) <= 1)
             #expect(scroll.isCollapsed)
         }
-        try show(rows: 2, isList: isList) { _, _, scroll in #expect(scroll.room == 0) }
+        try show(rows: 2, isList: isList, margin: margin) { _, _, scroll in #expect(scroll.room == 0) }
     }
 
     private func show(
-        rows: Int, isList: Bool = false, width: CGFloat = 402,
+        rows: Int, isList: Bool = false, margin: CGFloat = 0, width: CGFloat = 402,
         check: (UIWindow, UIScrollView, DetailHeaderScroll) throws -> Void
     ) throws {
         let scroll = DetailHeaderScroll()
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: width, height: 700)
-        window.rootViewController = UIHostingController(rootView: HeaderScreen(scroll: scroll, rows: rows, isList: isList))
+        window.rootViewController = UIHostingController(rootView: HeaderScreen(scroll: scroll, rows: rows, isList: isList, margin: margin))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         settle(window)
@@ -196,6 +196,7 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
         let scroll: DetailHeaderScroll
         let rows: Int
         let isList: Bool
+        let margin: CGFloat
 
         private var content: some View {
             Group {
@@ -220,6 +221,7 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
                     }
                 }
                 .detailHeaderTracking(scroll)
+                .bottomScrollMargin(margin, header: scroll)
                 .ignoresSafeArea(.container, edges: .top)
                 .detailHeaderBackdrop(scroll, isCollapsed: scroll.isCollapsed, color: .black)
                 .navigationBarTitleDisplayMode(.inline)

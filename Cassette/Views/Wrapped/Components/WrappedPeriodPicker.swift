@@ -42,7 +42,7 @@ struct WrappedPeriodPicker: View {
         case .year(let year):
             return "\(year)"
         case .month(_, let month):
-            return Calendar.current.shortMonthSymbols[month - 1]
+            return Calendar.current.shortStandaloneMonthSymbols[month - 1]
         }
     }
 }

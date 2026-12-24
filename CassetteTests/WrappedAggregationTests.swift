@@ -292,22 +292,25 @@ struct WrappedAggregationTests {
         #expect(data.topAlbums[0].albumId == "alb2")
     }
 
-    // p) Artists with nil artistId excluded from topArtists but count in total
-    @Test func nilArtistId_excludedFromTopArtists_countedInTotal() async throws {
+    // p) Без id исполнителя (старая история волны) песня идёт к исполнителю по имени
+    @Test func nilArtistId_fallsBackToTheName() async throws {
         let service = try makeService()
         let ts = utcDate(year: 2026, month: 3, day: 10)
         await service.recordPlayback(makeDTO(artistId: nil, timestamp: ts, durationListened: 400))
         await service.recordPlayback(makeDTO(trackId: "t2", artistId: "a2", artistName: "Artist 2",
             timestamp: Calendar.current.date(byAdding: .hour, value: 1, to: ts)!, durationListened: 100))
+        await service.recordPlayback(makeDTO(trackId: "t3", artistId: nil, artistName: "Artist 2",
+            timestamp: Calendar.current.date(byAdding: .hour, value: 2, to: ts)!, durationListened: 50))
 
         let data = await service.wrappedData(
             for: .month(year: 2026, month: 3), serverId: "srv", calendar: utcCalendar
         )
 
-        #expect(data.totalSecondsListened == 500)
-        #expect(data.totalUniqueArtists == 1)
-        #expect(data.topArtists.count == 1)
-        #expect(data.topArtists[0].artistId == "a2")
+        #expect(data.totalSecondsListened == 550)
+        #expect(data.totalUniqueArtists == 2)
+        #expect(data.topArtists.map(\.name) == ["Artist 1", "Artist 2"])
+        #expect(data.topArtists.map(\.hasServerId) == [false, true])
+        #expect(data.topArtists[1].artistId == "a2" && data.topArtists[1].uniqueTracks == 2)
     }
 
     // hasEventsInPeriod

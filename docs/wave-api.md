@@ -22,7 +22,8 @@
 Track    { id, title, artist, album, albumId, coverArt, duration, x, y,
            energySource: "audiomuse" | "yandex",
            isNew: bool,          // скачан для волны, не в библиотеке
-           why: string }         // 1-2 фразы, только правдивые факты из данных
+           why: string,          // 1-2 фразы, только правдивые факты из данных
+           artistId?, songGenre? }   // из тегов файла в Navidrome; нет в файле → ключа нет
 MapAlbum { albumId, coverArt, artist, album, x, y, trackCount }
 Course   { x, y, label }        // label: «как обычно», «энергичнее», «что-то злое для зала»…
 Step     { id, x, y, reaction: "played" | "liked" | "skipped" | "disliked" }   // y всегда число: у трека без

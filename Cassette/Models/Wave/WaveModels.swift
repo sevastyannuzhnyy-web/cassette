@@ -18,6 +18,9 @@ struct WaveTrack: Codable, Hashable, Identifiable, Sendable {
     let energySource: EnergySource
     let isNew: Bool
     let why: String
+    /// Нужны «Итогам» и переходу к исполнителю; старый сервер их не отдаёт.
+    var artistId: String? = nil
+    var songGenre: String? = nil
 }
 
 /// Трек подборки «Что включить?» (GET /picks): трек волны, короткая причина и любимое ли.
