@@ -1,5 +1,6 @@
 import Testing
 import SwiftUI
+import SwiftData
 @testable import Cassette
 
 /// Снимки экрана «Волна» на фикстурах для сверки с прототипом глазами: PNG в /tmp/cassette-wave-screen/.
@@ -58,7 +59,10 @@ struct WaveMapSnapshotTests {
 
     @discardableResult
     private func render<V: View>(_ view: V, size: CGSize, name: String) throws -> URL {
+        let downloads = DownloadService(serverService: MockServerService(), modelContainer: try ModelContainer.cassette(inMemory: true),
+                                        toastService: ToastService(), cacheSettings: CacheSettings())
         let view = view.environment(DominantColorExtractor())
+            .environment(ArtworkImageCache(downloadService: downloads, libraryService: CoverTestLibraryService()))
         #if os(macOS)
         let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
         renderer.scale = 2

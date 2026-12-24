@@ -45,7 +45,7 @@ struct WaveWiring {
         let model = model, player = container.playerService, toasts = toasts
         let startsOnSteer = startsOnSteer
         let kick: @MainActor @Sendable () async -> Void = { @MainActor in
-            if startsOnSteer, !model.isPlayingWave { await model.start() }
+            if startsOnSteer, !model.isPlayingWave { await model.start(afterTurn: true) }
         }
         return WaveActions(
             start: { Task { await model.start() } },

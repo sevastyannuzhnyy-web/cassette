@@ -386,10 +386,11 @@ final class WaveModel {
     // MARK: - Actions
 
     /// «Включить волну»: грузит карту и state, начинает играть queue[0] через PlayerService.
-    func start() async {
+    /// `afterTurn`: волну включил поворот курса. queue[0] осталась от прошлого курса, новый начинается со следующей.
+    func start(afterTurn: Bool = false) async {
         guard isAvailable, phase != .loading else { return }
         if phase == .ready, isPlayingWave { return }
-        await load(continuePlaying: false)
+        await load(continuePlaying: false, afterTurn: afterTurn)
     }
 
     /// Экран открыт до «Включить волну»: карта (сначала из кэша) и state, чтобы показать,
@@ -1316,7 +1317,7 @@ final class WaveModel {
     // MARK: - Loading
 
     /// `mayStartPlaying` false (автоповтор): волну, которая не играет, не включает, только state и карта.
-    private func load(continuePlaying: Bool, mayStartPlaying: Bool = true) async {
+    private func load(continuePlaying: Bool, mayStartPlaying: Bool = true, afterTurn: Bool = false) async {
         guard let client else { return }
         // «Не нравится» в окне «Вернуть», пока волна не играла: решение уходит до того, как волна заиграет.
         commitPendingDislike()
@@ -1340,7 +1341,9 @@ final class WaveModel {
                 await syncTail()
                 phase = .ready
             } else if mayStartPlaying {
-                try await playWave(fresh.queue.filter { !hiddenOrRepeatIds.contains($0.id) })
+                let queue = fresh.queue.filter { !hiddenOrRepeatIds.contains($0.id) }
+                let turned = queue.filter { $0.id != fresh.queue.first?.id }
+                try await playWave(afterTurn && !turned.isEmpty ? turned : queue)
                 phase = .ready
             } else {
                 // Включалась раньше в этой сессии — «Продолжить волну», иначе «Включить волну».

@@ -483,7 +483,7 @@ struct WaveTuneControls: View {
         layout {
             row(leading: "Только моё", trailing: "Незнакомое", label: "Моё или незнакомое",
                 spoken: Self.courseValue(x, in: range ?? 0...1), enabled: data.canSteer && range != nil,
-                value: Binding(get: { x }, set: slideCourse), in: range ?? 0...1) { editing in
+                value: Binding(get: { x }, set: slideCourse), in: range ?? 0...1, step: stepCourse) { editing in
                 isDraggingCourse = editing
                 isSteering = editing
                 if !editing, let draft = courseDraft {
@@ -496,7 +496,7 @@ struct WaveTuneControls: View {
                 value: Binding(get: { flow }, set: { value in
                     flowDraft = (value * 20).rounded() / 20   // шаг 5%: меньше лишних запросов
                     if !isDraggingFlow { commitFlow() }
-                }), in: 0...1) { editing in
+                }), in: 0...1, step: { actions.setTune(WaveTune(flow: ($0 * 20).rounded() / 20)) }) { editing in
                 isDraggingFlow = editing
                 if !editing { commitFlow() }
             }
@@ -507,7 +507,7 @@ struct WaveTuneControls: View {
 
     private func row(leading: String, trailing: String, label: String, spoken: String, enabled: Bool,
                      value: Binding<Double>, in range: ClosedRange<Double>,
-                     onEditing: @escaping (Bool) -> Void) -> some View {
+                     step: @escaping (Double) -> Void, onEditing: @escaping (Bool) -> Void) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: CassetteSpacing.s) {
                 Text(verbatim: leading)
@@ -523,8 +523,13 @@ struct WaveTuneControls: View {
             Slider(value: value, in: range) {
                 Text(verbatim: label)
             } onEditingChanged: { onEditing($0) }
+            .labelsHidden()   // мак рисует подпись рядом с ползунком и сжимает его
             .tint(accent)
-            .accessibilityValue(Text(verbatim: spoken))
+            // Шаг VoiceOver начинает тягу системного ползунка и не заканчивает: он применяет значение сразу.
+            .accessibilityRepresentation {
+                Slider(value: Binding(get: { value.wrappedValue }, set: step), in: range) { Text(verbatim: label) }
+                    .accessibilityValue(Text(verbatim: spoken))
+            }
         }
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
@@ -536,6 +541,11 @@ struct WaveTuneControls: View {
         guard isDraggingCourse else { return actions.setCourse(point) }
         courseDraft = point
         actions.setDraft(point)
+    }
+
+    private func stepCourse(to x: Double) {
+        guard let course = data.shownCourse, x != course.x else { return }
+        actions.setCourse(WavePoint(x: x, y: course.y))
     }
 
     private func commitFlow() {

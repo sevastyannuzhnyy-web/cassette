@@ -62,9 +62,9 @@ enum WaveAPIFixtures {
         )
     }
 
-    static func state(_ ids: [String], y: Double = 0.5, answer: String? = nil) -> WaveState {
+    static func state(_ ids: [String], x: Double = 0.55, y: Double = 0.5, answer: String? = nil) -> WaveState {
         WaveState(
-            course: WaveCourse(x: 0.55, y: y, label: "как обычно"),
+            course: WaveCourse(x: x, y: y, label: "как обычно"),
             isDefault: y == 0.5,
             queue: ids.map { track($0) },
             history: [],

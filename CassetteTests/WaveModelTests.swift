@@ -210,6 +210,7 @@ final class WaveServerStub {
     private let lock = NSLock()
     private let catalog = (1...40).map { "t\($0)" }
     private var head = 0
+    private var courseX = 0.55
     private var courseY = 0.5
     private var tune = WaveTune(flow: 0.3)
     private var answer: String?
@@ -280,8 +281,10 @@ final class WaveServerStub {
                 tailOverride = nil
                 vibe = WaveVibeRef(id: id, title: id == "metal" ? "Металл" : id)
             case "nudge": courseY += 0.15
-            case "course": courseY = Double(body["y"] ?? "") ?? courseY
-            case "reset": courseY = 0.5
+            case "course":
+                courseX = Double(body["x"] ?? "") ?? courseX
+                courseY = Double(body["y"] ?? "") ?? courseY
+            case "reset": (courseX, courseY) = (0.55, 0.5)
             case "tune":
                 tune = WaveTune(flow: Double(body["flow"] ?? "") ?? tune.flow)
             case "ask":
@@ -304,7 +307,7 @@ final class WaveServerStub {
                 return WaveAPIFixtures.ok(hiddenList)
             default: break
             }
-            let base = WaveAPIFixtures.state(ids, y: courseY, answer: answer)
+            let base = WaveAPIFixtures.state(ids, x: courseX, y: courseY, answer: answer)
             let queue = base.queue.map { t in
                 songs[t.id].map {
                     WaveTrack(id: t.id, title: $0.title, artist: $0.artist, album: t.album, albumId: t.albumId, coverArt: t.coverArt,
@@ -378,6 +381,21 @@ struct WaveModelTests {
         #expect(h.model.map == WaveAPIFixtures.map)
         #expect(h.model.current?.id == "t1")
         #expect(h.player.upcomingIds == Array(h.server.queueIds.dropFirst()))
+    }
+
+    @Test("курс повернули, пока волна не играла: она начинается с новой стороны, а не со старой песни")
+    func startAfterTurnSkipsTheOldSong() async {
+        let h = makeHarness()
+        await h.model.nudge(.right)
+        let queue = h.server.queueIds
+        await h.model.start(afterTurn: true)
+        await settle(h)
+
+        #expect(h.model.isPlayingWave)
+        #expect(h.player.state.currentTrack?.id == queue[1])
+        #expect(!h.player.playCalls.joined().contains(queue[0]))
+        #expect(h.server.events == ["started:\(queue[1])"])
+        #expect(!h.player.upcomingIds.isEmpty && !h.player.upcomingIds.contains(queue[0]))
     }
 
     @Test("пока волна вставала в плеер, включили другую песню: волна не её, ошибки и тоста нет",
