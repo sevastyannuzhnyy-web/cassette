@@ -207,7 +207,8 @@ private struct DetailHeaderTitle: View {
         .lineLimit(1)
         // The bar keeps its height.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // The bar centres a title at its ideal width: an ideal wider than any bar keeps a short name on the left.
+        .frame(minWidth: 0, idealWidth: 2000, maxWidth: .infinity, alignment: .leading)
         .opacity(isCollapsed ? 1 : 0)
         .offset(y: isCollapsed || reduceMotion ? 0 : 8)
         .animation(.easeInOut(duration: DetailHeaderMotion.title), value: isCollapsed)

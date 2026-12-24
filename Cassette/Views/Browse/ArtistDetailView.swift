@@ -726,7 +726,7 @@ struct ArtistDetailView: View {
         VStack(alignment: .leading, spacing: CassetteSpacing.s) {
             Text("Similar Artists")
                 .font(.cassetteSectionTitle)
-                .padding(.horizontal, CassetteSpacing.m)
+                .padding(.horizontal, CassetteSpacing.l)
 
             if vm.isLoadingSimilarArtists {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -739,7 +739,7 @@ struct ArtistDetailView: View {
                             .frame(width: 80)
                         }
                     }
-                    .padding(.horizontal, CassetteSpacing.m)
+                    .padding(.horizontal, CassetteSpacing.l)
                 }
                 .allowsHitTesting(false)
             } else {
@@ -767,7 +767,7 @@ struct ArtistDetailView: View {
                             .frame(width: 80)
                         }
                     }
-                    .padding(.horizontal, CassetteSpacing.m)
+                    .padding(.horizontal, CassetteSpacing.l)
                 }
             }
         }
