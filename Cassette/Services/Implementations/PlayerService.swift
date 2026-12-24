@@ -646,6 +646,7 @@ actor PlayerService: PlayerServiceProtocol {
         // The queue that ended is behind: play after a pause returns to the radio, not to the album.
         stoppedAtEndOfQueue = false
         waveWait = nil
+        await replayGainService?.resetGain()   // the level of the last song is not the station's
         // Same recovery as startPlayback(): a radio start can interrupt a muted
         // parking play — cancel the deferred pause and unmute before playing.
         restorePauseTask?.cancel()

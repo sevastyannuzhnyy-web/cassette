@@ -57,6 +57,7 @@ final class AppContainer {
     let replayGainService = ReplayGainService()
     let replayGainSettings = ReplayGainSettings()
     let crossfadeSettings = CrossfadeSettings()
+    let equalizerSettings = EqualizerSettings()
     let waveModel: WaveModel
 
     init(inMemory: Bool = false) throws {
@@ -192,8 +193,19 @@ final class AppContainer {
         await _player.setWidgetSyncService(widgetSyncService)
         await _player.setReplayGainService(replayGainService)
         await _player.crossfadeSettingsDidChange()
+        startEqualizer()
         await _player.setWaveAfterQueue { [weak waveModel] song in
             await waveModel?.continueAfterQueue(from: song) ?? .unavailable
+        }
+    }
+
+    /// The equalizer follows the audio output and the settings screen for as long as the app runs.
+    private func startEqualizer() {
+        Task { [equalizerSettings] in
+            for await output in AudioOutput.updates() { equalizerSettings.output = output }
+        }
+        Task { [equalizerSettings, replayGainService] in
+            for await config in equalizerSettings.changes { await replayGainService.apply(equalizer: config) }
         }
     }
 }

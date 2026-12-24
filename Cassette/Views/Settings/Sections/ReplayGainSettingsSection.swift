@@ -104,6 +104,10 @@ struct ReplayGainSettingsSection: View {
                     }
                 }
             }
+
+            if let equalizer = container?.equalizerSettings {
+                EqualizerSettingsRow(settings: equalizer)
+            }
         } header: {
             Text("Playback")
         }

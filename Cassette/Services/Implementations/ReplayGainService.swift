@@ -7,9 +7,12 @@ import AVFoundation
 import AudioStreaming
 import OSLog
 
+/// Owns the one EQ node every sound goes through: its overall gain carries ReplayGain, its bands the equalizer.
 actor ReplayGainService {
-    private let eqNode = AVAudioUnitEQ()
+    let eqNode = ReplayGainService.makeNode()
     private var isAttached = false
+    private var replayGain: Float = 0 { didSet { updateNode() } }
+    private var equalizer = EqualizerConfig.off { didSet { updateNode() } }
 
     func attach(to player: AudioPlayer) {
         guard !isAttached else { return }
@@ -19,7 +22,7 @@ actor ReplayGainService {
 
     /// Applies gain for the given track using a pre-captured settings snapshot.
     func apply(track: DisplayableSong, config: ReplayGainConfig) {
-        eqNode.globalGain = Self.computeGain(
+        replayGain = Self.computeGain(
             enabled: config.enabled,
             mode: config.mode,
             preAmp: config.preAmp,
@@ -36,15 +39,50 @@ actor ReplayGainService {
     /// Re-applies gain to the current track (nil track resets to 0 dB).
     func apply(currentTrack: DisplayableSong?, config: ReplayGainConfig) {
         guard let track = currentTrack else {
-            eqNode.globalGain = 0
+            replayGain = 0
             return
         }
         apply(track: track, config: config)
     }
 
-    /// Resets the EQ gain to 0 dB (no effect). Called when playback stops.
+    /// Resets the track gain to 0 dB; the equalizer stays. Called when playback stops.
     func resetGain() {
-        eqNode.globalGain = 0
+        replayGain = 0
+    }
+
+    func apply(equalizer config: EqualizerConfig) {
+        equalizer = config
+    }
+
+    private func updateNode() {
+        Self.configure(eqNode, equalizer: equalizer, replayGain: replayGain)
+    }
+
+    // MARK: - Node
+
+    /// The bands are never bypassed: the unit clicks when bypass flips on a playing node, in either direction,
+    /// while bands at 0 dB pass the signal through unchanged.
+    nonisolated static func makeNode() -> AVAudioUnitEQ {
+        let node = AVAudioUnitEQ(numberOfBands: EqualizerBands.frequencies.count)
+        for (band, frequency) in zip(node.bands, EqualizerBands.frequencies) {
+            band.filterType = .parametric
+            band.frequency = Float(frequency)
+            band.bandwidth = Float(EqualizerBands.bandwidth)
+            band.bypass = false
+        }
+        return node
+    }
+
+    /// Safe on a playing node: the unit glides to new gains by itself.
+    nonisolated static func configure(_ node: AVAudioUnitEQ, equalizer: EqualizerConfig, replayGain: Float) {
+        let gains = equalizer.isOn ? equalizer.gains : EqualizerBands.flat
+        node.globalGain = totalGain(replayGain: replayGain, equalizerGains: gains)
+        for (band, gain) in zip(node.bands, gains) { band.gain = Float(gain) }
+    }
+
+    /// The valid range of AVAudioUnitEQ.globalGain is −96…+24 dB.
+    nonisolated static func totalGain(replayGain: Float, equalizerGains: [Double]) -> Float {
+        (replayGain + Float(EqualizerBands.headroom(for: equalizerGains))).clamped(to: -96...24)
     }
 
     // MARK: - Gain computation (pure, static, testable)

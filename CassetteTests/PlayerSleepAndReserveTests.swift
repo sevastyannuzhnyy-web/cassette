@@ -289,6 +289,25 @@ struct PlayerSleepAndReserveTests {
         await rig.player.stop()
     }
 
+    @Test("радио не играет с громкостью прошлой песни")
+    func radioDropsTheTrackGain() async throws {
+        let rig = try makeRig(), gain = ReplayGainService()
+        await rig.player.setReplayGainService(gain)
+        await gain.apply(
+            track: DisplayableSong(
+                id: "a", title: "a", artist: nil, albumId: nil, albumName: nil, artistId: nil,
+                genre: nil, duration: 300, trackNumber: nil, isDownloaded: false, coverArtId: nil, audioFormat: nil,
+                replayGainTrackGain: -7, replayGainTrackPeak: nil, replayGainAlbumGain: nil, replayGainAlbumPeak: nil,
+                replayGainBaseGain: nil, replayGainFallbackGain: nil
+            ),
+            config: ReplayGainConfig(enabled: true, mode: .track, preAmp: 0, preventClipping: false)
+        )
+        #expect(await gain.level == -7)
+        try await rig.player.playRadio(try radio())
+        #expect(await gain.level == 0)
+        await rig.player.stop()
+    }
+
     #if os(iOS)
     @Test("срок вышел во время звонка: музыка после него не возвращается")
     func callAcrossTheTimer() async throws {
