@@ -4,6 +4,7 @@
 // See LICENSE file in the project root for full license information.
 
 #if os(macOS)
+import Combine
 import SwiftUI
 import SwiftData
 import SwiftSonic
@@ -15,7 +16,7 @@ struct RootViewMacOS: View {
     /// Открытое закреплённое: страница остаётся, даже если его открепили, пока она открыта.
     @State private var openedPin: PinRef?
     @State private var searchQuery: String = ""
-    @FocusState private var isSearchFocused: Bool
+    @State private var isSearchFocused = false
     @State private var isShowingFullPlayer = false
     /// Поверх подборки раздела «Волна» открыт полный экран волны.
     @State private var isShowingWave = false
@@ -103,10 +104,16 @@ struct RootViewMacOS: View {
         .preference(key: MainWindowMinHeightKey.self, value: contentMinHeight)
         // На экране волны внизу прогресс и поле ввода: тосты встают наверх, к полосе тулбара.
         .preference(key: ToastTopBandKey.self, value: isOnWave && !isShowingFullPlayer ? toolbarHeight : nil)
-        .toolbar { railToolbarSpacer }
+        .toolbar {
+            railToolbarSpacer
+            ToolbarItem(placement: .principal) { Spacer() }
+                .cassetteSharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarSearchField(text: typedQuery, isEditing: $isSearchFocused)
+                    .frame(width: 220)
+            }
+        }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        .searchable(text: $searchQuery, placement: .toolbar)
-        .searchFocused($isSearchFocused)
         .onChange(of: selection) { _, selection in
             if isShowingFullPlayer { withAnimation { isShowingFullPlayer = false } }
             if selection != .section(.wave) {
@@ -164,6 +171,17 @@ struct RootViewMacOS: View {
                 .accessibilityHidden(true)
         }
         .cassetteSharedBackgroundVisibility(.hidden)
+    }
+
+    // MARK: - Поиск
+
+    /// Набранное на вложенной странице открывает результаты поиска.
+    private var typedQuery: Binding<String> {
+        Binding { searchQuery } set: { query in
+            guard query != searchQuery else { return }
+            searchQuery = query
+            if !query.isEmpty { navigationPath = NavigationPath() }
+        }
     }
 
     // MARK: - Rail
@@ -248,9 +266,6 @@ struct RootViewMacOS: View {
             .onReceive(NotificationCenter.default.publisher(for: .cassetteSeekForward)) { _ in
                 Task { await seekRelative(Self.seekStep) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .cassetteFocusSearch)) { _ in
-                isSearchFocused = true
-            }
             .onReceive(NotificationCenter.default.publisher(for: .cassetteToggleShuffle)) { _ in
                 Task { await container?.playerService.toggleShuffle() }
             }
@@ -274,6 +289,13 @@ struct RootViewMacOS: View {
     /// Second half of the handlers: Xcode 26.3's type checker gives up on the full chain in one expression.
     private func navigationHandlers(_ content: some View) -> some View {
         content
+            .onReceive(NotificationCenter.default.publisher(for: .cassetteFocusSearch)) { _ in
+                guard isShowingFullPlayer else { return }
+                // Под полным плеером тулбара нет: фокус просим ещё раз, когда он вернётся.
+                withAnimation { isShowingFullPlayer = false } completion: {
+                    NotificationCenter.default.post(name: .cassetteFocusSearch, object: nil)
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .cassetteSelectAlbums)) { _ in
                 selection = .section(.albums)
             }
@@ -473,6 +495,76 @@ private struct FreshReleasesSidebarView: View {
 }
 
 // MARK: - Window configurator
+
+/// Поле AppKit, а не `.searchable`: снаружи `NavigationStack` macOS 26.5 его не создаёт, внутри
+/// оно было бы у каждой вложенной страницы своё, а `TextField` в тулбаре не слушается `FocusState`.
+private struct ToolbarSearchField: NSViewRepresentable {
+    @Binding var text: String
+    @Binding var isEditing: Bool
+
+    func makeNSView(context: Context) -> Field {
+        let field = Field()
+        field.placeholderString = String(localized: "Search")
+        field.delegate = context.coordinator
+        // Крестик поля шлёт только действие, без controlTextDidChange.
+        field.target = context.coordinator
+        field.action = #selector(Coordinator.textChanged)
+        return field
+    }
+
+    func updateNSView(_ field: Field, context: Context) {
+        context.coordinator.parent = self
+        field.onFocus = { isEditing = true }
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    final class Field: NSSearchField {
+        var onFocus: () -> Void = {}
+        private var focusRequest: AnyCancellable?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            focusRequest = NotificationCenter.default.publisher(for: .cassetteFocusSearch)
+                .sink { [weak self] _ in self?.selectText(nil) }
+        }
+
+        override func becomeFirstResponder() -> Bool {
+            let accepted = super.becomeFirstResponder()
+            if accepted { onFocus() }
+            return accepted
+        }
+    }
+
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        var parent: ToolbarSearchField
+
+        init(parent: ToolbarSearchField) { self.parent = parent }
+
+        @objc func textChanged(_ field: NSSearchField) {
+            if parent.text != field.stringValue { parent.text = field.stringValue }
+        }
+
+        func controlTextDidChange(_ note: Notification) {
+            if let field = note.object as? NSSearchField { textChanged(field) }
+        }
+
+        func controlTextDidEndEditing(_ note: Notification) { parent.isEditing = false }
+
+        /// Esc: сначала стирает набранное, потом отпускает поле.
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard selector == #selector(NSResponder.cancelOperation) else { return false }
+            if control.stringValue.isEmpty {
+                control.window?.makeFirstResponder(nil)
+            } else {
+                control.stringValue = ""
+                parent.text = ""
+            }
+            return true
+        }
+    }
+}
 
 private struct MainWindowConfigurator: NSViewRepresentable {
     let isFullPlayerVisible: Bool

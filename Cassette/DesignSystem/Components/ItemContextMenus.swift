@@ -209,6 +209,7 @@ struct CollectionContextMenuModifier: ViewModifier {
     let favoriteType: FavoriteType?
     let onEdit: (() -> Void)?
     let onDelete: (() -> Void)?
+    let isListRow: Bool
 
     @Environment(\.appContainer) private var container
 
@@ -227,7 +228,7 @@ struct CollectionContextMenuModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .cassettePinDraggable(pinRef)
+            .cassettePinDraggable(pinRef, isListRow: isListRow)
             .contextMenu {
                 if !songs.isEmpty {
                     Button {
@@ -558,10 +559,20 @@ struct PinDragPreview: View {
 extension View {
     /// Обложку альбома или плейлиста можно утащить в рейку. На iOS ничего не делает:
     /// там закрепляют меню, а тяга спорила бы с долгим нажатием.
+    /// - Parameter isListRow: в `List` на macOS `draggable` съедает щелчок по `NavigationLink`,
+    ///   строку тянет сам список через `itemProvider`.
     @ViewBuilder
-    func cassettePinDraggable(_ ref: PinRef) -> some View {
+    func cassettePinDraggable(_ ref: PinRef, isListRow: Bool = false) -> some View {
         #if os(macOS)
-        draggable(ref) { PinDragPreview(ref: ref) }
+        if isListRow {
+            itemProvider {
+                let provider = NSItemProvider()
+                provider.register(ref)
+                return provider
+            }
+        } else {
+            draggable(ref) { PinDragPreview(ref: ref) }
+        }
         #else
         self
         #endif
@@ -581,7 +592,8 @@ extension View {
         songs: [DisplayableSong] = [],
         favoriteType: FavoriteType? = nil,
         onEdit: (() -> Void)? = nil,
-        onDelete: (() -> Void)? = nil
+        onDelete: (() -> Void)? = nil,
+        isListRow: Bool = false
     ) -> some View {
         modifier(CollectionContextMenuModifier(
             itemType: itemType,
@@ -593,7 +605,8 @@ extension View {
             songs: songs,
             favoriteType: favoriteType,
             onEdit: onEdit,
-            onDelete: onDelete
+            onDelete: onDelete,
+            isListRow: isListRow
         ))
     }
 

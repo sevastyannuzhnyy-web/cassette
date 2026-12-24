@@ -47,7 +47,8 @@ struct AlbumRow: View {
             displaySubtitle: artist ?? "",
             coverArtId: coverArtId,
             coverImage: coverImage,
-            favoriteType: .album
+            favoriteType: .album,
+            isListRow: true
         )
     }
 

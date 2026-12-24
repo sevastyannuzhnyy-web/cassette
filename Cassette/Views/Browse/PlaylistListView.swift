@@ -298,7 +298,8 @@ struct OnlinePlaylistRow: View {
             displaySubtitle: String(localized: "Playlist"),
             coverArtId: playlist.coverArt,
             coverImage: coverImage,
-            onDelete: { showDeleteConfirm = true }
+            onDelete: { showDeleteConfirm = true },
+            isListRow: true
         )
         .deletePlaylistConfirmation(
             playlistName: playlist.name,
@@ -430,7 +431,8 @@ private struct OfflinePlaylistRow: View {
             displayName: playlist.name,
             displaySubtitle: String(localized: "Playlist"),
             coverArtId: playlist.coverArtId,
-            coverImage: coverImage
+            coverImage: coverImage,
+            isListRow: true
         )
     }
 }
