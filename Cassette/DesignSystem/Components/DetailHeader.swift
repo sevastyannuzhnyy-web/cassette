@@ -227,16 +227,16 @@ private struct DetailHeaderSlot<Resting: View>: View {
 
     var body: some View {
         ZStack {
-            resting
-                .opacity(isCollapsed ? 0 : 1)
-                .allowsHitTesting(!isCollapsed)
-                .accessibilityHidden(isCollapsed)
-            DetailHeaderPlayButton(theme: theme, play: play)
-                .scaleEffect(isCollapsed || reduceMotion ? 1 : 0.7)
-                .opacity(isCollapsed ? 1 : 0)
-                .allowsHitTesting(isCollapsed)
-                .accessibilityHidden(!isCollapsed)
+            // In or out of the tree, not faded: a bar item keeps a view hidden from accessibility reachable.
+            if isCollapsed {
+                DetailHeaderPlayButton(theme: theme, play: play)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.7).combined(with: .opacity))
+            } else {
+                resting
+                    .transition(.opacity)
+            }
         }
+        .frame(minWidth: 44, minHeight: 44)
         .animation(.easeInOut(duration: DetailHeaderMotion.button), value: isCollapsed)
     }
 }

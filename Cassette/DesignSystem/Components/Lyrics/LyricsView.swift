@@ -240,7 +240,7 @@ struct LyricsView: View {
             .accessibilityLabel(Text(verbatim: "Прокрутка за песней"))
             .accessibilityValue(Text(verbatim: viewModel.autoScrollEnabled ? "Включена" : "Выключена"))
         }
-        .padding(.horizontal, 32)
+        .padding(.horizontal, CassetteSpacing.l)
         .padding(.vertical, 12)
     }
 

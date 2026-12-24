@@ -80,7 +80,6 @@ struct WaveMapView: View {
         GeometryReader { geo in
             content(size: geo.size)
         }
-        .clipShape(RoundedRectangle(cornerRadius: metrics.corner))
         .background(Color.black.opacity(0.26), in: RoundedRectangle(cornerRadius: metrics.corner))
         .overlay(RoundedRectangle(cornerRadius: metrics.corner).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
         .onChange(of: data.upNext.prefix(3).map(\.id)) { _, _ in
@@ -203,16 +202,20 @@ struct WaveMapView: View {
         let s = scene(size: size)
         let offline = data.failure != nil || data.isLoading
         ZStack(alignment: .topLeading) {
-            axes(s)
-            if let c = s.course {
-                Circle()
-                    .fill(Color.white.opacity(0.05))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.11), lineWidth: 1))
-                    .frame(width: metrics.zoneRadius * 2, height: metrics.zoneRadius * 2)
-                    .position(c)
-                    .opacity(offline ? 0.3 : 1)
+            // Поле обрезает подложку, а обложки нет: у края видны их обводка и значки.
+            ZStack(alignment: .topLeading) {
+                axes(s)
+                if let c = s.course {
+                    Circle()
+                        .fill(Color.white.opacity(0.05))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.11), lineWidth: 1))
+                        .frame(width: metrics.zoneRadius * 2, height: metrics.zoneRadius * 2)
+                        .position(c)
+                        .opacity(offline ? 0.3 : 1)
+                }
+                lines(s).opacity(offline ? 0.3 : 1)
             }
-            lines(s).opacity(offline ? 0.3 : 1)
+            .clipShape(RoundedRectangle(cornerRadius: metrics.corner))
             tiles(s, offline: offline)
             dragGhost(s)
             nowMark(s, offline: offline)
