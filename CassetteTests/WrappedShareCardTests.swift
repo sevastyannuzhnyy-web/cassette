@@ -115,9 +115,9 @@ struct WrappedShareCardTests {
     }
 
     @Test func coverBelongsToTheArtistOnTheCard() {
-        #expect(WrappedShareCardView.coverAlbumId(data(hours: 1, artist: "Кино", albums: ["Yes", "Кино"])) == "al-Кино")
-        #expect(WrappedShareCardView.coverAlbumId(data(hours: 1, artist: "Кино", albums: ["Yes"])) == "al-Yes")
-        #expect(WrappedShareCardView.coverAlbumId(data(hours: 1, artist: "Кино")) == nil)
+        #expect(WrappedShareCardView.coverArtId(data(hours: 1, artist: "Кино", albums: ["Yes", "Кино"])) == "al-Кино")
+        #expect(WrappedShareCardView.coverArtId(data(hours: 1, artist: "Кино", albums: ["Yes"])) != "al-Yes")
+        #expect(WrappedShareCardView.coverArtId(data(hours: 1, artist: nil, albums: ["Yes"])) == "al-Yes")
     }
 
     /// The closure is the player's own: a stub that ignores the card does not see a broken one.

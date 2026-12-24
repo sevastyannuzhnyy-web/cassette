@@ -1334,6 +1334,7 @@ final class WaveModel {
         phase = .loading
         epoch += 1
         let loadEpoch = epoch
+        let head = player?.state.queue.first?.id
 
         if map == nil { map = await client.cachedMap() }
         let mapTask = Task { try await client.map() }
@@ -1351,6 +1352,9 @@ final class WaveModel {
                 await syncTail()
                 phase = .ready
             } else if mayStartPlaying {
+                // Пока ждали сервер, включили альбом: он и играет. Очередь, поднятая с прошлого запуска, стоит на паузе.
+                if !isPlayingWave, let ps = player?.state, ps.queue.first?.id != head,
+                   ps.playbackState == .playing || ps.playbackState == .loading { throw CancellationError() }
                 let queue = fresh.queue.filter { !hiddenOrRepeatIds.contains($0.id) }
                 let turned = queue.filter { $0.id != fresh.queue.first?.id }
                 try await playWave(afterTurn && !turned.isEmpty ? turned : queue)

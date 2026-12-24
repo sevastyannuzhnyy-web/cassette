@@ -91,7 +91,7 @@ struct WrappedStoryPlayerView: View {
         wrappedData = data
         let covers = container.artworkImageCache
         shareCard = WrappedShareCardModel(year: year, data: data, loadCover: {
-            guard let id = WrappedShareCardView.coverAlbumId(data) else { return nil }
+            guard let id = WrappedShareCardView.coverArtId(data) else { return nil }
             return await covers.loadOrLocal(coverArtId: id, tier: .hero)
         }, render: { await WrappedShareCardRenderer.png($0) })
     }

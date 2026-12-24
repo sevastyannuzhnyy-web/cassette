@@ -421,6 +421,23 @@ struct WaveModelTests {
         #expect(h.model.isPlayingWave == (answer == "принят"))
     }
 
+    @Test("пока сервер отвечал на «Включить волну», включили альбом: он играет дальше; поднятая с запуска очередь не мешает",
+          arguments: [PlaybackState.playing, .paused])
+    func albumStartedWhileStateLoads(playback: PlaybackState) async throws {
+        let h = makeHarness()
+        let gate = h.server.gate("state")
+        let start = Task { await h.model.start() }
+        await gate.arrived()
+        h.player.state.queue = [WaveAPIFixtures.track("album1").displayableSong]
+        h.player.state.playbackState = playback
+        gate.open()
+        await start.value
+
+        #expect(h.model.isPlayingWave == (playback == .paused))
+        #expect(h.player.playCalls.isEmpty == (playback == .playing))
+        #expect(h.toast.current == nil)
+    }
+
     @Test("пока волна вставала в плеер, включили другую песню: волна не её, ошибки и тоста нет",
           arguments: ["start", "pick", "vibe"], [false, true])
     func overtakenStartIsNotWave(entry: String, wasPlaying: Bool) async throws {

@@ -62,9 +62,10 @@ struct WavePicksFeed {
         isCurrent(pick) && container.playerState.playbackState == .playing
     }
 
-    /// Тап по текущему ставит на паузу и снимает с неё, волна не перезапускается.
-    func start(_ pick: WavePick) {
+    /// Тап по текущему ставит на паузу и снимает с неё, волна не перезапускается. «Слушать» в меню паузу не ставит.
+    func start(_ pick: WavePick, mayPause: Bool = true) {
         let isCurrent = isCurrent(pick)
+        if !mayPause, isPlaying(pick) { return }
         HapticFeedback.light.trigger()
         Task {
             if isCurrent {
@@ -361,7 +362,7 @@ struct WavePickRow: View {
         .contextMenu {
             SongMenuItems(song: pick.track.displayableSong,
                           isFavorite: feed.container.favoritesService.isFavorite(itemType: .song, itemId: pick.id),
-                          onPlay: { feed.start(pick) }, onAddToPlaylist: { feed.songToAddToPlaylist = $0 })
+                          onPlay: { feed.start(pick, mayPause: false) }, onAddToPlaylist: { feed.songToAddToPlaylist = $0 })
             // Подборка из телефона без сервера: скрытие некуда отправить.
             if model.picksFallback == nil, model.canHide(pick.id) {
                 Section {
