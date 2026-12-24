@@ -53,10 +53,12 @@ struct MainTabView: View {
     }
 
     #if os(iOS)
-    /// iPhone: плеер в виде волны для любого источника; радио и iPad — прежний FullPlayerView.
+    /// iPhone: плеер в виде волны для любого источника; радио — прежний FullPlayerView.
     @ViewBuilder
     private var fullPlayer: some View {
-        if !Self.usesSidebarLayout, container?.playerState.isLiveStream != true {
+        if Self.usesSidebarLayout {
+            PadPlayerView()
+        } else if container?.playerState.isLiveStream != true {
             PhonePlayerView()
         } else {
             FullPlayerView()
@@ -126,19 +128,15 @@ struct MainTabView: View {
     @ViewBuilder
     private var waveTab: some View {
         #if os(iOS)
-        if Self.usesSidebarLayout {
-            WaveScreen()
-        } else {
-            // iPhone: «Что включить?», тап по треку включает волну от него; плеер в мини-плеере.
-            NavigationStack(path: $wavePath) {
-                WavePicksScreen()
-                    .navigationDestination(for: HomeDestination.self) { destination in
-                        HomeDestinationView(destination: destination)
-                    }
-            }
+        // «Что включить?», тап по треку включает волну от него; сама волна в полном плеере.
+        NavigationStack(path: $wavePath) {
+            WavePicksScreen()
+                .navigationDestination(for: HomeDestination.self) { destination in
+                    HomeDestinationView(destination: destination)
+                }
         }
         #else
-        WaveScreen()
+        WavePicksScreen()
         #endif
     }
 
@@ -280,7 +278,7 @@ struct MainTabView: View {
 
     private var waveHasStack: Bool {
         #if os(iOS)
-        !Self.usesSidebarLayout
+        true
         #else
         false
         #endif
@@ -303,7 +301,7 @@ struct MainTabView: View {
         }
     }
 
-    /// Вкладка, в чей стек ложится экран из плеера: текущая; без своего стека (Волна на iPad и маке,
+    /// Вкладка, в чей стек ложится экран из плеера: текущая; без своего стека (Волна на маке,
     /// медиатека iPad) на Главную.
     static func linkTab(from selected: AppTab, waveHasStack: Bool) -> AppTab {
         switch selected {

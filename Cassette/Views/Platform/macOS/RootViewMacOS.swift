@@ -17,6 +17,8 @@ struct RootViewMacOS: View {
     @State private var searchQuery: String = ""
     @FocusState private var isSearchFocused: Bool
     @State private var isShowingFullPlayer = false
+    /// Поверх подборки раздела «Волна» открыт полный экран волны.
+    @State private var isShowingWave = false
     @State private var navigationPath = NavigationPath()
     @State private var rail = RailModel()
     /// Высота полосы тулбара: кнопка раскрытия рейки встаёт не выше неё, там клики забирает окно.
@@ -31,9 +33,12 @@ struct RootViewMacOS: View {
         CassetteRailLayout.windowInset + rail.width + CassetteRailLayout.contentGap
     }
 
-    /// На Волне своя сцена и свои кнопки: полосы плеера там нет. Без волны на сервере нет и сцены.
+    /// Без волны на сервере нет и её экрана.
+    private var isWaveOpen: Bool { isShowingWave && container?.waveModel.isAbsent != true }
+
+    /// На полном экране волны своя сцена и свои кнопки: полосы плеера там нет.
     private var isOnWave: Bool {
-        searchQuery.isEmpty && selection == .section(.wave) && container?.waveModel.isAbsent != true
+        searchQuery.isEmpty && selection == .section(.wave) && isWaveOpen && navigationPath.isEmpty
     }
 
     private var railToggleTop: CGFloat {
@@ -86,14 +91,15 @@ struct RootViewMacOS: View {
         .frame(minWidth: 1100, minHeight: contentMinHeight)
         // Минимум окна SwiftUI берёт с корня сцены, а не отсюда: корень ставит его по этому значению.
         .preference(key: MainWindowMinHeightKey.self, value: contentMinHeight)
-        // На Волне внизу прогресс и поле ввода: тосты встают наверх, к полосе тулбара.
+        // На экране волны внизу прогресс и поле ввода: тосты встают наверх, к полосе тулбара.
         .preference(key: ToastTopBandKey.self, value: isOnWave && !isShowingFullPlayer ? toolbarHeight : nil)
         .toolbar { railToolbarSpacer }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .searchable(text: $searchQuery, placement: .toolbar)
         .searchFocused($isSearchFocused)
-        .onChange(of: selection) { _, _ in
+        .onChange(of: selection) { _, selection in
             if isShowingFullPlayer { withAnimation { isShowingFullPlayer = false } }
+            if selection != .section(.wave) { isShowingWave = false }
         }
     }
 
@@ -156,14 +162,17 @@ struct RootViewMacOS: View {
         }
         searchQuery = ""
         navigationPath = NavigationPath()
+        withAnimation { isShowingWave = false }
         selection = destination
     }
 
-    /// Клик по полосе плеера: играет Волна — к ней, иначе полный плеер.
+    /// Клик по полосе плеера: играет Волна — её полный экран, иначе полный плеер.
     private func openNowPlaying() {
-        if container?.waveModel.isPlayingWave == true {
+        switch WaveCapsuleTarget(container) {
+        case .wave:
             select(.section(.wave))
-        } else {
+            withAnimation { isShowingWave = true }
+        case .player:
             withAnimation { isShowingFullPlayer = true }
         }
     }
@@ -369,7 +378,10 @@ struct RootViewMacOS: View {
     @ViewBuilder
     private func sectionView(for section: SidebarSection) -> some View {
         switch section {
-        case .wave:          WaveScreen()
+        case .wave:
+            WaveHome(isShowingWave: isWaveOpen, takesEscape: !isSearchFocused && !isShowingFullPlayer) {
+                withAnimation { isShowingWave = false }
+            }
         case .home:          HomeView()
         case .radio:         RadioListView()
         case .freshReleases: FreshReleasesSidebarView()

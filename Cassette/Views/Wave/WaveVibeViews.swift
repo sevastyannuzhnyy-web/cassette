@@ -1,6 +1,5 @@
 import SwiftUI
 
-#if os(iOS)
 /// Обложки вайба 2×2: его настоящая музыка вместо цветной плашки. Меньше четырёх — повторяются по кругу.
 struct WaveVibeMosaic: View {
     let covers: [String]
@@ -45,6 +44,14 @@ struct WaveVibeCard: View {
     var horizontal = false
     let action: () -> Void
 
+    #if os(macOS)
+    private static let titleFont = Font.system(size: 15, weight: .semibold)
+    private static let artistsFont = Font.system(size: 12)
+    #else
+    private static let titleFont = Font.subheadline.weight(.semibold)
+    private static let artistsFont = Font.caption
+    #endif
+
     var body: some View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         Button(action: action) {
@@ -64,7 +71,7 @@ struct WaveVibeCard: View {
                     }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: vibe.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(Self.titleFont)
                         .foregroundStyle(isCurrent ? CassetteColors.accent : .primary)
                         .lineLimit(2)
                     // Столько исполнителей, сколько влезает целиком: обрезанное имя ни о чём не говорит.
@@ -74,7 +81,7 @@ struct WaveVibeCard: View {
                         }
                         Text(verbatim: vibe.artists.first ?? "").fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.caption)
+                    .font(Self.artistsFont)
                     .foregroundStyle(.secondary)
                 }
                 // Ширина точная, не maxWidth: полка в горизонтальном ScrollView берёт высоту по идеальному
@@ -94,12 +101,15 @@ struct WaveVibeCard: View {
 /// Полка карточек вайбов поперёк «Что включить?», тап = волна сразу в вайбе.
 struct WaveVibeShelf: View {
     let model: WaveModel
-    @ScaledMetric(relativeTo: .body) private var scaledSize: CGFloat = 104
+    var tile: CGFloat = 104
+    var spacing: CGFloat = 12
+    var margin: CGFloat = 16
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
-        let size = min(scaledSize, 150)
+        let size = min(tile * scale, 150)
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: 12) {
+            LazyHStack(alignment: .top, spacing: spacing) {
                 ForEach(model.vibes) { vibe in
                     WaveVibeCard(vibe: vibe, size: size, isCurrent: model.isPlayingWave && model.currentVibeId == vibe.id,
                                  isPending: model.pendingVibeId == vibe.id) {
@@ -107,7 +117,7 @@ struct WaveVibeShelf: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, margin)
         }
         .scrollIndicators(.hidden)
     }
@@ -119,6 +129,7 @@ struct WaveVibeShelf: View {
     }
 }
 
+#if os(iOS)
 /// Лист «Вайб» из плеера: все вайбы сеткой; тап включает и закрывает лист.
 struct WaveVibeSheet: View {
     let model: WaveModel

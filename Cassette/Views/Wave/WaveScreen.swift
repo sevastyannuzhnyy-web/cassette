@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// Экран «Волна»: на Mac две колонки (сейчас играет и карта-пульт), на iPhone колонка
-/// «сейчас играет», а карта в листе «Курс волны» из плашки над таббаром.
+/// Полный экран волны на Mac и iPad, открывается из капсулы плеера: сейчас играет и карта-пульт
+/// двумя колонками. На iPhone та же колонка «сейчас играет» в PhonePlayerView.
 /// Читает и зовёт только WaveModel; транспорт (назад, пауза, перемотка) идёт в PlayerService.
 struct WaveScreen: View {
     @Environment(\.appContainer) private var container
 
     var body: some View {
-        if let container, container.waveModel.isAbsent {
-            WaveAbsentScreen(container: container)
-        } else if let container {
+        if let container {
             WaveScreenWired(container: container, model: container.waveModel)
         } else {
             WaveRoomBackground(palette: .neutral)
@@ -17,30 +15,9 @@ struct WaveScreen: View {
     }
 }
 
-/// iPad и Mac, на сервере нет волны: то, что работает без неё.
-private struct WaveAbsentScreen: View {
-    let container: AppContainer
-    @State private var isStarting = false
-
-    var body: some View {
-        EmptyStateView(systemImage: "shuffle", title: "Что включить?",
-                       action: .init(label: "Перемешать медиатеку", handler: shuffle))
-            .disabled(isStarting)
-            #if os(macOS)
-            .navigationTitle(Text(verbatim: "Волна"))
-            .navigationSubtitle(Text(verbatim: ""))
-            #endif
-    }
-
-    private func shuffle() {
-        isStarting = true
-        Task {
-            defer { isStarting = false }
-            do { try await container.playerService.playSmartShuffle() } catch {
-                container.toastService.showError(SmartShuffleControl.errorMessage(from: error))
-            }
-        }
-    }
+extension EnvironmentValues {
+    /// Mac: «Назад» по Esc с полного экрана волны; nil — Esc занят поиском или полным плеером.
+    @Entry var waveEscape: (() -> Void)?
 }
 
 /// Сборка WaveScreenData и WaveActions из модели. Отдельно от раскладки, чтобы превью
@@ -154,32 +131,12 @@ private struct WaveScreenWired: View {
         let wiring = WaveWiring(container: container, model: model, toasts: toasts)
         let data = wiring.data
         let palette = self.palette ?? .initial(coverId: data.current?.coverId) { colorExtractor.cachedColor(for: $0) }
-        WaveScreenContent(data: data, actions: wiring.actions, player: container.playerState, palette: palette, style: style)
+        WaveScreenContent(data: data, actions: wiring.actions, player: container.playerState, palette: palette, style: .wide)
             .onAppear { if self.palette == nil { self.palette = palette } }
             .task(id: data.current?.coverId) { await loadPalette(for: data.current?.coverId, shown: palette) }
             .task { await model.prepare() }
             // Ушёл с экрана до конца окна «Вернуть»: «Не нравится» уходит сразу.
             .onDisappear { model.commitPendingDislike() }
-            #if os(macOS)
-            .navigationTitle(Text(verbatim: "Волна"))
-            .navigationSubtitle(Text(verbatim: subtitle(data)))
-            #else
-            .toolbarColorScheme(.dark, for: .tabBar)
-            #endif
-    }
-
-    private var style: WaveScreenStyle {
-        #if os(macOS)
-        .wide
-        #else
-        UIDevice.current.userInterfaceIdiom == .pad ? .wide : .compact
-        #endif
-    }
-
-    /// Ошибку говорит строка под картой, подзаголовок окна её не повторяет.
-    private func subtitle(_ data: WaveScreenData) -> String {
-        guard let label = (data.state?.course.label).map(WavePicksText.course), !label.isEmpty else { return "" }
-        return label.prefix(1).uppercased() + label.dropFirst()
     }
 
     private func loadPalette(for coverId: String?, shown: WaveRoomPalette) async {
@@ -275,6 +232,7 @@ private struct WaveWideLayout: View {
     @FocusState private var askFocused: Bool
     @State private var hoverRef: String?
     @State private var isDragging = false
+    @Environment(\.waveEscape) private var escape
 
     private let padding = EdgeInsets(top: 24, leading: 48, bottom: 28, trailing: 48)
     /// Высота под обложкой: название, исполнитель, строка альбома, прогресс, кнопки.
@@ -293,6 +251,15 @@ private struct WaveWideLayout: View {
                 steer
             }
             .padding(padding)
+        }
+        // В поле Esc сначала очищает и снимает фокус, «Назад» — следующим нажатием.
+        .background {
+            if let escape, !askFocused {
+                Button(action: escape) { EmptyView() }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.escape, modifiers: [])
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -320,8 +287,8 @@ private struct WaveWideLayout: View {
                          blocked: WaveCourseText.blocked(data), onSubmit: { actions.send($0, clearing: askText) { askFocused = false } })
                 .padding(.top, CassetteSpacing.l)
             if let tune = data.tune {
-                WaveTuneControls(tune: tune, enabled: data.canSteer, accent: accent, horizontal: true,
-                                 onChange: actions.setTune)
+                WaveTuneControls(data: data, tune: tune, accent: accent, horizontal: true,
+                                 isSteering: $isDragging, actions: actions)
                     .padding(.top, CassetteSpacing.l)
             }
         }
