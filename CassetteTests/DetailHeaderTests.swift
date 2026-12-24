@@ -53,6 +53,14 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
         #expect(!scroll.isCollapsed)
     }
 
+    @Test("A download blocks the start, not the pause of what plays")
+    func downloadKeepsPause() {
+        #expect(DetailPlayStatus.stopped.isBlocked(startDisabled: true))
+        #expect(!DetailPlayStatus.playing.isBlocked(startDisabled: true))
+        #expect(!DetailPlayStatus.paused.isBlocked(startDisabled: true))
+        #expect(!DetailPlayStatus.stopped.isBlocked(startDisabled: false))
+    }
+
     // MARK: Whose music plays
 
     @Test("Album: the song on is from it")

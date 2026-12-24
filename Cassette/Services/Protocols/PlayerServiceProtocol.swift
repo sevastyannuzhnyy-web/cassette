@@ -65,6 +65,8 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
     /// happen over music instead of silence. Without it the call blocks until the whole mix is built and
     /// throws `CassetteError.instantMixEmpty` when the server returns nothing.
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws
+    /// The same mix behind a song that is already the current one: playback, pause and queue stay as they are.
+    func appendInstantMix(from seed: InstantMixSeed, behind seedTrack: DisplayableSong) async
     /// The switch "then the wave": what happens after the last song of a queue. Persisted.
     func setContinuesWithWave(_ enabled: Bool) async
     /// Told by the wave when it takes the queue over and when it leaves it.

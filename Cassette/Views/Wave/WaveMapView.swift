@@ -22,7 +22,7 @@ struct WaveMapMetrics {
     var chipsOutside = false
 
     /// Дальше этого от точки курса обложки не сдвигаются.
-    var partReach: CGFloat { zoneRadius * 1.5 }
+    let partReach: CGFloat = 78
 
     static let mac = WaveMapMetrics(
         tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 112, dot: 36,

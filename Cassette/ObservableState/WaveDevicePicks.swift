@@ -9,6 +9,11 @@ nonisolated enum WavePicksFallback: Equatable, Sendable {
     case unreachable
     /// Сервер не принял пароль.
     case authFailed
+
+    /// Почему курс сейчас не задать. Подборка с сервера остаётся на экране и без сети, курс без неё не работает.
+    static func steering(picks: WavePicksFallback?, isOnline: Bool) -> WavePicksFallback? {
+        picks ?? (isOnline ? nil : .unreachable)
+    }
 }
 
 /// Песня для подборки без волны: скачана, лежит в кэше прослушанного или пришла из медиатеки сервера.

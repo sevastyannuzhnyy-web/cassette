@@ -40,7 +40,13 @@ func runInstantMix(from seed: InstantMixSeed, using container: AppContainer?, st
     guard let container else { return }
     var starter = seedTrack
     if starter == nil { starter = await container.libraryService.starterTrack(for: seed) }
-    if let starter, await container.waveModel.playWave(from: starter) { return }
+    if let starter {
+        switch await container.waveModel.playWave(from: starter) {
+        case .handled: return
+        case .songAlone: return await container.playerService.appendInstantMix(from: seed, behind: starter)
+        case .noWave: break
+        }
+    }
     do {
         try await container.playerService.playInstantMix(from: seed, startingWith: starter)
     } catch CassetteError.instantMixEmpty {

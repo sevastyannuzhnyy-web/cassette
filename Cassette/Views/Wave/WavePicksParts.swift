@@ -40,9 +40,13 @@ struct WavePicksFeed {
         }
     }
 
-    /// Подпись подборки из телефона по причине; nil, пока подборка с сервера.
+    var steerFallback: WavePicksFallback? {
+        .steering(picks: model.picksFallback, isOnline: container.serverState.isOnline)
+    }
+
+    /// Подпись по причине; nil, пока сервер волны на связи.
     func fallbackText(_ text: (WavePicksFallback, Bool) -> String) -> String? {
-        model.picksFallback.map { text($0, container.serverState.isOnline) }
+        steerFallback.map { text($0, container.serverState.isOnline) }
     }
 
     /// Подборка из телефона: вайбы знает только сервер, их не показываем.
@@ -87,11 +91,13 @@ struct WavePicksLifecycle: ViewModifier {
         content
             .task {
                 async let prepared: Void = model.prepare()
-                async let vibes: Void = model.loadVibes()
                 // Подборка из телефона: возврат на экран снова спрашивает сервер, свою не перемешивает.
-                if model.picks.isEmpty || model.picksFallback != nil { await feed.reload(isAutoRetry: true) }
+                if model.picks.isEmpty || model.picksFallback != nil {
+                    await feed.reload(isAutoRetry: true)
+                } else {
+                    await model.loadVibes()
+                }
                 await prepared
-                await vibes
             }
             // Проверка при запуске узнала, что волны нет, или волна на сервере появилась.
             .onChange(of: model.isAbsent) {

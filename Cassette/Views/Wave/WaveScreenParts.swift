@@ -211,7 +211,7 @@ enum WaveMetrics {
     /// Кнопки-капсулы в строке курса: «Как обычно», «Перемешать медиатеку», «Повторить».
     static let chipHeight: CGFloat = 26
     static let chipPadding: CGFloat = 13
-    /// iPhone: громкость и ряд инструментов под кнопками (WavePlayerTools): отступ 4, громкость 32, 8, ряд 44.
+    /// iPhone и iPad: громкость и ряд инструментов под кнопками (WavePlayerTools): отступ 4, громкость 32, 8, ряд 44.
     static let phoneToolsHeight: CGFloat = 88
 }
 

@@ -17,7 +17,7 @@ struct WavePicksDuo: View {
     private static let topID = "picks-top"
 
     private var model: WaveModel { feed.model }
-    private var isOffline: Bool { model.picksFallback != nil }
+    private var isOffline: Bool { feed.steerFallback != nil }
     private var isLargeType: Bool { dynamicTypeSize.isAccessibilitySize }
 
     var body: some View {
@@ -168,9 +168,14 @@ struct WavePicksDuo: View {
 }
 
 extension WaveMapMetrics {
+    #if os(macOS)
+    private static let sideDot = mac.dot
+    #else
+    private static let sideDot = phone.dot
+    #endif
     /// Колонка 300…400 рядом с подборкой: обложки как на Mac, кнопки вне поля, как на iPhone.
     static let side = WaveMapMetrics(
-        tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 92, dot: 28,
+        tile: 40, tileSpacing: 6, nowTile: 60, zoneRadius: 92, dot: sideDot,
         insets: WaveMapInsets(top: 40, leading: 36, bottom: 40, trailing: 36),
         chipHeight: 28, chipInset: 6, corner: 22, tileCorner: CassetteCornerRadius.s,
         maxTiles: 110, chipWidthVertical: 114, chipWidthHorizontal: 124, showsTooltip: true,

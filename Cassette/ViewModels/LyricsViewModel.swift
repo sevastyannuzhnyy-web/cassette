@@ -26,14 +26,14 @@ final class LyricsViewModel {
     private(set) var isUserScrolling: Bool = false
     /// Grows when the current line has to be centred again even though it is the same one.
     private(set) var recenterRequest = 0
+    /// Before the first line nothing is current: the text goes back to its start.
+    var recenterIndex: Int { currentLineIndex ?? 0 }
 
     private var lyricsList: LyricsList?
     private var trackingTimer: Timer?
     /// The pending auto-scroll resume. Exposed so a caller can await the reset rather than
     /// wait out `resumeDelay` and hope the continuation has been scheduled.
     private(set) var resumeTask: Task<Void, Never>?
-    /// Same reason: a tap on a line is done when the player stands there.
-    private(set) var seekTask: Task<Void, Never>?
 
     /// How long after the user stops scrolling before auto-scroll resumes. Injected so tests
     /// exercise the behaviour without spending the real delay.
@@ -109,12 +109,14 @@ final class LyricsViewModel {
 
     // MARK: - Seek
 
-    func userTapped(lineIndex: Int) {
-        guard case .loaded(let structured) = state, structured.synced else { return }
-        guard lineIndex < structured.line.count else { return }
-        guard let startMs = structured.line[lineIndex].start else { return }
+    /// The returned task is done when the player stands at the line.
+    @discardableResult
+    func userTapped(lineIndex: Int) -> Task<Void, Never>? {
+        guard case .loaded(let structured) = state, structured.synced else { return nil }
+        guard lineIndex < structured.line.count else { return nil }
+        guard let startMs = structured.line[lineIndex].start else { return nil }
         let targetSeconds = TimeInterval(startMs + structured.offset) / 1000.0
-        seekTask = Task { [weak self] in
+        return Task { [weak self] in
             await self?.playerService.seek(to: targetSeconds)
             self?.seekLanded()
         }

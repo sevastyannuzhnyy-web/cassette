@@ -22,9 +22,10 @@ nonisolated enum EqualizerBands {
     /// Neighbouring bands overlap, so the peak of their sum counts, not the highest single band.
     static func headroom(for gains: [Double]) -> Double {
         guard gains.contains(where: { $0 > 0 }) else { return 0 }
-        let peak = stride(from: 0.0, through: 119, by: 1)
-            .map { response(at: 20 * pow(2, $0 / 12), gains: gains) }
-            .max() ?? 0
+        func level(_ octave: Double) -> Double { response(at: 20 * pow(2, octave), gains: gains) }
+        // A sweep in twelfths of an octave can step over the top itself: the second one goes around it.
+        let top = stride(from: 0.0, through: 119, by: 1).map { $0 / 12 }.max { level($0) < level($1) } ?? 0
+        let peak = stride(from: -20.0, through: 20, by: 1).map { level(top + $0 / 240) }.max() ?? 0
         return -max(peak, 0)
     }
 

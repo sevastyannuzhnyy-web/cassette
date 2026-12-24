@@ -126,8 +126,8 @@ struct WaveState: Codable, Hashable, Sendable {
     let isDefault: Bool
     let queue: [WaveTrack]
     let history: [WaveStep]
-    let answer: String?
-    let answerTrackIds: [String]
+    var answer: String?
+    var answerTrackIds: [String]
     /// nil: сервер без ручек (до /tune), ползунков нет.
     var tune: WaveTune? = nil
     /// nil: без вайба (или сервер до /vibe).

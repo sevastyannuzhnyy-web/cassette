@@ -485,13 +485,6 @@ nonisolated enum EqualizerText {
     }
 
     private static func form(_ value: Double, _ one: String, _ few: String, _ many: String) -> String {
-        guard value == value.rounded() else { return few }
-        let whole = Int(value)
-        if (11...14).contains(whole % 100) { return many }
-        return switch whole % 10 {
-        case 1: one
-        case 2...4: few
-        default: many
-        }
+        value == value.rounded() ? Int(value).ruForm(one, few, many) : few
     }
 }

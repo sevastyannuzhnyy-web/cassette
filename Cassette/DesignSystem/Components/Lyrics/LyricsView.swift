@@ -95,7 +95,7 @@ struct LyricsView: View {
                 follow(newIndex, proxy: proxy, animation: .easeInOut(duration: 0.3))
             }
             .onChange(of: viewModel.recenterRequest) {
-                follow(viewModel.currentLineIndex, proxy: proxy, animation: .easeInOut(duration: 0.3))
+                follow(viewModel.recenterIndex, proxy: proxy, animation: .easeInOut(duration: 0.3))
             }
             .onChange(of: translation.isShown, initial: true) { _, isShown in
                 guard isShown != showsTranslation else { return }

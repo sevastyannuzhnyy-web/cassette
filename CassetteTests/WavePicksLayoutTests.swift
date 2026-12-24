@@ -29,6 +29,16 @@ struct WavePicksLayoutTests {
         }
     }
 
+    @Test("курс без сети не задать и при подборке с сервера; причина подборки из телефона важнее", arguments: [
+        (nil, true, nil),
+        (nil, false, .unreachable),
+        (.authFailed, false, .authFailed),
+        (.unreachable, true, .unreachable),
+    ] as [(WavePicksFallback?, Bool, WavePicksFallback?)])
+    func steeringNeedsTheServer(picks: WavePicksFallback?, isOnline: Bool, expected: WavePicksFallback?) {
+        #expect(WavePicksFallback.steering(picks: picks, isOnline: isOnline) == expected)
+    }
+
     @Test("в низком окне и на крупном шрифте полка вайбов листается со списком")
     func shelfPinning() {
         #expect(WavePicksLayout.pinsShelf(height: 640, isLargeType: false))

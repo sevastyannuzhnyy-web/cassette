@@ -121,6 +121,7 @@ final class WaveFakePlayer: PlayerServiceProtocol {
     func playSmartShuffle() async throws {}
     func toggleSmartShuffle() async throws {}
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws {}
+    func appendInstantMix(from seed: InstantMixSeed, behind seedTrack: DisplayableSong) async {}
     func setContinuesWithWave(_ enabled: Bool) async {}
     func setVolume(_ volume: Float) async {}
     func togglePlayPause() async {
@@ -752,6 +753,29 @@ struct WaveModelTests {
         #expect(h.model.phase == .idle)
         #expect(h.player.playCalls.isEmpty)
         #expect(h.server.events.isEmpty)
+    }
+
+    @Test("волну включили из меню песни до загрузки карты: карта приходит, когда откроют экран, и автоповтором")
+    func mapArrivesAfterWaveFromSong() async {
+        let h = makeHarness()
+        _ = await h.model.playWave(from: WaveAPIFixtures.track("t20").displayableSong)
+        await settle(h)
+        #expect(h.model.map == nil)
+
+        h.server.setOffline(true)
+        await h.model.prepare()
+        #expect(h.model.prepareFailed)
+        h.server.setOffline(false)
+        await h.model.recover()
+
+        #expect(h.model.map == WaveAPIFixtures.map)
+        #expect(!h.model.prepareFailed)
+        #expect(h.model.phase == .ready)
+        #expect(h.model.current?.id == "t20")
+        #expect(h.player.playCalls == [["t20"]])
+        let before = h.transport.requests.count
+        await h.model.prepare()
+        #expect(h.transport.requests.count == before)
     }
 
     @Test("автоповтор без ошибки не трогает сервер")
@@ -1656,12 +1680,12 @@ struct WaveModelTests {
     }
 
     @Test("карту или ползунок увели далеко: хвост уже новый, тост «Включить сейчас»; рядом тоста нет",
-          arguments: [(0.9, true), (0.6, false)])
-    func farCourseOffersNow(y: Double, offers: Bool) async {
+          arguments: [(0.55, 0.9, true), (0.55, 0.6, false), (0.85, 0.5, true), (0.25, 0.5, true), (0.7, 0.5, false)])
+    func farCourseOffersNow(x: Double, y: Double, offers: Bool) async {
         let h = makeHarness()
         await h.model.start()
         await settle(h)
-        await h.model.setCourse(x: 0.55, y: y)
+        await h.model.setCourse(x: x, y: y)
         await settle(h)
         #expect(h.player.state.currentTrack?.id == "t1")
         #expect(h.toast.current?.action == (offers ? .playCourseNow(trackId: "t2") : nil))
@@ -1672,9 +1696,14 @@ struct WaveModelTests {
     @Test("волна от песни: играет сразу, хвост от неё")
     func waveFromSong() async {
         let h = makeHarness()
-        #expect(await h.model.playWave(from: WaveAPIFixtures.track("t20").displayableSong))
+        let song = DisplayableSong(from: Song(id: "t20", title: "t20", artistId: "ar",
+                                              replayGain: ReplayGain(trackGain: -7)))
+        #expect(await h.model.playWave(from: song) == .handled)
         await settle(h)
         #expect(h.player.playCalls == [["t20"]])
+        // API волны их не знает: без исходной песни громкость прыгала, а исполнитель не открывался.
+        #expect(h.player.state.queue.first?.replayGainTrackGain == -7)
+        #expect(h.player.state.queue.first?.artistId == "ar")
         #expect(h.model.isPlayingWave)
         #expect(h.player.upcomingIds.first == "t21")
         #expect(h.model.pendingCourse == nil)
@@ -1685,7 +1714,7 @@ struct WaveModelTests {
         let h = makeHarness()
         h.server.unknownSeeds = ["mine-a"]
         h.server.setOffline(offline)
-        #expect(await h.model.playWave(from: WaveAPIFixtures.track("mine-a").displayableSong) == false)
+        #expect(await h.model.playWave(from: WaveAPIFixtures.track("mine-a").displayableSong) == .songAlone)
         await settle(h)
         #expect(h.player.state.currentTrack?.id == "mine-a")
         #expect(!h.model.isPlayingWave)
@@ -1711,10 +1740,16 @@ struct WaveModelTests {
         let h = makeHarness()
         await h.model.start()
         await settle(h)
+        #expect(await h.model.ask("поспокойнее"))
+        #expect(h.model.state?.answer != nil)
         h.server.askCourse = (y: 0.9, tail: ["t20"])
         h.server.setOffline(true)
 
         #expect(await h.model.ask("что-то злое") == false)
+
+        // Прошлый ответ под новым вопросом читался бы как ответ на него.
+        #expect(h.model.state?.answer == nil)
+        #expect(h.model.state?.answerTrackIds.isEmpty == true)
 
         #expect(h.player.state.currentTrack?.id == "t1")
         #expect(h.toast.current?.message == WaveModel.unavailableMessage)

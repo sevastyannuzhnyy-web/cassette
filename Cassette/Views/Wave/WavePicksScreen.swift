@@ -129,8 +129,8 @@ private struct WavePicksPhone: View {
                     courseButton(fullWidth: true)
                 }
             }
-            .disabled(model.picksFallback != nil)
-            .opacity(model.picksFallback == nil ? 1 : 0.5)
+            .disabled(feed.steerFallback != nil)
+            .opacity(feed.steerFallback == nil ? 1 : 0.5)
             WavePicksNotice(feed: feed)
         }
         .buttonStyle(.plain)

@@ -58,6 +58,7 @@ struct WaveMapSnapshotTests {
 
     @discardableResult
     private func render<V: View>(_ view: V, size: CGSize, name: String) throws -> URL {
+        let view = view.environment(DominantColorExtractor())
         #if os(macOS)
         let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
         renderer.scale = 2

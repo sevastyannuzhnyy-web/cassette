@@ -14,10 +14,11 @@ nonisolated struct WrappedShareImage: Transferable, Sendable {
     let png: Data
 
     var title: String { "Мой \(String(year)) в Moozig" }
+    var fileName: String { "\(title).png" }
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { $0.png }
-            .suggestedFileName { "\($0.title).png" }
+            .suggestedFileName { $0.fileName }
     }
 }
 

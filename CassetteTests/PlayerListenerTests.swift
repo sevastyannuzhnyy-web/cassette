@@ -517,20 +517,35 @@ struct PlayerListenerTests {
         await rig.player.stop()
     }
 
-    @Test("микс от песни, которая уже играет одна (волна её не знала): не начинается заново")
+    @Test("хвост микса к играющей песне: пауза, место и добавленная следом песня остаются")
     func mixBehindTheSongAlreadyPlaying() async throws {
         let library = CoverTestLibraryService()
         let mix = [song("m1")]
         library.mix = { mix }
         let rig = try makeRig(library: library)
-        try await rig.player.playInstantMix(from: .song(id: "x"), startingWith: song("x"))
+        try await rig.player.play(tracks: [song("x")], startIndex: 0)
+        await rig.player.appendToQueue([song("added")])
+        await rig.player.pause()
+        rig.state.position = 42
+        await rig.player.appendInstantMix(from: .song(id: "x"), behind: song("x"))
         await rig.player.mixTask?.value
-        await rig.player.removeFromQueue(at: 1)
+        #expect(rig.state.queue.map(\.id) == ["x", "added", "m1"])
+        #expect(rig.state.position == 42)
+        #expect(rig.state.playbackState == .paused)
+        await rig.player.stop()
+    }
+
+    @Test("Instant Mix включает песню с начала, даже если она одна в очереди (после радио звучит не она)")
+    func mixStartsTheSongItself() async throws {
+        let library = CoverTestLibraryService()
+        library.mix = { [] }
+        let rig = try makeRig(library: library)
+        try await rig.player.play(tracks: [song("x")], startIndex: 0)
+        rig.state.playbackState = .playing
         rig.state.position = 42
         try await rig.player.playInstantMix(from: .song(id: "x"), startingWith: song("x"))
-        #expect(rig.state.position == 42)
         await rig.player.mixTask?.value
-        #expect(rig.state.queue.map(\.id) == ["x", "m1"])
+        #expect(rig.state.position == 0)
         await rig.player.stop()
     }
 

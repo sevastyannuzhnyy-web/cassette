@@ -19,8 +19,10 @@ nonisolated struct AudioOutput: Equatable, Sendable {
 
     let kind: Kind
     let name: String
+    /// Tells two devices of one name apart; empty for what the phone has only one of.
+    var id = ""
 
-    var key: String { "\(kind.rawValue)|\(name)" }
+    var key: String { "\(kind.rawValue)|\(name)|\(id)" }
 
     var systemImage: String {
         switch kind {
@@ -52,14 +54,16 @@ nonisolated struct AudioOutput: Equatable, Sendable {
 #if os(iOS)
 nonisolated extension AudioOutput {
     /// `deviceModel`: «iPhone» or «iPad», the name of the built-in speaker.
-    init(port: AVAudioSession.Port, name: String, deviceModel: String) {
+    init(port: AVAudioSession.Port, name: String, uid: String = "", deviceModel: String) {
         switch port {
         // The system names these two in its own language, and the key must survive a change of language.
         case .builtInSpeaker, .builtInReceiver: self.init(kind: .speaker, name: "Динамик \(deviceModel)")
         case .headphones, .lineOut: self.init(kind: .headphones, name: "Наушники")
-        case .usbAudio: self.init(kind: .usb, name: name)
-        case .bluetoothA2DP, .bluetoothHFP, .bluetoothLE: self.init(kind: .bluetooth, name: name)
-        case .airPlay: self.init(kind: .airPlay, name: name)
+        case .usbAudio: self.init(kind: .usb, name: name, id: uid)
+        case .bluetoothA2DP, .bluetoothHFP, .bluetoothLE: 
+            // «AA:BB:CC:DD:EE:FF-tacl»: the tail is the profile, and a call changes it.
+            self.init(kind: .bluetooth, name: name, id: String(uid.prefix { $0 != "-" }))
+        case .airPlay: self.init(kind: .airPlay, name: name, id: uid)
         case .carAudio: self.init(kind: .car, name: name)
         case .HDMI, .displayPort: self.init(kind: .display, name: name)
         default: self.init(kind: .other, name: name)
@@ -69,7 +73,7 @@ nonisolated extension AudioOutput {
     /// Nil while the route is being rebuilt and has no outputs.
     static func current() async -> AudioOutput? {
         guard let port = AVAudioSession.sharedInstance().currentRoute.outputs.first else { return nil }
-        return AudioOutput(port: port.portType, name: port.portName, deviceModel: await UIDevice.current.model)
+        return AudioOutput(port: port.portType, name: port.portName, uid: port.uid, deviceModel: await UIDevice.current.model)
     }
 
     /// One element at once, then one per route change.
@@ -90,15 +94,15 @@ nonisolated extension AudioOutput {
         let system = AudioObjectID(kAudioObjectSystemObject)
         guard let device: AudioObjectID = read(kAudioHardwarePropertyDefaultOutputDevice, of: system, default: 0),
               device != kAudioObjectUnknown,
-              let name: Unmanaged<CFString>? = read(kAudioObjectPropertyName, of: device, default: nil),
-              let name = name?.takeRetainedValue() else { return nil }
+              let name = readString(kAudioObjectPropertyName, of: device) else { return nil }
         let transport: UInt32 = read(kAudioDevicePropertyTransportType, of: device, default: 0) ?? 0
         let source: UInt32 = read(kAudioDevicePropertyDataSource, of: device,
                                   scope: kAudioObjectPropertyScopeOutput, default: 0) ?? 0
-        return AudioOutput(transport: transport, source: source, name: name as String)
+        return AudioOutput(transport: transport, source: source, name: name,
+                           uid: readString(kAudioDevicePropertyDeviceUID, of: device) ?? "")
     }
 
-    init(transport: UInt32, source: UInt32, name: String) {
+    init(transport: UInt32, source: UInt32, name: String, uid: String = "") {
         let headphones: UInt32 = 0x6864_706E // 'hdpn'
         let kind: Kind = switch transport {
         case kAudioDeviceTransportTypeBuiltIn: source == headphones ? .headphones : .speaker
@@ -108,7 +112,12 @@ nonisolated extension AudioOutput {
         case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: .display
         default: .other
         }
-        self.init(kind: kind, name: name)
+        self.init(kind: kind, name: name, id: [.bluetooth, .airPlay, .usb].contains(kind) ? uid : "")
+    }
+
+    private static func readString(_ selector: AudioObjectPropertySelector, of object: AudioObjectID) -> String? {
+        let value: Unmanaged<CFString>? = read(selector, of: object, default: nil) ?? nil
+        return value?.takeRetainedValue() as String?
     }
 
     private static func read<Value: BitwiseCopyable>(

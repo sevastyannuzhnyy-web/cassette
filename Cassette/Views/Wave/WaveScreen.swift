@@ -235,18 +235,28 @@ private struct WaveWideLayout: View {
     @Environment(\.waveEscape) private var escape
 
     private let padding = EdgeInsets(top: 24, leading: 48, bottom: 28, trailing: 48)
-    /// Высота под обложкой: название, исполнитель, строка альбома, прогресс, кнопки.
+    /// Высота под обложкой: название, исполнитель, строка альбома, прогресс, кнопки, на iPad ещё инструменты.
+    /// Ряду инструментов нужна ширина и при небольшой обложке.
+    #if os(iOS)
+    private let belowCover: CGFloat = 352 + WaveMetrics.phoneToolsHeight + CassetteSpacing.xs
+    private let coverMin: CGFloat = 180
+    private let columnMin: CGFloat = 340
+    #else
     private let belowCover: CGFloat = 352
+    private let coverMin = WaveMetrics.coverMin
+    private let columnMin: CGFloat = 0
+    #endif
 
     var body: some View {
         GeometryReader { geo in
             let height = geo.size.height - padding.top - padding.bottom
             let width = geo.size.width - padding.leading - padding.trailing - WaveMetrics.columnGap
-            let cover = min(max(min(height - belowCover, width * 0.42), WaveMetrics.coverMin), WaveMetrics.coverMax)
+            let cover = min(max(min(height - belowCover, width * 0.42), coverMin), WaveMetrics.coverMax)
+            let column = max(cover, columnMin)
             HStack(alignment: .top, spacing: WaveMetrics.columnGap) {
                 WaveNowColumn(data: data, actions: actions, player: player, accent: accent,
-                              coverSize: cover, textWidth: cover, compact: false, why: nil)
-                    .frame(width: cover)
+                              coverSize: cover, textWidth: column, compact: false, why: nil)
+                    .frame(width: column)
                     .frame(maxHeight: .infinity)
                 steer
             }
@@ -526,7 +536,7 @@ struct WaveNowColumn: View {
                 WaveTransportControls(data: data, actions: actions, player: player, accent: accent, compact: compact)
                     .padding(.top, compact ? 0 : 6)
                 #if os(iOS)
-                if compact, data.isPlayingWave, let player {
+                if data.isPlayingWave, let player {
                     WavePlayerTools(data: data, actions: actions, player: player)
                         .padding(.top, CassetteSpacing.xs)
                 }

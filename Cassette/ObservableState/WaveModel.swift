@@ -396,12 +396,14 @@ final class WaveModel {
     /// с чего начнётся волна. Ничего не играет; если за это время нажали «Включить», state не трогает.
     /// Сервер не ответил: prepareFailed, и следующий вызов (recover, снова открытый экран) дотянет недостающее.
     func prepare() async {
-        guard let client, !isAbsent, phase == .idle, !isPreparing, state == nil || !hasFreshMap else { return }
+        // Волну включили из меню песни раньше, чем открыли её экран: state у неё свой, карты ещё нет.
+        let needsState = phase == .idle && state == nil
+        guard let client, !isAbsent, phase == .idle || phase == .ready, !isPreparing, needsState || !hasFreshMap else { return }
         isPreparing = true
         defer { isPreparing = false }
         if map == nil { map = await client.cachedMap() }
         var failed = false
-        if state == nil {
+        if needsState {
             do {
                 let fresh = try await fetchState()
                 if phase == .idle, state == nil { setState(fresh) }
@@ -449,7 +451,7 @@ final class WaveModel {
         switch phase {
         case _ where isAbsent: failed = false
         case .failed: failed = true
-        case .idle where prepareFailed: failed = false
+        case .idle where prepareFailed, .ready where prepareFailed: failed = false
         default: return
         }
         let time = now()
@@ -477,7 +479,7 @@ final class WaveModel {
         let seq = actionSeq + 1
         if await perform({ try await $0.setCourse(x: x, y: y) }), actionSeq == seq,
            let before, let course = state?.course,
-           hypot(course.x - before.x, course.y - before.y) >= Self.turnDistance {
+           Self.isTurn(from: before, to: course) {
             offerCourseNow(since: before)
         }
         // Черновик держится до ответа, чтобы точка не прыгала назад; новый драг за это время не трогаем.
@@ -493,6 +495,11 @@ final class WaveModel {
 
     /// Сдвиг курса, после которого волна уже другая и предлагается «Включить сейчас»: два шага стрелки.
     nonisolated static let turnDistance = 0.3
+
+    /// Допуск: 0,85 − 0,55 в Double чуть меньше 0,3.
+    nonisolated static func isTurn(from old: WaveCourse, to new: WaveCourse) -> Bool {
+        hypot(new.x - old.x, new.y - old.y) >= turnDistance - 1e-9
+    }
 
     /// Ручка, которая ушла на сервер и ждёт ответа: ползунок стоит там, куда его поставили, а не прыгает назад.
     private(set) var pendingTune: WaveTune?
@@ -521,6 +528,9 @@ final class WaveModel {
         guard !isAsking, !text.isEmpty else { return false }
         isAsking = true
         defer { isAsking = false }
+        // Прошлый ответ к новому вопросу не относится: при ошибке он выдавал бы себя за ответ на него.
+        state?.answer = nil
+        state?.answerTrackIds = []
         let before = state?.course
         let seq = actionSeq + 1
         guard await perform({ try await $0.ask(text) }) else { return false }
@@ -1146,13 +1156,14 @@ final class WaveModel {
     }
 
     /// Песня играет сразу, как начало новой волны; хвост от /seed ставит зовущий. False: не заиграла или включили другое.
-    private func startWave(with track: WaveTrack) async -> Bool {
+    /// `song`: песня зовущего целиком, с исполнителем и громкостью ReplayGain, которых в API волны нет.
+    private func startWave(with track: WaveTrack, as song: DisplayableSong? = nil) async -> Bool {
         commitPendingDislike()
         epoch += 1
         hiddenIds.remove(track.id)
         knownTracks[track.id] = track
         do {
-            try await playWave([track])
+            try await playWave([track], first: song)
         } catch is CancellationError {
             return false
         } catch {
@@ -1164,11 +1175,20 @@ final class WaveModel {
         return true
     }
 
-    /// «Волна от песни / альбома / исполнителя» (SIM-02). False: волны нет, она не ответила или не знает песню,
-    /// тогда зовущий собирает прежний Instant Mix; песня при этом уже играет одна.
-    func playWave(from song: DisplayableSong) async -> Bool {
-        guard let client, !isAbsent else { return false }
-        guard await startWave(with: knownTracks[song.id] ?? WaveTrack(song: song)) else { return true }
+    /// Чем кончилась «Волна от …».
+    enum SongWave {
+        /// Волна пошла, или её обогнало другое действие: зовущему делать нечего.
+        case handled
+        /// Волна не ответила или не знает песню; песня уже включена, хвост собирает зовущий.
+        case songAlone
+        /// Волны на сервере нет, ничего не включено.
+        case noWave
+    }
+
+    /// «Волна от песни / альбома / исполнителя» (SIM-02).
+    func playWave(from song: DisplayableSong) async -> SongWave {
+        guard let client, !isAbsent else { return .noWave }
+        guard await startWave(with: knownTracks[song.id] ?? WaveTrack(song: song), as: song) else { return .handled }
         let pending = PendingCourse(label: "от «\(song.title)»", nudge: nil)
         pendingCourse = pending
         defer { if pendingCourse == pending { pendingCourse = nil } }
@@ -1177,14 +1197,14 @@ final class WaveModel {
         do {
             let fresh = try await client.seed(trackId: song.id)
             if isCurrent(ticket) { await apply(fresh) }
-            return true
+            return .handled
         } catch {
-            guard isCurrent(ticket) else { return true }
+            guard isCurrent(ticket) else { return .handled }
             Logger.wave.error("Wave from song failed: \(WaveLog.describe(error), privacy: .public)")
             if case WaveClientError.absent = error { checkAvailability() }
             leaveWave()
             phase = .idle
-            return false
+            return .songAlone
         }
     }
 
@@ -1353,10 +1373,13 @@ final class WaveModel {
         }
     }
 
-    /// Ставит очередь волны в плеер и начинает queue[0]. `after`: очередь, за которой волна пошла сама.
-    private func playWave(_ queue: [WaveTrack], after ended: [DisplayableSong] = []) async throws {
+    /// Ставит очередь волны в плеер и начинает queue[0]. `after`: очередь, за которой волна пошла сама;
+    /// `first`: queue[0] со всеми полями, когда они известны.
+    private func playWave(_ queue: [WaveTrack], after ended: [DisplayableSong] = [],
+                          first: DisplayableSong? = nil) async throws {
         guard let player, !queue.isEmpty else { throw WaveClientError.invalidResponse }
-        let songs = queue.map(\.displayableSong)
+        var songs = queue.map(\.displayableSong)
+        if let first { songs[0] = first }
         heardBefore = ended
         let startEpoch = epoch
         await player.setWavePlaying(true)

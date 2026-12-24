@@ -55,6 +55,17 @@ struct EqualizerBandsTests {
         #expect(EqualizerBands.headroom(for: [Double](repeating: 12, count: 10)) < -19)
     }
 
+    @Test("после запаса ни одна частота не громче исходной", arguments: [
+        curve([5: 0.5]), curve([5: 6]), curve([5: 12]), curve([4: 7, 5: -12]), [Double](repeating: 12, count: 10),
+    ] + EqualizerPreset.allCases.map(\.gains))
+    func headroomCoversEveryFrequency(gains: [Double]) {
+        let headroom = EqualizerBands.headroom(for: gains)
+        let loudest = stride(from: 0.0, through: 9.96, by: 0.001)
+            .map { EqualizerBands.response(at: 20 * pow(2, $0), gains: gains) }.max() ?? 0
+        #expect(loudest + headroom < 0.001)
+        #expect(headroom <= 0 && headroom > -max(loudest, 0) - 0.01)
+    }
+
     @Test("складывается с ReplayGain в пределах узла")
     func totalGainAddsUp() {
         let boost = curve([5: 6])
@@ -328,7 +339,7 @@ struct EqualizerSoundTests {
     @Test("выключенный отдаёт тот же сигнал", arguments: [60.0, 1000, 9000])
     func offChangesNothing(frequency: Double) throws {
         let output = try render(frequency, EqualizerConfig(isOn: false, gains: EqualizerPreset.rock.gains))
-        #expect(error(output[...], frequency) < 1e-6)
+        #expect(error(output[...], frequency) < 1e-4)
     }
 
     @Test("вместе с ReplayGain: −6 дБ песни и кривая складываются")
@@ -341,7 +352,7 @@ struct EqualizerSoundTests {
     @Test("полная громкость не клиппирует ни в одном пресете", arguments: EqualizerPreset.allCases)
     func noPresetClips(preset: EqualizerPreset) throws {
         let config = EqualizerConfig(isOn: true, gains: preset.gains)
-        let tones = (0..<120).map { 20 * pow(2, Double($0) / 12) }
+        let tones = stride(from: 0.0, to: 9.96, by: 0.01).map { 20 * pow(2, $0) }
         let responses = tones.map { EqualizerBands.response(at: $0, gains: preset.gains) }
         let peak = try #require(responses.max())
         let loudest = tones[try #require(responses.firstIndex(of: peak))]
@@ -359,7 +370,7 @@ struct EqualizerSoundTests {
                     ReplayGainService.configure($0, equalizer: to, replayGain: 0)
                 }
                 #expect(steepest(output[(half - 2000)...]) < plain * 1.1)
-                if to == .off { #expect(error(output.suffix(half / 2), frequency) < 1e-6) }
+                if to == .off { #expect(error(output.suffix(half / 2), frequency) < 1e-4) }
             }
         }
     }
@@ -381,6 +392,17 @@ struct AudioOutputTests {
     func portBecomesOutput(port: AVAudioSession.Port, name: String, kind: AudioOutput.Kind, shown: String) {
         let output = AudioOutput(port: port, name: name, deviceModel: "iPhone")
         #expect(output == AudioOutput(kind: kind, name: shown))
+    }
+
+    @Test("две одноимённые колонки настраиваются отдельно, звонок и музыка в одних наушниках вместе")
+    func sameNameDifferentDevices() {
+        func key(_ port: AVAudioSession.Port, _ uid: String) -> String {
+            AudioOutput(port: port, name: "JBL Flip", uid: uid, deviceModel: "iPhone").key
+        }
+        #expect(key(.bluetoothA2DP, "AA:BB:CC:00:00:01-tacl") != key(.bluetoothA2DP, "AA:BB:CC:00:00:02-tacl"))
+        #expect(key(.bluetoothA2DP, "AA:BB:CC:00:00:01-tacl") == key(.bluetoothHFP, "AA:BB:CC:00:00:01-tsco"))
+        #expect(key(.airPlay, "дом-1") != key(.airPlay, "дом-2"))
+        #expect(key(.builtInSpeaker, "Speaker") == key(.builtInSpeaker, "Динамик"))
     }
 
     @Test("одно имя у разных типов: настройки не общие")

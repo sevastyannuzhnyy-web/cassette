@@ -140,6 +140,11 @@ nonisolated enum DetailPlayStatus: Equatable {
     }
 }
 
+extension DetailPlayStatus {
+    /// `play.isDisabled` (nothing to play, a download running) is about starting; what plays can be paused.
+    func isBlocked(startDisabled: Bool) -> Bool { startDisabled && self == .stopped }
+}
+
 /// «Слушать» of the screen, as its big button has it.
 struct DetailHeaderPlay {
     let source: DetailPlaySource
@@ -245,6 +250,7 @@ private struct DetailHeaderPlayButton: View {
     var body: some View {
         let status = container.map { DetailPlayStatus.of(play.source, in: $0.playerState) } ?? .stopped
         let isStarting = play.isStarting || status == .loading
+        let isBlocked = status.isBlocked(startDisabled: play.isDisabled)
         // Waiting for sound: a spinner in the glyph's place; a tap still pauses.
         let spins = isStarting || (status == .playing && container?.playerState.isBuffering == true)
         let colors = CassetteColors.heroButtonVariant(on: theme.dominantColor, colorScheme: colorScheme)
@@ -258,11 +264,11 @@ private struct DetailHeaderPlayButton: View {
                 .opacity(spins ? 0 : 1)
                 .overlay { if spins { ProgressView().tint(colors.foreground) } }
                 .frame(width: 44, height: 44)
-                .background(colors.background.opacity(play.isDisabled ? 0.4 : 1), in: Circle())
+                .background(colors.background.opacity(isBlocked ? 0.4 : 1), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .disabled(play.isDisabled || isStarting)
+        .disabled(isBlocked || isStarting)
         .accessibilityLabel(status == .playing ? "Pause" : "Play")
     }
 

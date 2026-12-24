@@ -41,6 +41,7 @@ final class MockPlayerService: PlayerServiceProtocol {
     func playSmartShuffle() async throws {}
     func toggleSmartShuffle() async throws {}
     func playInstantMix(from seed: InstantMixSeed, startingWith seedTrack: DisplayableSong?) async throws {}
+    func appendInstantMix(from seed: InstantMixSeed, behind seedTrack: DisplayableSong) async {}
     func setContinuesWithWave(_ enabled: Bool) async {}
     func setVolume(_ volume: Float) async {}
     func togglePlayPause() async {}

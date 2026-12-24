@@ -136,6 +136,7 @@ import SwiftUI
 
     // MARK: Место под точку курса
 
+    private let phone = WaveMapMetrics.phone
     private let phoneField = CGSize(width: 350, height: 350)
     /// Середина поля, край и угол: у края обложке некуда отойти по прямой.
     private let courses = [CGPoint(x: 175, y: 175), CGPoint(x: 18, y: 160), CGPoint(x: 332, y: 332), CGPoint(x: 18, y: 18)]
@@ -145,10 +146,23 @@ import SwiftUI
     }
 
     private func part(_ tile: WaveTile, from course: CGPoint, avoid: [CGRect] = []) -> WaveTile {
-        WaveMapLayout.part(tile, from: course, dot: 28, half: 12, reach: 78, avoid: avoid, in: phoneField)
+        WaveMapLayout.part(tile, from: course, dot: phone.dot, half: phone.tile / 2, reach: phone.partReach,
+                           avoid: avoid, in: phoneField)
     }
 
     private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+    @Test("Размеры из макета: точка 28 на iPhone и iPad, 36 на Mac, обложки отходят в радиусе 78 везде")
+    func metricsFollowTheMockup() {
+        #expect(WaveMapMetrics.phone.dot == 28)
+        #expect(WaveMapMetrics.mac.dot == 36)
+        #if os(macOS)
+        #expect(WaveMapMetrics.side.dot == 36)
+        #else
+        #expect(WaveMapMetrics.side.dot == 28)
+        #endif
+        for metrics in [WaveMapMetrics.phone, .side, .mac] { #expect(metrics.partReach == 78) }
+    }
 
     @Test("Обложка ровно под точкой курса отходит, точку видно целиком")
     func tileUnderTheDotMovesAway() {

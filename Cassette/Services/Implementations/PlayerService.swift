@@ -909,26 +909,27 @@ actor PlayerService: PlayerServiceProtocol {
             return
         }
         mixSeedId = starter.id
-        // The wave already started this song and then turned out not to know it: let it play on.
-        let playsAlone = await MainActor.run {
-            state.queue.map(\.id) == [starter.id] && [.playing, .loading].contains(state.playbackState)
-        }
         do {
-            if !playsAlone { try await play(tracks: [starter], startIndex: 0) }
+            try await play(tracks: [starter], startIndex: 0)
         } catch {
             mixSeedId = nil
             throw error
         }
+        await appendInstantMix(from: seed, behind: starter)
+    }
+
+    func appendInstantMix(from seed: InstantMixSeed, behind starter: DisplayableSong) async {
+        mixSeedId = starter.id
         // A repeat left on from an album would keep the mix on its first song.
         await setRepeatMode(.off)
         Logger.player.info("[MIX-TIMING] seed '\(starter.id, privacy: .public)' playing immediately — mix building behind it")
         // The seed is already playing, so the audio background mode covers this on its own — the
         // assertion is the safety net for the user who hits pause while the mix is still building.
-        mixTask = Task { await BackgroundActivity.run("instant-mix") { await self.appendInstantMix(from: seed, behind: starter) } }
+        mixTask = Task { await BackgroundActivity.run("instant-mix") { await self.buildInstantMix(from: seed, behind: starter) } }
     }
 
     /// Builds the mix off the critical path and grafts it behind the already-playing seed.
-    private func appendInstantMix(from seed: InstantMixSeed, behind seedTrack: DisplayableSong) async {
+    private func buildInstantMix(from seed: InstantMixSeed, behind seedTrack: DisplayableSong) async {
         defer { if mixSeedId == seedTrack.id { mixSeedId = nil } }
         do {
             let tracks = try await libraryService.instantMix(from: seed, count: 100)

@@ -44,7 +44,7 @@ struct WrappedShareCardTests {
     }
 
     @Test func sharedFileIsNamedAfterTheYear() {
-        #expect(WrappedShareImage(year: 2026, png: Data()).title == "Мой 2026 в Moozig")
+        #expect(WrappedShareImage(year: 2026, png: Data()).fileName == "Мой 2026 в Moozig.png")
     }
 
     // MARK: Текст
