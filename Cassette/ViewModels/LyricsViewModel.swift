@@ -24,12 +24,16 @@ final class LyricsViewModel {
     var selectedLanguage: String?
     var autoScrollEnabled: Bool = true
     private(set) var isUserScrolling: Bool = false
+    /// Grows when the current line has to be centred again even though it is the same one.
+    private(set) var recenterRequest = 0
 
     private var lyricsList: LyricsList?
     private var trackingTimer: Timer?
     /// The pending auto-scroll resume. Exposed so a caller can await the reset rather than
     /// wait out `resumeDelay` and hope the continuation has been scheduled.
     private(set) var resumeTask: Task<Void, Never>?
+    /// Same reason: a tap on a line is done when the player stands there.
+    private(set) var seekTask: Task<Void, Never>?
 
     /// How long after the user stops scrolling before auto-scroll resumes. Injected so tests
     /// exercise the behaviour without spending the real delay.
@@ -110,9 +114,20 @@ final class LyricsViewModel {
         guard lineIndex < structured.line.count else { return }
         guard let startMs = structured.line[lineIndex].start else { return }
         let targetSeconds = TimeInterval(startMs + structured.offset) / 1000.0
-        Task { [weak self] in
+        seekTask = Task { [weak self] in
             await self?.playerService.seek(to: targetSeconds)
+            self?.seekLanded()
         }
+    }
+
+    /// The player stands at a place the listener chose: the line and the scroll go there at once, also on
+    /// pause (no timer) and right after a manual scroll.
+    func seekLanded() {
+        resumeTask?.cancel()
+        resumeTask = nil
+        isUserScrolling = false
+        updateFromPlayer()
+        recenterRequest += 1
     }
 
     // MARK: - Auto-scroll
@@ -169,16 +184,21 @@ final class LyricsViewModel {
             startTimer()
         } else {
             stopTimer()
+            // Paused: nothing ticks, but the line the song stands on is still the current one.
+            if isShown { updateFromPlayer() }
         }
+    }
+
+    private func updateFromPlayer() {
+        update(elapsedMs: Int(playerState.position * 1000))
     }
 
     private func startTimer() {
         guard trackingTimer == nil else { return }
-        trackingTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.update(elapsedMs: Int(self.playerState.position * 1000))
-            }
+        trackingTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
+            // A song change drops the view model without hiding it: its timer goes with it.
+            guard let self else { return timer.invalidate() }
+            MainActor.assumeIsolated { self.updateFromPlayer() }
         }
     }
 

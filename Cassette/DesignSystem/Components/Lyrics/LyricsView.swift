@@ -10,6 +10,8 @@ import Translation
 /// Full-player lyrics panel. Displays all five ViewModel states with tiered blur on lines.
 struct LyricsView: View {
     @Bindable var viewModel: LyricsViewModel
+    /// Lines fade out above `LyricsTransportBar`, which the caller puts over the bottom of the screen.
+    var fadesAboveBar = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsTranslation = false
@@ -79,11 +81,21 @@ struct LyricsView: View {
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                         .frame(height: 36)
                     Color.black
+                    if fadesAboveBar {
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: LyricsTransportBar.fadeStart - LyricsTransportBar.fadeEnd)
+                        Color.clear
+                            .frame(height: LyricsTransportBar.fadeEnd)
+                    }
                 }
                 .ignoresSafeArea(edges: .bottom)
             }
+            .onAppear { follow(viewModel.currentLineIndex, proxy: proxy, animation: nil) }
             .onChange(of: viewModel.currentLineIndex) { _, newIndex in
                 follow(newIndex, proxy: proxy, animation: .easeInOut(duration: 0.3))
+            }
+            .onChange(of: viewModel.recenterRequest) {
+                follow(viewModel.currentLineIndex, proxy: proxy, animation: .easeInOut(duration: 0.3))
             }
             .onChange(of: translation.isShown, initial: true) { _, isShown in
                 guard isShown != showsTranslation else { return }
@@ -121,6 +133,8 @@ struct LyricsView: View {
                 }
             }
         }
+        // Cached lyrics can replace the old ones within a frame: a new song still starts from its first line.
+        .id(viewModel.songId)
     }
 
     private func follow(_ index: Int?, proxy: ScrollViewProxy, animation: Animation?) {

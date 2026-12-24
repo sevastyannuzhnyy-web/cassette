@@ -192,7 +192,7 @@ struct WavePlayerTools: View {
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
-                case .lyrics: WaveLyricsSheet(player: player)
+                case .lyrics: WaveLyricsSheet(player: player, actions: actions)
                 // Порядок волны задаёт сервер, у радио очереди нет: перемешивание и повтор только у остальных.
                 case .queue: WaveQueueSheet(player: player, showsModes: !data.isWave && !player.isLiveStream)
                 case .vibe: if let container { WaveVibeSheet(model: container.waveModel) }
@@ -227,6 +227,7 @@ struct WavePlayerTools: View {
 /// Текст песни листом; модель текста на каждый трек, как в FullPlayerView.
 private struct WaveLyricsSheet: View {
     let player: PlayerState
+    let actions: WaveActions
 
     @Environment(\.appContainer) private var container
     @Environment(\.dismiss) private var dismiss
@@ -236,17 +237,31 @@ private struct WaveLyricsSheet: View {
         NavigationStack {
             Group {
                 if let viewModel {
-                    LyricsView(viewModel: viewModel)
+                    LyricsView(viewModel: viewModel, fadesAboveBar: true)
                         .padding(.horizontal, CassetteSpacing.m)
                 } else {
                     ContentUnavailableView { Text(verbatim: "Текста нет") }
                 }
+            }
+            .safeAreaPadding(.bottom, LyricsTransportBar.clearance)
+            .overlay {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LyricsTransportBar(player: player, togglePlay: actions.togglePlay, skip: actions.skip) { t in
+                        await container?.playerService.seek(to: t)
+                        viewModel?.seekLanded()
+                    }
+                }
+                .ignoresSafeArea(.container, edges: .bottom)
             }
             .containerBackground(.clear, for: .navigation)
             .navigationTitle(Text(verbatim: player.currentTrack?.title ?? ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { closeItem(dismiss) }
         }
+        // «Не удалось переключить песню» видно над листом, а не под ним; внизу полоса, поэтому тост сверху.
+        .preference(key: ToastAtTopKey.self, value: true)
+        .toastOverlay()
         .presentationDragIndicator(.visible)
         .task(id: player.currentTrack?.id) {
             guard let track = player.currentTrack, let container,
