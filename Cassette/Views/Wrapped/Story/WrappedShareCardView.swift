@@ -98,6 +98,9 @@ struct WrappedShareCardView: View {
             .font(.system(size: size, weight: .heavy))
             .tracking(size * WrappedCardFit.numberTracking)
             .fixedSize()
+            // На фоне тень не видна, а на светлой обложке держит низ белых цифр.
+            .shadow(color: Self.background, radius: 3)
+            .shadow(color: Self.background, radius: 3)
             .cardPosition(x: 14, baseline: 174)
     }
 
