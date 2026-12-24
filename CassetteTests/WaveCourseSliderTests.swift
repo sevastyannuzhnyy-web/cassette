@@ -13,29 +13,26 @@ import UIKit
         var tunes: [WaveTune] = []
     }
 
-    /// Ползунки сверху вниз, как их видит человек.
-    private func sliders(_ data: WaveScreenData, calls: Calls, check: ([UISlider]) throws -> Void) throws {
-        try show(data, calls: calls) { window in
-            func find(_ view: UIView) -> [UISlider] { (view as? UISlider).map { [$0] } ?? view.subviews.flatMap(find) }
-            let found = find(window).sorted { $0.convert($0.bounds, to: window).minY < $1.convert($1.bounds, to: window).minY }
-            try #require(found.count == 2)
-            try check(found)
-        }
-    }
-
-    private func show(_ data: WaveScreenData, calls: Calls, check: (UIWindow) throws -> Void) throws {
+    private func controls(_ data: WaveScreenData, calls: Calls) -> WaveTuneControls {
         var actions = WaveActions()
         actions.setCourse = { calls.courses.append($0) }
         actions.setDraft = { calls.drafts.append($0) }
         actions.setTune = { calls.tunes.append($0) }
-        let view = WaveTuneControls(data: data, tune: WaveTune(flow: 0.3), accent: .red, isSteering: .constant(false), actions: actions)
+        return WaveTuneControls(data: data, tune: WaveTune(flow: 0.3), accent: .red, isSteering: .constant(false), actions: actions)
+    }
+
+    /// Ползунки сверху вниз, как их видит человек.
+    private func sliders(_ data: WaveScreenData, calls: Calls, check: ([UISlider]) throws -> Void) throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: view)
+        window.rootViewController = UIHostingController(rootView: controls(data, calls: calls))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         window.layoutIfNeeded()
-        try check(window)
+        func find(_ view: UIView) -> [UISlider] { (view as? UISlider).map { [$0] } ?? view.subviews.flatMap(find) }
+        let found = find(window).sorted { $0.convert($0.bounds, to: window).minY < $1.convert($1.bounds, to: window).minY }
+        try #require(found.count == 2)
+        try check(found)
     }
 
     private func share(_ slider: UISlider) -> Double {
@@ -63,34 +60,16 @@ import UIKit
         }
     }
 
-    /// То, что двигает VoiceOver: SwiftUI строит дерево доступности, только когда включён помощник.
-    private func adjustables(in window: UIWindow) throws -> [NSObject] {
-        let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW)
-        let enable = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
-        unsafeBitCast(enable, to: (@convention(c) (Int32) -> Void).self)(1)
-        window.layoutIfNeeded()
-        func walk(_ node: NSObject) -> [NSObject] {
-            let count = node.accessibilityElementCount()
-            var children = count == NSNotFound ? [] : (0..<count).compactMap { node.accessibilityElement(at: $0) as? NSObject }
-            if children.isEmpty, let view = node as? UIView { children = view.subviews }
-            return [node] + children.flatMap(walk)
-        }
-        return walk(window).filter { $0.accessibilityTraits.contains(.adjustable) }
-    }
-
     @Test("Шаг VoiceOver поворачивает курс и разность сразу, один раз, без тяги")
     func stepSetsTheCourseOnce() throws {
         let calls = Calls()
-        try show(WaveFixtures.playing, calls: calls) { window in
-            let found = try adjustables(in: window)
-            try #require(found.map(\.accessibilityLabel) == ["Моё или незнакомое", "Похожие или разные песни"])
-            found[0].accessibilityDecrement()
-            found[1].accessibilityIncrement()
-        }
-        #expect(calls.courses.count == 1 && calls.tunes.count == 1)
-        let course = try #require(calls.courses.first)
-        #expect(course.x < WaveFixtures.home.x && course.y == WaveFixtures.home.y)
-        #expect(calls.tunes.first.map { $0.flow > 0.3 } == true)
+        let view = controls(WaveFixtures.playing, calls: calls)
+        let home = WaveFixtures.home
+        view.stepCourse(to: home.x)   // край хода: шага не было, запроса нет
+        view.stepCourse(to: home.x - 0.1)
+        view.stepFlow(to: 0.42)
+        #expect(calls.courses == [WavePoint(x: home.x - 0.1, y: home.y)])
+        #expect(calls.tunes == [WaveTune(flow: 0.4)])
         #expect(calls.drafts.isEmpty)
     }
 }

@@ -496,7 +496,7 @@ struct WaveTuneControls: View {
                 value: Binding(get: { flow }, set: { value in
                     flowDraft = (value * 20).rounded() / 20   // шаг 5%: меньше лишних запросов
                     if !isDraggingFlow { commitFlow() }
-                }), in: 0...1, step: { actions.setTune(WaveTune(flow: ($0 * 20).rounded() / 20)) }) { editing in
+                }), in: 0...1, step: stepFlow) { editing in
                 isDraggingFlow = editing
                 if !editing { commitFlow() }
             }
@@ -543,9 +543,13 @@ struct WaveTuneControls: View {
         actions.setDraft(point)
     }
 
-    private func stepCourse(to x: Double) {
+    func stepCourse(to x: Double) {
         guard let course = data.shownCourse, x != course.x else { return }
         actions.setCourse(WavePoint(x: x, y: course.y))
+    }
+
+    func stepFlow(to value: Double) {
+        actions.setTune(WaveTune(flow: (value * 20).rounded() / 20))
     }
 
     private func commitFlow() {

@@ -45,7 +45,8 @@ struct EqualizerSettingsRow: View {
             NavigationStack {
                 EqualizerView(settings: settings)
             }
-            .frame(width: 480, height: 630)
+            // Low enough for a 14-inch screen with the Dock: under it «Готово» cannot be clicked.
+            .frame(width: 540, height: 520)
         }
         #endif
     }
@@ -189,7 +190,11 @@ private struct EqualizerBandsView: View {
     @ScaledMetric(relativeTo: .subheadline) private var readoutHeight: CGFloat = 20
     @ScaledMetric(relativeTo: .caption2) private var scaledLabel: CGFloat = 11
 
+    #if os(macOS)
+    private static let plotHeight: CGFloat = 150
+    #else
     private static let plotHeight: CGFloat = 208
+    #endif
     private static let knob: CGFloat = 16
     private static let scaleWidth: CGFloat = 28
 

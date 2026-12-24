@@ -17,12 +17,18 @@ import SwiftUI
 @MainActor
 final class DetailHeaderScroll {
     private(set) var isCollapsed = false
+    /// Extra room under a short list, see `room(...)`.
+    private(set) var room: CGFloat = 0
 
-    /// Bottom of the title inside the scrolled content; infinite until measured.
-    @ObservationIgnored var titleBottom: CGFloat = .infinity { didSet { update() } }
+    /// The title inside the scrolled content; null until measured.
+    @ObservationIgnored var title: CGRect = .null { didSet { update() } }
     /// Bottom of the nav bar from the top of the scroll view.
     @ObservationIgnored var barBottom: CGFloat = 0 { didSet { update() } }
     @ObservationIgnored var offset: CGFloat = 0 { didSet { update() } }
+    /// The list's height over the scroll view's, and what the bottom bars cover. Neither has `room` in
+    /// it: measured with it, the room would feed its own measure and the layout would never settle.
+    @ObservationIgnored var overflow: CGFloat = 0 { didSet { update() } }
+    @ObservationIgnored var bottomInset: CGFloat = 0 { didSet { update() } }
 
     /// How far the title comes back out before the bar lets go of it: a finger resting on the edge
     /// must not make the bar blink.
@@ -33,9 +39,19 @@ final class DetailHeaderScroll {
         return was ? visible <= slack : visible <= 0
     }
 
+    /// A list that ends while its title is halfway under the bar would rest with the name behind the
+    /// buttons: this much more lets it reach the collapsed bar.
+    nonisolated static func room(title: ClosedRange<CGFloat>, barBottom: CGFloat, end: CGFloat) -> CGFloat {
+        let touches = title.lowerBound - barBottom, gone = title.upperBound - barBottom
+        return end > touches && end < gone ? (gone - end).rounded(.up) : 0
+    }
+
     private func update() {
-        let next = Self.isCollapsed(titleBottom: titleBottom, barBottom: barBottom, offset: offset, was: isCollapsed)
+        guard !title.isNull else { return }
+        let next = Self.isCollapsed(titleBottom: title.maxY, barBottom: barBottom, offset: offset, was: isCollapsed)
         if next != isCollapsed { isCollapsed = next }
+        let room = Self.room(title: title.minY...title.maxY, barBottom: barBottom, end: overflow + bottomInset)
+        if room != self.room { self.room = room }
     }
 }
 
@@ -44,7 +60,7 @@ private nonisolated let detailHeaderSpace = "detailHeader"
 extension View {
     /// On the big title.
     func detailHeaderTitle(_ scroll: DetailHeaderScroll) -> some View {
-        onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(detailHeaderSpace)).maxY } action: { scroll.titleBottom = $0 }
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .named(detailHeaderSpace)) } action: { scroll.title = $0 }
     }
 
     /// On the hero with that title, the first thing in the scrolled content.
@@ -55,14 +71,21 @@ extension View {
     /// On the ScrollView or List itself: around it a nested carousel could answer instead.
     func detailHeaderTracking(_ scroll: DetailHeaderScroll) -> some View {
         onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { _, offset in scroll.offset = offset }
+            #if os(iOS)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height - $0.bounds.height } action: { _, overflow in
+                scroll.overflow = overflow
+            }
+            .safeAreaPadding(.bottom, scroll.room)
+            #endif
     }
 
     /// The page colour behind the bar, so the rows do not show through the title. Put it OUTSIDE
-    /// `.ignoresSafeArea` of the scroll container: it measures the bar's inset.
+    /// `.ignoresSafeArea` of the scroll container: it measures the bars' insets.
     @ViewBuilder
     func detailHeaderBackdrop(_ scroll: DetailHeaderScroll, isCollapsed: Bool, color: Color) -> some View {
         #if os(iOS)
         onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { scroll.barBottom = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { scroll.bottomInset = $0 }
             .overlay(alignment: .top) {
                 GeometryReader { proxy in
                     let bar = proxy.safeAreaInsets.top, height = bar + CassetteSpacing.m

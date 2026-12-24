@@ -32,7 +32,7 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
     @Test("A finger trembling on the edge does not make the bar blink")
     func edgeDoesNotFlicker() {
         let scroll = DetailHeaderScroll()
-        scroll.titleBottom = 500
+        scroll.title = CGRect(x: 0, y: 460, width: 100, height: 40)
         scroll.barBottom = 100
         var changes = 0, was = scroll.isCollapsed
         for offset: CGFloat in [398, 400, 399, 401, 397, 400, 395, 402] {
@@ -43,6 +43,14 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
         #expect(scroll.isCollapsed)
         scroll.offset = 380
         #expect(!scroll.isCollapsed)
+    }
+
+    @Test("Only a list that ends with the title halfway under the bar gets more room")
+    func roomForAShortList() {
+        func room(_ end: CGFloat) -> CGFloat { DetailHeaderScroll.room(title: 400...460, barBottom: 100, end: end) }
+        #expect(room(0) == 0 && room(300) == 0)
+        #expect(room(301) == 59 && room(359.5) == 1)
+        #expect(room(360) == 0 && room(5000) == 0)
     }
 
     @Test("Until the title is measured the bar stays as it is")
@@ -124,30 +132,53 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
     #if os(iOS)
     @Test("Scrolled in a real navigation bar: the title goes in and comes back", arguments: [320, 402] as [CGFloat])
     func scrollsInNavigationStack(width: CGFloat) throws {
+        try show(rows: 40, width: width) { window, list, scroll in
+            #expect(scroll.barBottom > 0)
+            #expect(!scroll.title.isNull)
+            #expect(!scroll.isCollapsed && scroll.room == 0)
+
+            let edge = scroll.title.maxY - scroll.barBottom
+            list.setContentOffset(CGPoint(x: 0, y: edge - 4), animated: false)
+            settle(window)
+            #expect(!scroll.isCollapsed)
+            list.setContentOffset(CGPoint(x: 0, y: edge + 4), animated: false)
+            settle(window)
+            #expect(scroll.isCollapsed)
+            list.setContentOffset(.zero, animated: false)
+            settle(window)
+            #expect(!scroll.isCollapsed)
+        }
+    }
+
+    @Test("A list too short to hide its title scrolls to the collapsed bar", arguments: [false, true])
+    func shortListReachesTheBar(isList: Bool) throws {
+        try show(rows: 9, isList: isList) { window, list, scroll in
+            var end: CGFloat { list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height }
+            // A lazy stack knows its height only after its last rows were on screen.
+            for _ in 0..<3 {
+                list.setContentOffset(CGPoint(x: 0, y: end), animated: false)
+                settle(window)
+            }
+            #expect(scroll.room > 0)
+            #expect(abs(end - (scroll.title.maxY - scroll.barBottom)) <= 1)
+            #expect(scroll.isCollapsed)
+        }
+        try show(rows: 2, isList: isList) { _, _, scroll in #expect(scroll.room == 0) }
+    }
+
+    private func show(
+        rows: Int, isList: Bool = false, width: CGFloat = 402,
+        check: (UIWindow, UIScrollView, DetailHeaderScroll) throws -> Void
+    ) throws {
         let scroll = DetailHeaderScroll()
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: width, height: 700)
-        window.rootViewController = UIHostingController(rootView: HeaderScreen(scroll: scroll, rows: 40))
+        window.rootViewController = UIHostingController(rootView: HeaderScreen(scroll: scroll, rows: rows, isList: isList))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         settle(window)
-
-        let list = try #require(find(UIScrollView.self, in: window))
-        #expect(scroll.barBottom > 0)
-        #expect(scroll.titleBottom.isFinite)
-        #expect(!scroll.isCollapsed)
-
-        let edge = scroll.titleBottom - scroll.barBottom
-        list.setContentOffset(CGPoint(x: 0, y: edge - 4), animated: false)
-        settle(window)
-        #expect(!scroll.isCollapsed)
-        list.setContentOffset(CGPoint(x: 0, y: edge + 4), animated: false)
-        settle(window)
-        #expect(scroll.isCollapsed)
-        list.setContentOffset(.zero, animated: false)
-        settle(window)
-        #expect(!scroll.isCollapsed)
+        try check(window, try #require(find(UIScrollView.self, in: window)), scroll)
     }
 
     private func settle(_ window: UIWindow) {
@@ -164,18 +195,28 @@ private func song(_ id: String, album: String? = nil, artist: String? = nil, sec
     private struct HeaderScreen: View {
         let scroll: DetailHeaderScroll
         let rows: Int
+        let isList: Bool
+
+        private var content: some View {
+            Group {
+                VStack(spacing: 0) {
+                    Color.gray.frame(height: 300)
+                    Text(verbatim: "Название").frame(height: 100).detailHeaderTitle(scroll)
+                    Color.gray.frame(height: 60)
+                }
+                .detailHeaderHero()
+                ForEach(0..<rows, id: \.self) { Text(verbatim: "\($0)").frame(height: 50) }
+            }
+            .listRowInsets(EdgeInsets())
+        }
 
         var body: some View {
             NavigationStack {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        VStack(spacing: 0) {
-                            Color.gray.frame(height: 300)
-                            Text(verbatim: "Название").detailHeaderTitle(scroll)
-                            Color.gray.frame(height: 60)
-                        }
-                        .detailHeaderHero()
-                        ForEach(0..<rows, id: \.self) { Text(verbatim: "\($0)").frame(height: 50) }
+                Group {
+                    if isList {
+                        List { content }.listStyle(.plain)
+                    } else {
+                        ScrollView { LazyVStack(spacing: 0) { content } }
                     }
                 }
                 .detailHeaderTracking(scroll)
